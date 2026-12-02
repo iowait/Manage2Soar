@@ -79,7 +79,7 @@
         {% else %}
           <img src="{% static 'images/Manage2Soar-square-Logo-black.png' %}" alt="Manage2Soar Logo" height="30" class="d-inline-block align-text-top me-2">
         {% endif %}
-        <span class="d-none d-md-inline">{{ siteconfig.club_name|default:'Manage2Soar' }}</span><span class="d-md-none brand-abbr">{{ siteconfig.club_abbreviation|default:siteconfig.club_name }}</span>
+        <span class="d-none d-md-inline">{{ siteconfig.club_name|default:'Manage2Soar' }}</span><span class="d-md-none brand-abbr">{% firstof siteconfig.club_abbreviation siteconfig.club_name 'Manage2Soar' %}</span>
       </a>
 
       <!-- Hamburger toggle button - triggers off-canvas on mobile -->
