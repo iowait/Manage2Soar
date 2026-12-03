@@ -26,6 +26,7 @@ from instructors.management.commands.notify_late_sprs import Command as LateSPRs
 from instructors.models import InstructionReport
 from logsheet.models import Airfield, Flight, Logsheet
 from members.models import Member
+from members.office_roles import office_q
 from notifications.management.commands.cleanup_old_notifications import (
     Command as CleanupNotificationsCommand,
 )
@@ -418,7 +419,9 @@ class TestDutyDelinquentsCommand(TestCase):
     def test_recipient_filtering_active_member_managers_only(self):
         """Test that reports are sent only to active member managers with member_manager=True."""
         # Clear existing member managers to have clean test
-        Member.objects.filter(member_manager=True).update(member_manager=False)
+        for officer in Member.objects.filter(office_q("member_manager")):
+            officer.member_manager = False
+            officer.save()
 
         # Create member managers with different statuses
         active_member_manager = Member.objects.create(

@@ -42,9 +42,9 @@ def export():
     owner = Member.objects.create_user(
         username="stats-owner", membership_status="Full Member", stats_monger=True
     )
-    # The download view gates on the registered capability, not the legacy
-    # stats_monger flag, so grant the permission explicitly (the owner is
-    # created after the legacy-mapping migration has already run).
+    # The download view gates on the registered capability. The stats_monger
+    # flag (Stats Mongers membership) carries it; the direct grant keeps the
+    # owner's access explicit for the revocation cases below.
     owner.user_permissions.add(stats_export_permission())
     job = StatsDumpOutbox.objects.create(
         requested_by=owner,
@@ -119,7 +119,12 @@ def test_download_rechecks_revoked_permission(client, export, revoke):
         # Permission row and every other principal's grant untouched (a
         # .delete() would remove the permission definition itself and
         # cascade-delete grants for all users and groups).
-        Member.objects.get(pk=owner_pk).user_permissions.clear()
+        owner = Member.objects.get(pk=owner_pk)
+        owner.user_permissions.clear()
+        # The stats_monger flag is Stats Mongers group membership, which
+        # also carries the capability; clearing it removes that grant.
+        owner.stats_monger = False
+        owner.save()
     elif revoke == "membership_status":
         Member.objects.filter(pk=owner_pk).update(membership_status="Inactive")
     else:  # is_active

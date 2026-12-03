@@ -11,6 +11,7 @@ from members.models import Member, MemberRoleAssignment
 from members.services.role_assignments import (
     _set_manual_role_internal as set_manual_role,
 )
+from members.tests.legacy_schema import legacy_office_columns
 
 
 @pytest.fixture
@@ -42,8 +43,9 @@ def test_stats_monger_flag_grants_source_aware_permission(
     sync_stats_flag(stats_member, True)
 
     group = Group.objects.get(name="Stats Mongers")
+    # The flag is stored as membership of the office group.
     assignment = MemberRoleAssignment.objects.get(
-        member=stats_member, group=group, source="legacy", source_key="stats_monger"
+        member=stats_member, group=group, source="manual"
     )
     assert group.permissions.filter(pk=stats_permission.pk).exists()
     assert stats_member.groups.filter(pk=group.pk).exists()
@@ -76,19 +78,20 @@ def test_clearing_stats_monger_preserves_independent_direct_grant(
 
 
 @pytest.mark.django_db
-def test_clearing_stats_monger_preserves_independent_group_grant(
-    stats_member, stats_permission
-):
+def test_clearing_stats_monger_removes_group_membership(stats_member, stats_permission):
+    # The flag is a view of group membership: clearing it removes the member
+    # from the group, whichever path first added them.
     group = Group.objects.get_or_create(name="Stats Mongers")[0]
     group.permissions.add(stats_permission)
     set_manual_role(stats_member, group, enabled=True, source_key="committee")
+    stats_member.refresh_from_db()
+    assert stats_member.stats_monger is True
 
-    sync_stats_flag(stats_member, True)
     sync_stats_flag(stats_member, False)
 
-    assert stats_member.groups.filter(pk=group.pk).exists()
-    assert MemberRoleAssignment.objects.filter(
-        member=stats_member, group=group, source="manual", source_key="committee"
+    assert not stats_member.groups.filter(pk=group.pk).exists()
+    assert not MemberRoleAssignment.objects.filter(
+        member=stats_member, group=group
     ).exists()
 
 
@@ -108,7 +111,15 @@ def test_stats_monger_migration_preserves_ambiguous_direct_and_role_grants(
     old_permission = apps.get_model("auth", "Permission").objects.get(
         pk=stats_permission.pk
     )
+    with legacy_office_columns(OldMember):
+        _run_0054_ambiguous_grant_check(
+            OldGroup, OldMember, OldAssignment, old_permission, stats_permission, apps
+        )
 
+
+def _run_0054_ambiguous_grant_check(
+    OldGroup, OldMember, OldAssignment, old_permission, stats_permission, apps
+):
     member = OldMember.objects.create(
         username="cleared-before-stats-provenance", stats_monger=False
     )

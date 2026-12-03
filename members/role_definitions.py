@@ -61,24 +61,59 @@ def mailing_list_role_label(role):
     return MAILING_LIST_ROLE_LABELS.get(role.key, role.display_name)
 
 
-# These are the legacy flag/group relationships that Member._sync_groups has
-# historically maintained. Other built-in roles may be backfilled by their
-# dedicated migration and are intentionally not added to that synchronization
-# set here without a separate parity review.
+# Office "flags" (member.director, member.treasurer, ...) are no longer stored
+# on the member. Each one is a read/write view of membership in the office
+# Group with this stable role key; group membership is the only record.
+OFFICE_FLAG_ROLE_KEYS = {
+    "director": "directors",
+    "treasurer": "treasurer",
+    "secretary": "secretary",
+    "webmaster": "webmasters",
+    "member_manager": "member_managers",
+    "rostermeister": "rostermeisters",
+    "safety_officer": "safety_officers",
+    "stats_monger": "stats_mongers",
+}
+OFFICE_FLAGS = tuple(OFFICE_FLAG_ROLE_KEYS)
+
+# Group names for office keys that are not in CANONICAL_ROLES.
+EXTRA_OFFICE_GROUP_NAMES = {"stats_mongers": "Stats Mongers"}
+
+# Default badge settings (show, label, icon, css class) for the built-in office
+# groups. A blank label falls back to the club's configured title (secretary,
+# treasurer) or the group's display name. Migration 0061 keeps its own frozen
+# copy of these values.
+OFFICE_BADGE_DEFAULTS = {
+    "directors": (True, "Director", "bi-person-badge", "bg-danger"),
+    "member_managers": (True, "Member Manager", "bi-person-rolodex", "bg-purple"),
+    "webmasters": (True, "Webmaster", "bi-globe", "bg-dark"),
+    "secretary": (True, "", "bi-pen", "bg-secondary"),
+    "treasurer": (True, "", "bi-cash-coin", "bg-success"),
+    "rostermeisters": (
+        False,
+        "Rostermeister",
+        "bi-calendar-check",
+        "bg-info text-dark",
+    ),
+    "safety_officers": (
+        False,
+        "Safety Officer",
+        "bi-shield-check",
+        "bg-warning text-dark",
+    ),
+    "stats_mongers": (False, "Stats Monger", "bi-graph-up", "bg-secondary"),
+}
+
+# Office groups that grant Django admin (staff) access when a member joins
+# them. This preserves the historical is_staff derivation from office flags.
+STAFF_OFFICE_ROLE_KEYS = frozenset(
+    {"member_managers", "rostermeisters", "webmasters", "secretary", "treasurer"}
+)
+
+# Duty flags that still synchronize into a Group. Only the instructor flag
+# remains (Instructor Admins) until duty roles move to the role system.
 LEGACY_SYNC_ROLES = tuple(
-    role
-    for role in CANONICAL_ROLES
-    if role.key
-    in {
-        "instructor_admins",
-        "webmasters",
-        "member_managers",
-        "rostermeisters",
-        "secretary",
-        "treasurer",
-        "directors",
-        "safety_officers",
-    }
+    role for role in CANONICAL_ROLES if role.key in {"instructor_admins"}
 )
 
 # Capability grants migrated after the original Group permission seed. Keep

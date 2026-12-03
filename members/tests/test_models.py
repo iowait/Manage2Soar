@@ -69,12 +69,19 @@ class MemberModelTests(TestCase):
                 secretary=True,
             )
 
+        # Duty flags still sync through legacy rows; office flags are stored
+        # only as membership of the office group (a manual assignment).
         rows = MemberRoleAssignment.objects.filter(member=member, source="legacy")
         self.assertEqual(
             set(rows.values_list("source_key", flat=True)),
-            {"instructor", "secretary"},
+            {"instructor"},
         )
-        self.assertEqual(rows.count(), 2)
+        self.assertTrue(
+            MemberRoleAssignment.objects.filter(
+                member=member, source="manual", group__name="Secretary"
+            ).exists()
+        )
+        self.assertTrue(member.groups.filter(name="Secretary").exists())
 
     def test_role_sync_does_not_replace_unprovenanced_group(self):
         manual_group = Group.objects.create(name="Preexisting direct role")

@@ -177,3 +177,31 @@ def test_invalid_legacy_role_requirement_field_is_treated_as_non_matching(
     service = RoleResolutionService(site_configuration=site_config)
 
     assert service.is_member_eligible(full_member, "invalid_field_role") is False
+
+
+@pytest.mark.django_db
+def test_office_flag_requirement_uses_group_membership(site_config, full_member):
+    # Office flags are group membership, not columns; the bulk eligibility
+    # query must still match office holders.
+    site_config.enable_dynamic_duty_roles = True
+    site_config.save()
+    role = DutyRoleDefinition.objects.create(
+        site_configuration=site_config,
+        key="director_on_duty",
+        display_name="Director on Duty",
+        is_active=True,
+        sort_order=3,
+    )
+    DutyQualificationRequirement.objects.create(
+        role_definition=role,
+        requirement_type=DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG,
+        requirement_value="director",
+    )
+    service = RoleResolutionService(site_configuration=site_config)
+
+    assert full_member.pk not in service.get_eligible_member_ids("director_on_duty")
+
+    full_member.director = True
+    full_member.save()
+
+    assert full_member.pk in service.get_eligible_member_ids("director_on_duty")

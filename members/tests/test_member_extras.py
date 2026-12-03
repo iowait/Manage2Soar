@@ -69,7 +69,7 @@ def test_render_duties_escapes_configured_role_labels(monkeypatch):
     monkeypatch.setattr(
         member_extras,
         "get_member_role_metadata",
-        lambda: [
+        lambda *args, **kwargs: [
             {
                 "value": "instructor",
                 "field": "instructor",

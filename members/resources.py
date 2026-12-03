@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 
 from django.core.exceptions import ValidationError
-from import_export import fields, resources
+from import_export import fields, resources, widgets
 from import_export.results import RowResult
 
 from .models import EmergencyContact, Member
@@ -190,8 +190,29 @@ def parse_contact_visibility(raw_value):
     return _validate_contact_visibility(visibility)
 
 
+def _office_flag_field(flag):
+    # Office flags are properties backed by Group membership, not model
+    # columns, so import-export needs them declared explicitly.
+    # A blank cell leaves the office unchanged rather than revoking it.
+    return fields.Field(
+        attribute=flag,
+        column_name=flag,
+        widget=widgets.BooleanWidget(),
+        saves_null_values=False,
+    )
+
+
 class MemberResource(resources.ModelResource):
     """Normalize imported member fields before persistence."""
+
+    director = _office_flag_field("director")
+    member_manager = _office_flag_field("member_manager")
+    rostermeister = _office_flag_field("rostermeister")
+    webmaster = _office_flag_field("webmaster")
+    secretary = _office_flag_field("secretary")
+    treasurer = _office_flag_field("treasurer")
+    stats_monger = _office_flag_field("stats_monger")
+    safety_officer = _office_flag_field("safety_officer")
 
     emergency_contacts = fields.Field(
         column_name="emergency_contacts",
@@ -211,7 +232,7 @@ class MemberResource(resources.ModelResource):
 
     def filter_export(self, queryset, **kwargs):
         queryset = super().filter_export(queryset, **kwargs)
-        return queryset.prefetch_related("emergency_contacts")
+        return queryset.prefetch_related("emergency_contacts", "groups__role_metadata")
 
     def dehydrate_emergency_contacts(self, member):
         return serialize_emergency_contacts(member)

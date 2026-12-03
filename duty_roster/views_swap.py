@@ -22,6 +22,7 @@ from django.views.decorators.http import require_POST
 
 from members.decorators import active_member_required
 from members.models import Member
+from members.office_roles import office_q
 from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import SiteConfiguration
 from siteconfig.utils import get_role_title
@@ -1206,7 +1207,7 @@ def get_periodic_reminder_recipients(swap_request, rostermeister_ids=None):
 
     if rostermeister_ids is None:
         rostermeister_ids = Member.objects.filter(
-            rostermeister=True,
+            office_q("rostermeister"),
             is_active=True,
             membership_status__in=active_statuses,
         ).values_list("pk", flat=True)
@@ -1260,7 +1261,7 @@ def send_periodic_open_swap_reminder_notifications(
     active_statuses = get_active_membership_statuses()
     rostermeister_ids = tuple(
         Member.objects.filter(
-            rostermeister=True,
+            office_q("rostermeister"),
             is_active=True,
             membership_status__in=active_statuses,
         ).values_list("pk", flat=True)

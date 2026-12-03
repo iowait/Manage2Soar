@@ -153,12 +153,19 @@ class RoleResolutionService:
             requirement_value = requirement.requirement_value
 
             if requirement_type == DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG:
+                from members.office_roles import office_q
+                from members.role_definitions import OFFICE_FLAGS
+
+                flag_filter = (
+                    office_q(requirement_value)
+                    if requirement_value in OFFICE_FLAGS
+                    else Q(**{requirement_value: True})
+                )
                 try:
                     matching_ids = set(
-                        members_queryset.filter(
-                            id__in=eligible_ids,
-                            **{requirement_value: True},
-                        ).values_list("id", flat=True)
+                        members_queryset.filter(flag_filter, id__in=eligible_ids)
+                        .distinct()
+                        .values_list("id", flat=True)
                     )
                 except FieldError:
                     logger.warning(

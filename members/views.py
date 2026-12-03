@@ -27,6 +27,8 @@ from django.views.decorators.http import require_http_methods
 
 from cms.models import HomePageContent
 from instructors.models import MemberQualification
+from members.office_roles import office_q
+from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
 from members.utils import can_view_contact_field
 from members.utils import can_view_personal_info as can_view_personal_info_fn
 from members.utils import contact_field_visibility, is_privileged_viewer
@@ -192,17 +194,25 @@ def member_list(request):
     selected_roles_set = set(selected_roles)
 
     role_counts = members.aggregate(
-        towpilot_count=Count("id", filter=Q(towpilot=True)),
-        instructor_count=Count("id", filter=Q(instructor=True)),
-        duty_officer_count=Count("id", filter=Q(duty_officer=True)),
-        assistant_duty_officer_count=Count("id", filter=Q(assistant_duty_officer=True)),
-        director_count=Count("id", filter=Q(director=True)),
-        member_manager_count=Count("id", filter=Q(member_manager=True)),
-        webmaster_count=Count("id", filter=Q(webmaster=True)),
-        secretary_count=Count("id", filter=Q(secretary=True)),
-        treasurer_count=Count("id", filter=Q(treasurer=True)),
-        rostermeister_count=Count("id", filter=Q(rostermeister=True)),
-        safety_officer_count=Count("id", filter=Q(safety_officer=True)),
+        towpilot_count=Count("id", filter=Q(towpilot=True), distinct=True),
+        instructor_count=Count("id", filter=Q(instructor=True), distinct=True),
+        duty_officer_count=Count("id", filter=Q(duty_officer=True), distinct=True),
+        assistant_duty_officer_count=Count(
+            "id", filter=Q(assistant_duty_officer=True), distinct=True
+        ),
+        director_count=Count("id", filter=office_q("director"), distinct=True),
+        member_manager_count=Count(
+            "id", filter=office_q("member_manager"), distinct=True
+        ),
+        webmaster_count=Count("id", filter=office_q("webmaster"), distinct=True),
+        secretary_count=Count("id", filter=office_q("secretary"), distinct=True),
+        treasurer_count=Count("id", filter=office_q("treasurer"), distinct=True),
+        rostermeister_count=Count(
+            "id", filter=office_q("rostermeister"), distinct=True
+        ),
+        safety_officer_count=Count(
+            "id", filter=office_q("safety_officer"), distinct=True
+        ),
     )
 
     filtered_role_options = []
@@ -213,11 +223,16 @@ def member_list(request):
 
     for role in role_options:
         if role["value"] in selected_roles_set:
-            members = members.filter(**{role["field"]: True})
+            if role["field"] in OFFICE_FLAG_ROLE_KEYS:
+                members = members.filter(office_q(role["field"])).distinct()
+            else:
+                members = members.filter(**{role["field"]: True})
 
     members = members.annotate(
         last_name_lower=Func(F("last_name"), function="LOWER")
     ).order_by("last_name_lower", "first_name")
+    # Office flags and group badges read group membership; load it once.
+    members = members.prefetch_related("groups__role_metadata")
 
     paginator = Paginator(members, 150)
     page_number = request.GET.get("page")
@@ -1716,7 +1731,9 @@ def _notify_safety_officers_of_new_report(report):
 
     try:
         # Get all safety officers
-        safety_officers = Member.objects.filter(safety_officer=True, is_active=True)
+        safety_officers = Member.objects.filter(
+            office_q("safety_officer"), is_active=True
+        )
 
         if not safety_officers.exists():
             logger.warning(

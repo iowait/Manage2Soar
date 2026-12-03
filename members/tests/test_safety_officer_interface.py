@@ -100,16 +100,19 @@ class TestSafetyOfficerRequired:
         response = client.get(url)
         assert response.status_code == 403
 
-    def test_legacy_flag_alone_gets_403(self, client, db):
+    def test_office_flag_is_group_membership_and_grants_access(self, client, db):
+        # The safety_officer flag now reads and writes Safety Officers group
+        # membership, so setting it grants the group's permissions.
         member = Member.objects.create_user(
             username="legacy_safety",
             password="testpass123",
             membership_status="Full Member",
             safety_officer=True,
         )
+        assert member.groups.filter(name="Safety Officers").exists()
         client.force_login(member)
         response = client.get(reverse("members:safety_report_list"))
-        assert response.status_code == 403
+        assert response.status_code == 200
 
     def test_safety_officer_has_access(self, client, safety_officer):
         """Safety officers should have access."""

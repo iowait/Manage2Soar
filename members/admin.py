@@ -601,14 +601,11 @@ class CustomMemberCreationForm(UserCreationForm):
 
 @admin.register(Member)
 class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAdmin):
+    # Groups whose membership still follows a duty flag. Office groups are
+    # managed directly in the Groups panel; group membership is their only
+    # record.
     legacy_role_groups = {
-        "Rostermeisters": "rostermeister",
         "Instructor Admins": "instructor",
-        "Member Managers": "member_manager",
-        "Webmasters": "webmaster",
-        "Secretary": "secretary",
-        "Treasurer": "treasurer",
-        "Stats Mongers": "stats_monger",
     }
     privilege_fields = set(MEMBER_CSV_PRIVILEGE_FIELDS)
     resource_classes = [MemberResource]
@@ -621,7 +618,9 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
         response["Content-Disposition"] = "attachment; filename=members_export.csv"
         writer = csv.writer(response)
         writer.writerow(fields)
-        for member in queryset.prefetch_related("emergency_contacts"):
+        for member in queryset.prefetch_related(
+            "emergency_contacts", "groups__role_metadata"
+        ):
             row = [
                 (
                     serialize_emergency_contacts(member)
@@ -659,9 +658,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
         "membership_status",
         "instructor",
         "towpilot",
-        "director",
-        "member_manager",
-        "rostermeister",
+        "groups",
         ActiveStatusFilter,
     )
     # Allow quick inline editing of membership status. `redact_contact` is
@@ -710,15 +707,18 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
                     "towpilot",
                     "duty_officer",
                     "assistant_duty_officer",
-                    "director",
-                    "member_manager",
-                    "rostermeister",
-                    "webmaster",
-                    "secretary",
-                    "treasurer",
-                    "stats_monger",
-                    "safety_officer",
                 )
+            },
+        ),
+        (
+            "Groups",
+            {
+                "description": (
+                    "Offices and lists of people. Ticking a group adds the "
+                    "member to it; this is the only place office membership "
+                    "is recorded."
+                ),
+                "fields": ("groups",),
             },
         ),
         (
@@ -751,7 +751,6 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
                     "is_active",
                     "is_staff",
                     "is_superuser",
-                    "groups",
                     "user_permissions",
                     "permission_source_summary",
                 )
@@ -856,6 +855,19 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
                 obj.profile_photo.url,
             )
         return ""
+
+    filter_horizontal = ("user_permissions",)
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        if db_field.name == "groups":
+            kwargs.setdefault("widget", forms.CheckboxSelectMultiple)
+            kwargs.setdefault(
+                "queryset",
+                Group.objects.select_related("role_metadata").order_by(
+                    "role_metadata__kind", "role_metadata__sort_order", "name"
+                ),
+            )
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
 
     def get_search_results(self, request, queryset, search_term):
         # Show all members (active and inactive) in admin

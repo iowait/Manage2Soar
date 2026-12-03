@@ -4,6 +4,7 @@ from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand
 
 from members.models import Member
+from members.office_roles import office_q
 
 
 class Command(BaseCommand):
@@ -28,7 +29,10 @@ class Command(BaseCommand):
 
         direct = Member.objects.filter(user_permissions=permission).order_by("pk")
         for flag in (True, False):
-            members = direct.filter(stats_monger=flag)
+            in_group = office_q("stats_monger")
+            members = (
+                direct.filter(in_group) if flag else direct.exclude(in_group)
+            ).distinct()
             self.stdout.write(f"stats_monger={flag}: {members.count()} direct grant(s)")
             if options["include_member_ids"]:
                 self.stdout.write(

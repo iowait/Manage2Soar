@@ -4,6 +4,7 @@ from members.models import RoleMetadata
 from members.role_definitions import (
     CANONICAL_ROLES,
     CAPABILITY_GRANTS,
+    OFFICE_FLAG_ROLE_KEYS,
     ROLE_BY_GROUP_NAME,
     ROLE_BY_KEY,
     legacy_sync_group_names,
@@ -26,17 +27,16 @@ def test_capability_grants_use_stable_role_keys():
     )
 
 
-def test_legacy_sync_registry_preserves_existing_flag_driven_groups():
+def test_legacy_sync_registry_only_keeps_duty_flag_groups():
+    # Office groups are no longer synced from Member flags: group membership
+    # is their only record.
     assert legacy_sync_group_names() == {
         "Instructor Admins": "instructor",
-        "Webmasters": "webmaster",
-        "Member Managers": "member_manager",
-        "Rostermeisters": "rostermeister",
-        "Secretary": "secretary",
-        "Treasurer": "treasurer",
-        "Directors": "director",
-        "Safety Officers": "safety_officer",
     }
+
+
+def test_office_flags_map_to_canonical_role_keys():
+    assert set(OFFICE_FLAG_ROLE_KEYS.values()) - {"stats_mongers"} <= set(ROLE_BY_KEY)
 
 
 @pytest.mark.django_db
