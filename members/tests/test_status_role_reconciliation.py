@@ -310,8 +310,12 @@ def test_status_mapping_migration_preserves_existing_group_membership():
     latest = executor.loader.graph.leaf_nodes()
     # members 0064+ depend on later siteconfig migrations, so hold members at
     # the last migration that does not.
-    others = [node for node in latest if node[0] not in ("siteconfig", "members")]
-    others.append(("members", "0063_group_join_settings_and_requests"))
+    held = {
+        "members": "0063_group_join_settings_and_requests",
+        "instructors": "0009_rating_fields",
+    }
+    others = [node for node in latest if node[0] not in ("siteconfig", *held)]
+    others.extend(held.items())
     old_target = others + [
         ("siteconfig", "0057_siteconfiguration_show_today_roster_group")
     ]

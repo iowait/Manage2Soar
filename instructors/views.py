@@ -9,7 +9,7 @@ import qrcode
 from dateutil.relativedelta import relativedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Max, Q, Sum, Value
 from django.db.models.functions import Coalesce, Trim
@@ -338,9 +338,9 @@ def fill_instruction_report(request, student_id, report_date):
             qual_qualification_id = request.POST.get("qual_qualification")
             if qual_qualification_id and student:
                 try:
-                    qualification = ClubQualificationType.objects.get(
-                        pk=qual_qualification_id
-                    )
+                    qualification = ClubQualificationType.objects.filter(
+                        is_system_managed=False
+                    ).get(pk=qual_qualification_id)
                     is_qualified = request.POST.get("qual_is_qualified") == "on"
                     date_awarded = request.POST.get("qual_date_awarded") or None
                     expiration_date = request.POST.get("qual_expiration_date") or None
@@ -396,7 +396,7 @@ def fill_instruction_report(request, student_id, report_date):
                         request,
                         "Flight instruction and qualification saved successfully.",
                     )
-                except ClubQualificationType.DoesNotExist:
+                except (ClubQualificationType.DoesNotExist, ValidationError):
                     messages.warning(
                         request,
                         "Flight instruction saved, but qualification assignment failed.",
@@ -462,7 +462,7 @@ def fill_instruction_report(request, student_id, report_date):
 
     # Get all qualifications for the dropdown
     all_qualifications = ClubQualificationType.objects.filter(
-        is_obsolete=False
+        is_obsolete=False, is_system_managed=False
     ).order_by("name")
 
     return render(
@@ -967,9 +967,9 @@ def log_ground_instruction(request):
                 qual_qualification_id = request.POST.get("qual_qualification")
                 if qual_qualification_id and student:
                     try:
-                        qualification = ClubQualificationType.objects.get(
-                            pk=qual_qualification_id
-                        )
+                        qualification = ClubQualificationType.objects.filter(
+                            is_system_managed=False
+                        ).get(pk=qual_qualification_id)
                         is_qualified = request.POST.get("qual_is_qualified") == "on"
                         date_awarded = request.POST.get("qual_date_awarded") or None
                         expiration_date = (
@@ -1011,7 +1011,7 @@ def log_ground_instruction(request):
                             request,
                             "Ground instruction session and qualification saved successfully.",
                         )
-                    except ClubQualificationType.DoesNotExist:
+                    except (ClubQualificationType.DoesNotExist, ValidationError):
                         messages.warning(
                             request,
                             "Ground instruction saved, but qualification assignment failed.",
@@ -1061,7 +1061,7 @@ def log_ground_instruction(request):
 
     # Get all qualifications for the dropdown
     all_qualifications = ClubQualificationType.objects.filter(
-        is_obsolete=False
+        is_obsolete=False, is_system_managed=False
     ).order_by("name")
 
     form_rows = list(zip(formset.forms, lessons, max_scores))
@@ -1154,7 +1154,7 @@ def assign_qualification_modal(request, member_id):
 
     # Get all qualifications for the dropdown
     all_qualifications = ClubQualificationType.objects.filter(
-        is_obsolete=False
+        is_obsolete=False, is_system_managed=False
     ).order_by("name")
 
     return render(
@@ -3337,10 +3337,16 @@ def bulk_assign_qualification(request):
                     f"{updated} existing record{'s' if updated != 1 else ''} updated"
                 )
             summary = " and ".join(parts)
-            messages.success(
-                request,
-                f'"{qualification_name}" — {summary}.',
-            )
+            if summary:
+                messages.success(
+                    request,
+                    f'"{qualification_name}" — {summary}.',
+                )
+            if getattr(form, "skipped_self", False):
+                messages.warning(
+                    request,
+                    "You were not given this rating: nobody can award their own.",
+                )
             return redirect("instructors:bulk_assign_qualification")
     else:
         form = BulkQualificationAssignForm()
@@ -3365,4 +3371,46 @@ def bulk_assign_qualification(request):
             "form": form,
             "existing_quals": {str(k): list(v) for k, v in existing_quals.items()},
         },
+    )
+
+
+####################################################
+# expiring_ratings
+#
+# Ratings that expire in the next 60 days, plus those that expired in the
+# last 30, for active members. Same access as bulk rating assignment.
+####################################################
+
+
+@instructor_or_safety_officer_required
+def expiring_ratings(request):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from members.utils.membership import get_active_membership_statuses
+
+    today = timezone.localdate()
+    window_start = today - timedelta(days=30)
+    window_end = today + timedelta(days=60)
+    rows = (
+        MemberQualification.objects.filter(
+            is_qualified=True,
+            expiration_date__isnull=False,
+            expiration_date__gte=window_start,
+            expiration_date__lte=window_end,
+            qualification__is_obsolete=False,
+            member__is_active=True,
+            member__membership_status__in=get_active_membership_statuses(),
+        )
+        .select_related("member", "qualification")
+        .order_by("expiration_date", "member__last_name", "member__first_name")
+    )
+    ratings = [
+        {"row": row, "days_left": (row.expiration_date - today).days} for row in rows
+    ]
+    return render(
+        request,
+        "instructors/expiring_ratings.html",
+        {"ratings": ratings, "today": today},
     )
