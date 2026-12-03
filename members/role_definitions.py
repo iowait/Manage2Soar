@@ -110,11 +110,9 @@ STAFF_OFFICE_ROLE_KEYS = frozenset(
     {"member_managers", "rostermeisters", "webmasters", "secretary", "treasurer"}
 )
 
-# Duty flags that still synchronize into a Group. Only the instructor flag
-# remains (Instructor Admins) until duty roles move to the role system.
-LEGACY_SYNC_ROLES = tuple(
-    role for role in CANONICAL_ROLES if role.key in {"instructor_admins"}
-)
+# No flag synchronizes into a Group any more: offices are group membership
+# and duty roles are role lists. Instructor Admins is managed directly.
+LEGACY_SYNC_ROLES = ()
 
 # Capability grants migrated after the original Group permission seed. Keep
 # this allowlist explicit so new migrations can extend one registry and parity
@@ -184,19 +182,39 @@ CAPABILITY_GRANTS = {
         "duty_roster.view_all_swap_requests",
         "duty_roster.can_manage_any_swap",
     ),
+    # Written-test administration only; instructing moved to the Instructor
+    # role (ROLE_CAPABILITY_GRANTS) in migration 0067.
     "instructor_admins": (
-        "duty_roster.view_all_swap_requests",
-        "duty_roster.can_manage_any_swap",
+        "knowledgetest.start_unassigned_written_test",
+        "knowledgetest.delete_any_written_test_attempt",
+        "knowledgetest.view_recent_written_tests",
+        "knowledgetest.delete_any_pending_written_test_assignment",
+    ),
+}
+
+
+# Permissions built-in duty roles carry while the holder is eligible.
+ROLE_CAPABILITY_GRANTS = {
+    "instructor": (
         "instructors.view_trainingrecord",
         "instructors.can_record_instruction",
         "instructors.can_assign_qualification",
         "instructors.can_bulk_assign_qualification",
         "instructors.can_export_training_record",
         "instructors.can_manage_ground_instruction",
-        "knowledgetest.start_unassigned_written_test",
-        "knowledgetest.delete_any_written_test_attempt",
-        "knowledgetest.view_recent_written_tests",
-        "knowledgetest.delete_any_pending_written_test_assignment",
+        # Syllabus editing (previously through Instructor Admins).
+        "instructors.add_syllabusdocument",
+        "instructors.change_syllabusdocument",
+        "instructors.delete_syllabusdocument",
+        "instructors.view_syllabusdocument",
+        "instructors.add_traininglesson",
+        "instructors.change_traininglesson",
+        "instructors.delete_traininglesson",
+        "instructors.view_traininglesson",
+        "instructors.add_trainingphase",
+        "instructors.change_trainingphase",
+        "instructors.delete_trainingphase",
+        "instructors.view_trainingphase",
     ),
 }
 

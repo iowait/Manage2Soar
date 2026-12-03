@@ -615,6 +615,31 @@ class MemberQualification(models.Model):
         )
 
 
+class RoleRatingRequirement(models.Model):
+    """A rating a role requires: holders without it current are not eligible."""
+
+    role = models.ForeignKey(
+        "members.Role", on_delete=models.CASCADE, related_name="rating_requirements"
+    )
+    rating = models.ForeignKey(
+        ClubQualificationType,
+        on_delete=models.PROTECT,
+        related_name="role_requirements",
+    )
+
+    class Meta:
+        verbose_name = "Required rating"
+        verbose_name_plural = "Required ratings"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("role", "rating"), name="unique_role_rating_requirement"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.role} requires {self.rating}"
+
+
 ####################################################
 # StudentProgressSnapshot model
 #

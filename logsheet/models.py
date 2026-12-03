@@ -13,6 +13,12 @@ from tinymce.models import HTMLField
 
 from logsheet.stats_storage import StatsDumpStorage, stats_dump_upload_to
 from members.models import Member
+from members.roles import (
+    limit_to_assistant_duty_officers,
+    limit_to_duty_officers,
+    limit_to_instructors,
+    limit_to_towpilots,
+)
 from utils.upload_entropy import (
     upload_airfield_photo,
     upload_glider_photo,
@@ -1363,7 +1369,7 @@ class Logsheet(models.Model):
         null=True,
         blank=True,
         related_name="log_duty_officer",
-        limit_choices_to={"duty_officer": True},
+        limit_choices_to=limit_to_duty_officers,
     )
     assistant_duty_officer = models.ForeignKey(
         Member,
@@ -1371,7 +1377,7 @@ class Logsheet(models.Model):
         null=True,
         blank=True,
         related_name="log_assistant_duty_officer",
-        limit_choices_to={"assistant_duty_officer": True},
+        limit_choices_to=limit_to_assistant_duty_officers,
     )
     duty_instructor = models.ForeignKey(
         Member,
@@ -1379,7 +1385,7 @@ class Logsheet(models.Model):
         null=True,
         blank=True,
         related_name="log_duty_instructor",
-        limit_choices_to={"instructor": True},
+        limit_choices_to=limit_to_instructors,
     )
     surge_instructor = models.ForeignKey(
         Member,
@@ -1387,7 +1393,7 @@ class Logsheet(models.Model):
         null=True,
         blank=True,
         related_name="log_surge_instructor",
-        limit_choices_to={"instructor": True},
+        limit_choices_to=limit_to_instructors,
     )
     tow_pilot = models.ForeignKey(
         Member,
@@ -1395,7 +1401,7 @@ class Logsheet(models.Model):
         null=True,
         blank=True,
         related_name="log_tow_pilot",
-        limit_choices_to={"towpilot": True},
+        limit_choices_to=limit_to_towpilots,
     )
     surge_tow_pilot = models.ForeignKey(
         Member,
@@ -1403,7 +1409,7 @@ class Logsheet(models.Model):
         null=True,
         blank=True,
         related_name="log_surge_tow_pilot",
-        limit_choices_to={"towpilot": True},
+        limit_choices_to=limit_to_towpilots,
     )
     default_towplane = models.ForeignKey(
         Towplane, on_delete=models.SET_NULL, null=True, blank=True
@@ -2132,7 +2138,7 @@ class LogsheetTowplane(models.Model):
         null=True,
         blank=True,
         related_name="logsheet_towplane_assignments",
-        limit_choices_to={"towpilot": True},
+        limit_choices_to=limit_to_towpilots,
         help_text="Tow pilot scheduled on this towplane for the day.",
     )
     start_tach = models.DecimalField(

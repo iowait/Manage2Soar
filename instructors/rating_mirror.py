@@ -53,3 +53,31 @@ def mirror_glider_rating(sender, instance, raw=False, update_fields=None, **kwar
     if update_fields is not None and "glider_rating" not in update_fields:
         return
     sync_glider_rating_ratings(instance)
+
+
+def _clear_role_requirements(*args, **kwargs):
+    from members.roles import clear_requirements_cache
+
+    clear_requirements_cache()
+
+
+def _connect_requirement_cache_signals():
+    from django.db.models.signals import post_delete
+
+    from instructors.models import ClubQualificationType, RoleRatingRequirement
+    from members.models import Role
+
+    for model in (RoleRatingRequirement, Role, ClubQualificationType):
+        post_save.connect(
+            _clear_role_requirements,
+            sender=model,
+            dispatch_uid=f"roles.requirements.save.{model.__name__}",
+        )
+        post_delete.connect(
+            _clear_role_requirements,
+            sender=model,
+            dispatch_uid=f"roles.requirements.delete.{model.__name__}",
+        )
+
+
+_connect_requirement_cache_signals()

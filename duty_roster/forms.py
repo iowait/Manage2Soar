@@ -8,6 +8,7 @@ from tinymce.widgets import TinyMCE
 
 from logsheet.models import Glider, MaintenanceIssue
 from members.models import Member
+from members.roles import flag_q
 from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import ReservationLimitPeriod, SiteConfiguration
 
@@ -242,27 +243,22 @@ class DutyAssignmentForm(forms.ModelForm):
         # Optional: Limit dropdowns to members with the right roles
         active_statuses = get_active_membership_statuses()
         active_members = Member.objects.filter(membership_status__in=active_statuses)
-        self.fields["instructor"].queryset = active_members.filter(
-            instructor=True
-        ).order_by("last_name", "first_name")
-        self.fields["surge_instructor"].queryset = active_members.filter(
-            instructor=True
-        ).order_by("last_name", "first_name")
-        self.fields["tow_pilot"].queryset = active_members.filter(
-            towpilot=True
-        ).order_by("last_name", "first_name")
-        self.fields["surge_tow_pilot"].queryset = active_members.filter(
-            towpilot=True
-        ).order_by("last_name", "first_name")
-        self.fields["commercial_pilot"].queryset = active_members.filter(
-            glider_rating="commercial"
-        ).order_by("last_name", "first_name")
-        self.fields["duty_officer"].queryset = active_members.filter(
-            duty_officer=True
-        ).order_by("last_name", "first_name")
-        self.fields["assistant_duty_officer"].queryset = active_members.filter(
-            assistant_duty_officer=True
-        ).order_by("last_name", "first_name")
+        from members.roles import role_q
+
+        def holders(role_key):
+            return active_members.filter(role_q(role_key)).order_by(
+                "last_name", "first_name"
+            )
+
+        self.fields["instructor"].queryset = holders("instructor")
+        self.fields["surge_instructor"].queryset = holders("instructor")
+        self.fields["tow_pilot"].queryset = holders("towpilot")
+        self.fields["surge_tow_pilot"].queryset = holders("towpilot")
+        self.fields["commercial_pilot"].queryset = holders("commercial_pilot")
+        self.fields["duty_officer"].queryset = holders("duty_officer")
+        self.fields["assistant_duty_officer"].queryset = holders(
+            "assistant_duty_officer"
+        )
 
         # Apply Bootstrap 5 styling to all select widgets (issue #614).
         for field in self.fields.values():
@@ -529,7 +525,7 @@ class DutySwapRequestForm(forms.ModelForm):
             if role_attr:
                 active_statuses = get_active_membership_statuses()
                 eligible = Member.objects.filter(
-                    **{role_attr: True},
+                    flag_q(role_attr),
                     membership_status__in=active_statuses,
                 ).exclude(pk=requester.pk if requester else None)
                 self.fields["direct_request_to"].queryset = eligible

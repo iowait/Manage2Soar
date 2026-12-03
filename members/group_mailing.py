@@ -64,3 +64,35 @@ def sync_group_mailing_list(settings):
     mailing_list.full_clean()
     mailing_list.save()
     return mailing_list
+
+
+def sync_role_mailing_list(role):
+    """Create, update or deactivate a role's own list (eligible holders)."""
+    from siteconfig.models import MailingList
+
+    managed_by = f"memberrole:{role.key}"
+    existing = MailingList.objects.filter(managed_by=managed_by).first()
+    if not role.has_mailing_list:
+        if existing is not None and existing.is_active:
+            existing.is_active = False
+            existing.save(update_fields=["is_active", "updated_at"])
+        return existing
+    name = (role.mailing_list_name or role.key.replace("_", "-")).strip().lower()
+    error = MailingList.name_error(name)
+    if not error and (
+        MailingList.objects.filter(name__iexact=name)
+        .exclude(managed_by=managed_by)
+        .exists()
+    ):
+        error = f"A mailing list named {name!r} already exists; choose another name."
+    if error:
+        raise ValidationError({"mailing_list_name": error})
+    mailing_list = existing or MailingList(managed_by=managed_by)
+    mailing_list.name = name
+    mailing_list.criteria = [managed_by]
+    mailing_list.is_active = True
+    if not mailing_list.description:
+        mailing_list.description = f"{role.name} (eligible holders)"
+    mailing_list.full_clean()
+    mailing_list.save()
+    return mailing_list

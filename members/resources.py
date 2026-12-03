@@ -205,6 +205,11 @@ def _office_flag_field(flag):
 class MemberResource(resources.ModelResource):
     """Normalize imported member fields before persistence."""
 
+    # Duty roles are role lists, not columns; declared the same way.
+    instructor = _office_flag_field("instructor")
+    towpilot = _office_flag_field("towpilot")
+    duty_officer = _office_flag_field("duty_officer")
+    assistant_duty_officer = _office_flag_field("assistant_duty_officer")
     director = _office_flag_field("director")
     member_manager = _office_flag_field("member_manager")
     rostermeister = _office_flag_field("rostermeister")
@@ -232,7 +237,9 @@ class MemberResource(resources.ModelResource):
 
     def filter_export(self, queryset, **kwargs):
         queryset = super().filter_export(queryset, **kwargs)
-        return queryset.prefetch_related("emergency_contacts", "groups__role_metadata")
+        return queryset.prefetch_related(
+            "emergency_contacts", "groups__role_metadata", "role_holdings__role"
+        )
 
     def dehydrate_emergency_contacts(self, member):
         return serialize_emergency_contacts(member)

@@ -105,6 +105,37 @@ def keep_self_service_groups_permissionless(
             )
 
 
+@receiver(m2m_changed, sender="members.Role_permissions")
+def keep_role_permissions_to_capabilities(
+    sender, instance, action, reverse, pk_set, **kwargs
+):
+    """A role may only carry permissions from the curated capability list."""
+    from django.contrib.auth.models import Permission
+    from django.core.exceptions import ValidationError
+
+    from .roles import allowed_role_permissions
+
+    if action != "pre_add" or not pk_set or reverse:
+        return
+    allowed = allowed_role_permissions()
+    for app_label, codename in Permission.objects.filter(pk__in=pk_set).values_list(
+        "content_type__app_label", "codename"
+    ):
+        if f"{app_label}.{codename}" not in allowed:
+            raise ValidationError(
+                f"{app_label}.{codename} cannot be given through a role."
+            )
+
+
+@receiver(post_delete, sender="members.Role")
+def delete_role_mailing_list(sender, instance, using, **kwargs):
+    from siteconfig.models import MailingList
+
+    MailingList.objects.using(using).filter(
+        managed_by=f"memberrole:{instance.key}"
+    ).delete()
+
+
 @receiver(post_delete, sender="members.RoleMetadata")
 def delete_group_mailing_list(sender, instance, using, **kwargs):
     """A group's own mailing list goes with the group's settings."""

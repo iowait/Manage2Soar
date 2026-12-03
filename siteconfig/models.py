@@ -274,6 +274,15 @@ class MailingList(models.Model):
                 invalid_selector = (
                     status_key not in statuses and criterion not in persisted_criteria
                 )
+            elif (
+                role_key := self._memberrole_key_from_selector(criterion)
+            ) is not None:
+                from members.models import Role
+
+                invalid_selector = (
+                    not Role.objects.filter(key=role_key).exists()
+                    and criterion not in persisted_criteria
+                )
             else:
                 invalid_selector = True
             if invalid_selector:
@@ -314,6 +323,15 @@ class MailingList(models.Model):
                     if group is not None
                     else self._role_display(group_keys[criterion], None)
                 )
+            elif (
+                role_key := self._memberrole_key_from_selector(criterion)
+            ) is not None:
+                from members.models import Role
+
+                role = Role.objects.filter(key=role_key).first()
+                labels.append(
+                    f"{role.name} (role)" if role else f"⚠️ {criterion} (stale role)"
+                )
             elif criterion in status_keys:
                 name = statuses.get(status_keys[criterion])
                 labels.append(
@@ -353,6 +371,11 @@ class MailingList(models.Model):
     def _role_key_from_selector(cls, criterion):
         """Return a safely parsed group key, or None for non-group criteria."""
         return cls._parse_selector_key(criterion, cls.GROUP_SELECTOR_PREFIXES)
+
+    @classmethod
+    def _memberrole_key_from_selector(cls, criterion):
+        """Return a role key from ``memberrole:<key>`` (eligible holders)."""
+        return cls._parse_selector_key(criterion, ("memberrole:",))
 
     @classmethod
     def _status_key_from_selector(cls, criterion):
@@ -430,6 +453,13 @@ class MailingList(models.Model):
             # eligibility flag only controls adding it to a new list.
             return base_active & Q(groups__role_metadata__key=group_key)
 
+        role_key = self._memberrole_key_from_selector(criterion)
+        if role_key is not None:
+            # Role audiences include only holders eligible today.
+            from members.roles import role_q
+
+            return base_active & role_q(role_key)
+
         status_key = self._status_key_from_selector(criterion)
         if status_key is not None:
             status_name = (
@@ -441,7 +471,7 @@ class MailingList(models.Model):
                 return Q(pk__in=[])
             return base_active & Q(membership_status=status_name)
 
-        # Boolean role fields on Member model
+        # Duty roles (formerly boolean fields on Member)
         boolean_fields = {
             MailingListCriterion.INSTRUCTOR: "instructor",
             MailingListCriterion.TOWPILOT: "towpilot",
@@ -461,8 +491,10 @@ class MailingList(models.Model):
         }
 
         if criterion in boolean_fields:
-            field = boolean_fields[criterion]
-            return base_active & Q(**{field: True})
+            # Duty roles: eligible holders of the role.
+            from members.roles import role_q
+
+            return base_active & role_q(boolean_fields[criterion])
 
         if criterion in office_flags:
             from members.office_roles import office_q

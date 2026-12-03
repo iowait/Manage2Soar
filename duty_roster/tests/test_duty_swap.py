@@ -2835,7 +2835,7 @@ class TestSwapVisibilityInCalendar:
             ("Secretary", 2),
             ("Treasurer", 2),
             ("Member Managers", 2),
-            ("Instructor Admins", 2),
+            ("Instructor Admins", 1),
             ("Rostermeisters", 2),
             ("staff", 2),
             ("ordinary", 1),

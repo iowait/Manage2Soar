@@ -172,7 +172,7 @@ def test_get_redirects_for_past_day(client, django_user_model):
         ("tow_pilot", "towpilot", "tow_pilot"),
         ("duty_officer", "duty_officer", "duty_officer"),
         ("assistant_duty_officer", "assistant_duty_officer", "assistant_duty_officer"),
-        ("commercial_pilot", "glider_rating", "commercial_pilot"),
+        ("commercial_pilot", "commercial_pilot", "commercial_pilot"),
     ],
 )
 @pytest.mark.django_db
@@ -181,9 +181,7 @@ def test_post_assigns_role_for_all_five_roles(
 ):
     """A qualified member is assigned to each fillable role via POST."""
     _make_config()
-    kwargs = (
-        {qual_attr: "commercial"} if role == "commercial_pilot" else {qual_attr: True}
-    )
+    kwargs = {qual_attr: True}
     user = _make_user(django_user_model, username=f"vol_{role}", **kwargs)
     assignment = _future_assignment()
 
@@ -535,6 +533,7 @@ def test_commercial_hole_requires_commercial_rating(client, django_user_model):
         django_user_model,
         username="commercial_pilot_user",
         glider_rating="commercial",
+        commercial_pilot=True,
     )
     assignment = _future_assignment()
 
@@ -566,7 +565,12 @@ def test_commercial_post_rejected_when_rides_disabled(client, django_user_model)
     """POST is rejected when commercial_rides_enabled is OFF (even if the
     schedule flag is ON). Issue #1129."""
     _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=True)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -582,7 +586,12 @@ def test_commercial_post_rejected_when_scheduling_disabled(client, django_user_m
     """POST is rejected when schedule_commercial_pilots is OFF (even if rides
     are enabled). Issue #1129."""
     _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=False)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -598,7 +607,12 @@ def test_commercial_post_rejected_when_both_flags_off(client, django_user_model)
     """POST is rejected when both commercial flags are OFF (the default case,
     e.g. ssc). Issue #1129."""
     _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=False)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -614,7 +628,12 @@ def test_commercial_get_confirms_when_both_flags_on(client, django_user_model):
     """GET shows the confirm page when BOTH flags are ON and the member is
     qualified. Issue #1129."""
     _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -629,7 +648,12 @@ def test_commercial_post_assigns_when_both_flags_on(client, django_user_model):
     """POST assigns the commercial-pilot role when BOTH flags are ON and the
     member is qualified. Issue #1129."""
     _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -645,7 +669,12 @@ def test_commercial_hole_absent_from_modal_when_flags_off(client, django_user_mo
     """The commercial-pilot hole is NOT in scheduled_holes /
     volunteerable_holes when BOTH flags are OFF. Issue #1129."""
     _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=False)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -669,7 +698,12 @@ def test_commercial_hole_present_in_modal_when_both_flags_on(client, django_user
     """The commercial-pilot hole IS surfaced when BOTH flags are ON and the
     slot is empty. Issue #1129."""
     _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)
