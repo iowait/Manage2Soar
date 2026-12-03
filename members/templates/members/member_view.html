@@ -526,7 +526,7 @@
               <button type="button" class="btn btn-outline-info btn-modern w-100"
                       data-qualification-url="{% url 'instructors:assign_qualification_modal' member.id %}"
                       onclick="loadQualificationModal(this.dataset.qualificationUrl)">
-                <i class="bi bi-plus-circle me-2"></i>Assign Qualification
+                <i class="bi bi-plus-circle me-2"></i>Assign Rating
               </button>
             </div>
             {% endif %}
@@ -537,7 +537,7 @@
       </div>
       {% endif %}
 
-      <!-- Training & Qualifications Section -->
+      <!-- Training & Ratings Section -->
       <div class="row g-4 mb-4">
         <!-- Qualifications -->
         <div class="col-lg-6">
@@ -545,7 +545,7 @@
             <div class="accordion-item">
               <h2 class="accordion-header" id="headingQuals">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseQuals" aria-expanded="false" aria-controls="collapseQuals">
-                  <i class="bi bi-award me-2"></i>Qualifications
+                  <i class="bi bi-award me-2"></i>Ratings
                   <span class="ms-3">
                     {% for q in qualifications %}
                     {% if q.qualification.icon %}

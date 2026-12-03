@@ -369,11 +369,64 @@ class ClubQualificationType(models.Model):
         ),
     )
 
+    CATEGORY_INSTRUCTION = "instruction"
+    CATEGORY_GLIDER = "glider"
+    CATEGORY_TOWING = "towing"
+    CATEGORY_DUTY = "duty"
+    CATEGORY_SAFETY = "safety"
+    CATEGORY_OTHER = "other"
+    CATEGORY_CHOICES = (
+        (CATEGORY_INSTRUCTION, "Instruction"),
+        (CATEGORY_GLIDER, "Glider certificate"),
+        (CATEGORY_TOWING, "Towing"),
+        (CATEGORY_DUTY, "Duty"),
+        (CATEGORY_SAFETY, "Safety"),
+        (CATEGORY_OTHER, "Other"),
+    )
+    category = models.CharField(
+        max_length=20, choices=CATEGORY_CHOICES, default=CATEGORY_OTHER
+    )
+    is_system_managed = models.BooleanField(
+        default=False,
+        help_text=(
+            "Kept up to date by the app (for example from a member's glider "
+            "rating). Cannot be awarded or changed by hand."
+        ),
+    )
+    glider_rating_value = models.CharField(
+        max_length=10,
+        blank=True,
+        help_text=(
+            "For a system rating: the member glider rating it mirrors, for "
+            "example commercial."
+        ),
+    )
+    default_validity_months = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text=(
+            "If set, a newly awarded rating without an expiry date expires "
+            "this many months after the award date."
+        ),
+    )
+
+    class Meta:
+        verbose_name = "Rating"
+        verbose_name_plural = "Ratings"
+
     def __str__(self):
         return self.name
 
     def clean(self):
         super().clean()
+        if self.glider_rating_value and not self.is_system_managed:
+            raise ValidationError(
+                {
+                    "glider_rating_value": (
+                        "Only system-managed ratings mirror a glider rating."
+                    )
+                }
+            )
         if not self.permission_group_id:
             return
         try:
@@ -495,9 +548,71 @@ class MemberQualification(models.Model):
 
     class Meta:
         unique_together = ("member", "qualification")
+        verbose_name = "Member rating"
+        verbose_name_plural = "Member ratings"
 
     def __str__(self):
         return f"{self.member} – {self.qualification.code}"
+
+    def rating_rule_error(self):
+        """Return why this rating may not be saved as it stands, or ``""``.
+
+        - System ratings change only through the app's own mirror.
+        - Nobody can award or extend their own rating.
+        """
+        if self.__dict__.get("_system_write"):
+            return ""
+        qualification = self.qualification if self.qualification_id else None
+        if qualification is not None and qualification.is_system_managed:
+            return (
+                f"{qualification.name} is kept up to date by the app and "
+                "cannot be changed by hand."
+            )
+        if (
+            self.instructor_id
+            and self.instructor_id == self.member_id
+            and self.is_qualified
+            and not self.imported
+        ):
+            return "Nobody can award or extend their own rating."
+        return ""
+
+    def clean(self):
+        super().clean()
+        error = self.rating_rule_error()
+        if error:
+            raise ValidationError(error)
+
+    def save(self, *args, **kwargs):
+        error = self.rating_rule_error()
+        if error:
+            raise ValidationError(error)
+        if self._apply_default_validity() and kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "expiration_date"}
+        return super().save(*args, **kwargs)
+
+    def _apply_default_validity(self):
+        """Fill in the expiry from the rating's default validity; True if set."""
+        if self.expiration_date or not self.is_qualified or self.imported:
+            return False
+        qualification = self.qualification if self.qualification_id else None
+        months = qualification.default_validity_months if qualification else None
+        if not months:
+            return False
+        from dateutil.relativedelta import relativedelta
+        from django.utils import timezone
+
+        awarded = self.date_awarded or timezone.localdate()
+        self.expiration_date = awarded + relativedelta(months=months)
+        return True
+
+    @property
+    def is_current(self):
+        from django.utils import timezone
+
+        return self.is_qualified and (
+            self.expiration_date is None or self.expiration_date >= timezone.localdate()
+        )
 
 
 ####################################################

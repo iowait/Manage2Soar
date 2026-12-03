@@ -120,7 +120,9 @@ def test_flight_report_cannot_award_qualification_without_assignment_grant(
     )
     assert response.status_code == 403
     assert not InstructionReport.objects.exists()
-    assert not MemberQualification.objects.exists()
+    assert not MemberQualification.objects.filter(
+        qualification__is_system_managed=False
+    ).exists()
 
 
 def test_training_record_grant_is_not_flying_instructor_eligibility(client, member):

@@ -385,7 +385,11 @@ class TestBulkAssignQualificationView(TestCase):
             },
         )
         assert response.status_code == 302  # redirect on success
-        assert MemberQualification.objects.filter(qualification=self.qual).count() == 2
+        # Nobody can award their own rating, so the recorder is skipped.
+        assert MemberQualification.objects.filter(qualification=self.qual).count() == 1
+        assert not MemberQualification.objects.filter(
+            qualification=self.qual, member=self.instructor
+        ).exists()
 
     def test_post_invalid_shows_errors(self):
         """POST with missing members re-renders form with errors."""

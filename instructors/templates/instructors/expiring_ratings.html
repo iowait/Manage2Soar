@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load member_extras %}
+
+{% block title %}Expiring Ratings{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h2 class="mb-1"><i class="bi bi-hourglass-split me-2"></i>Expiring Ratings</h2>
+  <p class="text-muted">Ratings of active members that expire in the next 60 days, and those that expired in the last 30.</p>
+
+  {% if ratings %}
+    <div class="table-responsive">
+      <table class="table table-sm table-striped align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Member</th>
+            <th>Rating</th>
+            <th>Expires</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in ratings %}
+            <tr>
+              <td><a href="{% url 'members:member_view' item.row.member.pk %}">{{ item.row.member|full_display_name }}</a></td>
+              <td>{{ item.row.qualification.name }}</td>
+              <td>{{ item.row.expiration_date|date:"M j, Y" }}</td>
+              <td>
+                {% if item.days_left < 0 %}
+                  <span class="badge text-bg-danger">Expired</span>
+                {% elif item.days_left <= 14 %}
+                  <span class="badge text-bg-warning">{{ item.days_left }} day{{ item.days_left|pluralize }} left</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">{{ item.days_left }} days left</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No ratings are expiring soon.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -6,7 +6,10 @@
 {% if role_access.bulk_qualification %}
 <div class="mb-4">
   <a href="{% url 'instructors:bulk_assign_qualification' %}" class="btn btn-info">
-    <i class="bi bi-people-fill me-2"></i>Bulk Assign Qualification
+    <i class="bi bi-people-fill me-2"></i>Bulk Assign Rating
+  </a>
+  <a href="{% url 'instructors:expiring_ratings' %}" class="btn btn-outline-warning ms-2">
+    <i class="bi bi-hourglass-split me-2"></i>Expiring Ratings
   </a>
 </div>
 {% endif %}

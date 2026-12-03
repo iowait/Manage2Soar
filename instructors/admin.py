@@ -262,13 +262,22 @@ class ClubQualificationTypeAdmin(AdminHelperMixin, admin.ModelAdmin):
     list_display = (
         "code",
         "name",
+        "category",
         "applies_to",
+        "default_validity_months",
+        "is_system_managed",
         "is_obsolete",
         "permission_group",
     )
     search_fields = ("code", "name")
-    list_filter = ("applies_to", "is_obsolete")
-    ordering = ("code",)
+    list_filter = ("category", "applies_to", "is_system_managed", "is_obsolete")
+    ordering = ("category", "code")
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(super().get_readonly_fields(request, obj))
+        # The app owns system ratings; keep what makes them system ratings fixed.
+        readonly += ["is_system_managed", "glider_rating_value"]
+        return readonly
 
     def _can_manage_permission_group(self, request):
         """Keep qualification permission bundles in the bootstrap admin boundary."""
@@ -338,7 +347,12 @@ class MemberQualificationAdmin(AdminHelperMixin, admin.ModelAdmin):
         "imported",
     )
     search_fields = ("member__username", "qualification__code")
-    list_filter = ("is_qualified", "imported", "qualification__code")
+    list_filter = (
+        "is_qualified",
+        "imported",
+        "qualification__category",
+        "qualification__code",
+    )
     autocomplete_fields = ("member", "qualification", "instructor")
 
     admin_helper_message = "Member qualifications: assign or revoke qualifications for members. Prefer issuing via the training workflow."

@@ -92,4 +92,5 @@ urlpatterns = [
         views.bulk_assign_qualification,
         name="bulk_assign_qualification",
     ),
+    path("ratings/expiring/", views.expiring_ratings, name="expiring_ratings"),
 ]

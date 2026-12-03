@@ -226,8 +226,19 @@ class QualificationAssignForm(forms.ModelForm):
 
         # Filter out obsolete qualifications from the dropdown
         self.fields["qualification"].queryset = ClubQualificationType.objects.filter(
-            is_obsolete=False
+            is_obsolete=False, is_system_managed=False
         ).order_by("name")
+
+    def clean(self):
+        cleaned = super().clean()
+        if (
+            self.instructor is not None
+            and self.student is not None
+            and self.instructor.pk == self.student.pk
+            and cleaned.get("is_qualified")
+        ):
+            raise forms.ValidationError("Nobody can award or extend their own rating.")
+        return cleaned
 
     from datetime import date  # at the top of forms.py
 
@@ -273,9 +284,9 @@ class QualificationAssignForm(forms.ModelForm):
 
 class BulkQualificationAssignForm(forms.Form):
     qualification = forms.ModelChoiceField(
-        queryset=ClubQualificationType.objects.filter(is_obsolete=False).order_by(
-            "name"
-        ),
+        queryset=ClubQualificationType.objects.filter(
+            is_obsolete=False, is_system_managed=False
+        ).order_by("name"),
         label="Qualification",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
@@ -340,8 +351,12 @@ class BulkQualificationAssignForm(forms.Form):
         created_count = 0
         updated_count = 0
 
+        # Nobody can award their own rating; skip the person recording it.
+        self.skipped_self = any(member.pk == instructor.pk for member in members)
         with transaction.atomic():
             for member in members:
+                if member.pk == instructor.pk:
+                    continue
                 _, created = MemberQualification.objects.update_or_create(
                     member=member,
                     qualification=qualification,

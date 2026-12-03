@@ -72,7 +72,12 @@ def test_ground_instruction_endpoint_rechecks_qualification_expiry_and_revocatio
         response = client.post(f"{url}?student={user.pk}", payload)
         assert response.status_code == 403
         assert GroundInstruction.objects.count() == 0
-        assert MemberQualification.objects.count() == 1
+        assert (
+            MemberQualification.objects.filter(
+                qualification__is_system_managed=False
+            ).count()
+            == 1
+        )
 
     record.expiration_date = timezone.localdate() - timedelta(days=1)
     record.save(update_fields=["expiration_date"])

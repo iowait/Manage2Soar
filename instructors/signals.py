@@ -154,6 +154,9 @@ def notify_student_on_ground_instruction(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=MemberQualification)
 def notify_member_on_qualification(sender, instance, created, **kwargs):
+    # System ratings follow the member's glider rating; no award to announce.
+    if instance.__dict__.get("_system_write"):
+        return
     try:
         member = instance.member
         instr = instance.instructor
