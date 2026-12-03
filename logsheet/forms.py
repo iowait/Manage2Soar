@@ -10,6 +10,7 @@ from tinymce.widgets import TinyMCE
 from logsheet.models import Glider, MaintenanceIssue, Towplane
 from logsheet.utils.aircraft import get_available_gliders
 from members.models import Member
+from members.roles import flag_q, role_q
 from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import MembershipStatus, SiteConfiguration
 from siteconfig.utils import get_member_name_ordering
@@ -112,7 +113,7 @@ def get_active_members_with_role(
     active_statuses = get_active_membership_statuses()
     qs = Member.objects.filter(membership_status__in=active_statuses)
     if role_flag:
-        qs = qs.filter(**{role_flag: True})
+        qs = qs.filter(flag_q(role_flag))
     return qs.order_by(*_member_name_ordering(site_config))
 
 
@@ -246,10 +247,11 @@ class FlightForm(forms.ModelForm):
                     "Ticket number is required for commercial rides.",
                 )
 
-            if pilot and pilot.glider_rating != "commercial":
+            if pilot and not pilot.commercial_pilot:
                 self.add_error(
                     "pilot",
-                    "Commercial rides require a pilot with a commercial glider rating.",
+                    "Commercial rides require a pilot who holds the Commercial "
+                    "Pilot role.",
                 )
 
             if passenger:
@@ -472,12 +474,12 @@ class FlightForm(forms.ModelForm):
                 # so the unchanged value stays editable (mirrors the unchanged
                 # assignment exception in ``validate_member_for_role``).  The
                 # Deceased exclusion on ``members`` is retained.
-                role_filter = Q(instructor=True) | Q(membership_status="Instructor")
+                role_filter = role_q("instructor") | Q(membership_status="Instructor")
                 if current_member_id:
                     role_filter |= Q(pk=current_member_id)
                 members = members.filter(role_filter)
             elif field_name == "tow_pilot":
-                role_filter = Q(towpilot=True)
+                role_filter = role_q("towpilot")
                 if current_member_id:
                     role_filter |= Q(pk=current_member_id)
                 members = members.filter(role_filter)

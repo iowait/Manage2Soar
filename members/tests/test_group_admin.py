@@ -569,77 +569,29 @@ def test_member_admin_permission_summary_shows_every_group_source(superuser):
 
 
 @pytest.mark.django_db
-def test_member_admin_canonical_group_with_enabled_flag_is_not_manual(superuser):
-    member = Member.objects.create_user(
-        username="admin-canonical-role", instructor=True
-    )
-    canonical_group, _ = Group.objects.get_or_create(name="Instructor Admins")
+def test_member_admin_roles_panel_assigns_and_removes_roles(superuser):
+    from members.models import Role, RoleAssignment, RoleAssignmentEvent
+
+    member = Member.objects.create_user(username="admin-role-panel", towpilot=True)
     request = RequestFactory().post("/admin/")
     request.user = superuser
     member_admin = MemberAdmin(Member, admin.site)
+    instructor = Role.objects.get(key="instructor")
     form = SimpleNamespace(
         instance=member,
-        changed_data=[],
+        changed_data=["duty_roles"],
+        cleaned_data={"duty_roles": [instructor]},
+        fields={"duty_roles": object()},
         save_m2m=lambda: None,
     )
 
-    member_admin.save_model(request, member, form, change=True)
-    member.groups.add(canonical_group)
     member_admin.save_related(request, form, [], change=True)
 
-    assert not MemberRoleAssignment.objects.filter(
-        member=member, group=canonical_group, source="manual"
+    assert set(
+        RoleAssignment.objects.filter(member=member).values_list("role__key", flat=True)
+    ) == {"instructor"}
+    assert RoleAssignmentEvent.objects.filter(
+        member=member, role_key="towpilot", action="removed", actor=superuser
     ).exists()
-    member._sync_groups()
-    assert (
-        MemberRoleAssignment.objects.filter(
-            member=member,
-            group=canonical_group,
-            source="legacy",
-            source_key="instructor",
-        ).count()
-        == 1
-    )
-
-
-@pytest.mark.django_db
-def test_member_admin_keeps_selected_canonical_group_when_flag_is_disabled(
-    superuser, django_capture_on_commit_callbacks
-):
-    member = Member.objects.create_user(
-        username="admin-disabled-flag-manual-role", instructor=True
-    )
-    canonical_group, _ = Group.objects.get_or_create(name="Instructor Admins")
-    member._sync_groups()
-    assert member.groups.filter(pk=canonical_group.pk).exists()
-
-    request = RequestFactory().post("/admin/")
-    request.user = superuser
-    member_admin = MemberAdmin(Member, admin.site)
-    member.instructor = False
-    selected_groups = Group.objects.filter(pk=canonical_group.pk)
-    form = SimpleNamespace(
-        instance=member,
-        changed_data=["instructor"],
-        cleaned_data={"groups": selected_groups},
-        save_m2m=lambda: None,
-    )
-
-    with django_capture_on_commit_callbacks(execute=True):
-        member_admin.save_model(request, member, form, change=True)
-        member_admin.save_related(request, form, [], change=True)
-
-    assert MemberRoleAssignment.objects.filter(
-        member=member,
-        group=canonical_group,
-        source="manual",
-        source_key="admin",
-        actor=superuser,
-    ).exists()
-    assert not MemberRoleAssignment.objects.filter(
-        member=member,
-        group=canonical_group,
-        source="legacy",
-        source_key="instructor",
-    ).exists()
-    assert member.groups.filter(pk=canonical_group.pk).exists()
+    # Instructor Admins is separate from the Instructor role.
+    assert not member.groups.filter(name="Instructor Admins").exists()

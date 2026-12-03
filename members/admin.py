@@ -13,7 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, router, transaction
 from django.db.models import Count
 from django.http import HttpResponse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from import_export.admin import ImportExportModelAdmin
 from reversion.admin import VersionAdmin
 from tinymce.widgets import TinyMCE
@@ -34,6 +34,8 @@ from .models import (
     Member,
     MemberBadge,
     MemberRoleAssignmentEvent,
+    Role,
+    RoleAssignmentEvent,
     RoleMetadata,
     SafetyReport,
     VisitingPilotVisit,
@@ -189,6 +191,21 @@ class GroupAdminForm(forms.ModelForm):
         return cleaned
 
 
+class RoleListFilter(SimpleListFilter):
+    title = "role"
+    parameter_name = "role"
+
+    def lookups(self, request, model_admin):
+        return [(role.key, role.name) for role in Role.objects.filter(is_active=True)]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            from members.roles import held_role_q
+
+            return queryset.filter(held_role_q(self.value()))
+        return queryset
+
+
 class SuperuserOnlyGroupAdmin(DjangoGroupAdmin):
     """Group admin for superusers and role managers (Webmasters).
 
@@ -287,6 +304,206 @@ class SuperuserOnlyGroupAdmin(DjangoGroupAdmin):
 if admin.site.is_registered(Group):
     admin.site.unregister(Group)
 admin.site.register(Group, SuperuserOnlyGroupAdmin)
+
+
+class RoleAdminForm(forms.ModelForm):
+    class Meta:
+        model = Role
+        fields = "__all__"
+
+    def clean_permissions(self):
+        from members.roles import allowed_role_permissions
+
+        permissions = self.cleaned_data.get("permissions")
+        if permissions is None:
+            return permissions
+        allowed = allowed_role_permissions()
+        bad = [
+            f"{p.content_type.app_label}.{p.codename}"
+            for p in permissions
+            if f"{p.content_type.app_label}.{p.codename}" not in allowed
+        ]
+        if bad:
+            raise ValidationError(
+                "These permissions cannot be given through a role: " + ", ".join(bad)
+            )
+        return permissions
+
+
+def _required_rating_inline():
+    from instructors.models import RoleRatingRequirement
+
+    class RoleRatingRequirementInline(admin.TabularInline):
+        model = RoleRatingRequirement
+        extra = 1
+        autocomplete_fields = ("rating",)
+        verbose_name = "Required rating"
+        verbose_name_plural = "Required ratings"
+
+        def _ok(self, request):
+            from members.group_policy import can_manage_group_settings
+
+            return can_manage_group_settings(request.user)
+
+        def has_view_permission(self, request, obj=None):
+            return self._ok(request)
+
+        def has_add_permission(self, request, obj=None):
+            return self._ok(request)
+
+        def has_change_permission(self, request, obj=None):
+            return self._ok(request)
+
+        def has_delete_permission(self, request, obj=None):
+            return self._ok(request)
+
+    return RoleRatingRequirementInline
+
+
+@admin.register(Role)
+class RoleAdmin(AdminHelperMixin, admin.ModelAdmin):
+    """Roles: settings, required ratings and holders.
+
+    Superusers and role managers (Webmasters) edit roles; the permissions a
+    role carries stay superuser-only and are limited to approved
+    capabilities. Holders are assigned on each member's page.
+    """
+
+    form = RoleAdminForm
+    list_display = (
+        "name",
+        "key",
+        "holder_count",
+        "not_eligible_count",
+        "self_assignable",
+        "is_active",
+    )
+    search_fields = ("name", "key")
+    filter_horizontal = ("permissions", "managers")
+    readonly_fields = ("holders",)
+    fieldsets = (
+        (None, {"fields": ("name", "key", "description", "sort_order", "is_active")}),
+        ("Who may hold it", {"fields": ("self_assignable",)}),
+        (
+            "Badge and mailing list",
+            {
+                "fields": (
+                    ("show_badge", "badge_label", "badge_icon", "badge_class"),
+                    ("has_mailing_list", "mailing_list_name"),
+                )
+            },
+        ),
+        ("Managers", {"fields": ("manager_group", "managers")}),
+        ("Permissions while eligible", {"fields": ("permissions",)}),
+        ("Holders", {"fields": ("holders",)}),
+    )
+    admin_helper_message = (
+        "Roles: duty roles with their own list of holders. Required ratings "
+        "decide eligibility; assign holders on each member's page."
+    )
+
+    def get_inlines(self, request, obj):
+        return [_required_rating_inline()]
+
+    def _is_authorized(self, request):
+        from members.group_policy import can_manage_group_settings
+
+        return can_manage_group_settings(request.user)
+
+    def has_module_permission(self, request):
+        return self._is_authorized(request)
+
+    def has_view_permission(self, request, obj=None):
+        return self._is_authorized(request)
+
+    def has_add_permission(self, request):
+        return self._is_authorized(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self._is_authorized(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(
+            self._is_authorized(request) and (obj is None or not obj.is_builtin)
+        )
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = ["holders"]
+        if obj is not None:
+            readonly.append("key")
+        if not request.user.is_superuser:
+            readonly.append("permissions")
+        return readonly
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(_holders=Count("holdings"))
+
+    @admin.display(description="Holders", ordering="_holders")
+    def holder_count(self, obj):
+        return obj._holders
+
+    @admin.display(description="Not eligible")
+    def not_eligible_count(self, obj):
+        from members.roles import role_q
+
+        holders = Member.objects.filter(holdings_role_q(obj.key))
+        return holders.count() - holders.filter(role_q(obj.key)).count()
+
+    @admin.display(description="Holders")
+    def holders(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        from members.roles import missing_ratings
+
+        rows = []
+        for holding in obj.holdings.select_related("member"):
+            missing = missing_ratings(holding.member, obj.key)
+            status = (
+                "eligible"
+                if not missing
+                else "not eligible: needs " + ", ".join(r.name for r in missing)
+            )
+            rows.append((holding.member.full_display_name, status))
+        if not rows:
+            return "Nobody holds this role yet."
+        return format_html_join(
+            "", "<div>{} <span class='text-muted'>({})</span></div>", rows
+        )
+
+
+def holdings_role_q(role_key):
+    from members.roles import held_role_q
+
+    return held_role_q(role_key)
+
+
+@admin.register(RoleAssignmentEvent)
+class RoleAssignmentEventAdmin(admin.ModelAdmin):
+    list_display = ("timestamp", "member_username", "role_key", "action", "actor")
+    list_filter = ("action", "role_key")
+    search_fields = ("member_username", "role_key")
+
+    def has_module_permission(self, request):
+        from members.group_policy import can_manage_group_settings
+
+        return can_manage_group_settings(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(MemberRoleAssignmentEvent)
@@ -510,6 +727,17 @@ class CustomMemberChangeForm(UserChangeForm):
         help_text="Controls visibility to regular members.",
     )
 
+    duty_roles = forms.ModelMultipleChoiceField(
+        label="Roles",
+        queryset=Role.objects.none(),
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        help_text=(
+            "Ticking a role puts the member on its list. A member who lacks a "
+            "rating the role requires stays on the list but is not eligible."
+        ),
+    )
+
     class Meta:
         model = Member
         fields = (
@@ -518,12 +746,16 @@ class CustomMemberChangeForm(UserChangeForm):
             "first_name",
             "last_name",
             "membership_status",
-            "instructor",
-            "towpilot",
         )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "duty_roles" in self.fields:
+            self.fields["duty_roles"].queryset = Role.objects.filter(is_active=True)
+            if self.instance.pk:
+                self.fields["duty_roles"].initial = list(
+                    Role.objects.filter(holdings__member=self.instance)
+                )
         visibility = self.instance.contact_visibility or {}
         for field in ("email", "phone", "address"):
             self.fields[f"contact_visibility_{field}"].initial = (
@@ -649,10 +881,8 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
     # Groups whose membership still follows a duty flag. Office groups are
     # managed directly in the Groups panel; group membership is their only
     # record.
-    legacy_role_groups = {
-        "Instructor Admins": "instructor",
-    }
-    privilege_fields = set(MEMBER_CSV_PRIVILEGE_FIELDS)
+    legacy_role_groups = {}
+    privilege_fields = set(MEMBER_CSV_PRIVILEGE_FIELDS) | {"duty_roles"}
     resource_classes = [MemberResource]
     actions = ["export_members_csv", "mark_inactive"]
 
@@ -664,7 +894,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
         writer = csv.writer(response)
         writer.writerow(fields)
         for member in queryset.prefetch_related(
-            "emergency_contacts", "groups__role_metadata"
+            "emergency_contacts", "groups__role_metadata", "role_holdings__role"
         ):
             row = [
                 (
@@ -701,8 +931,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
     search_fields = ("first_name", "last_name", "email", "username")
     list_filter = (
         "membership_status",
-        "instructor",
-        "towpilot",
+        RoleListFilter,
         "groups",
         ActiveStatusFilter,
     )
@@ -748,11 +977,17 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
                     "membership_status",
                     "date_joined",
                     "private_glider_checkride_date",
-                    "instructor",
-                    "towpilot",
-                    "duty_officer",
-                    "assistant_duty_officer",
                 )
+            },
+        ),
+        (
+            "Roles",
+            {
+                "description": (
+                    "Duty roles. Each role keeps its own list of members and "
+                    "may require ratings."
+                ),
+                "fields": ("duty_roles",),
             },
         ),
         (
@@ -854,6 +1089,19 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
         if getattr(request.user, "is_superuser", False):
             return super().get_import_resource_classes(request)
         return [SafeMemberImportResource]
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if self._limited_member_editor(request) or not request.user.is_superuser:
+            # Declared form fields survive fieldset filtering, so drop the
+            # role selector explicitly for anyone who may not assign roles.
+            from members.group_policy import can_manage_group_settings
+
+            if self._limited_member_editor(request) or not can_manage_group_settings(
+                request.user
+            ):
+                form.base_fields.pop("duty_roles", None)
+        return form
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
@@ -1037,6 +1285,20 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
 
     def save_related(self, request, form, formsets, change):
         member = form.instance
+        cleaned = getattr(form, "cleaned_data", None) or {}
+        if (
+            "duty_roles" in cleaned
+            and "duty_roles" in getattr(form, "fields", {})
+            and not self._limited_member_editor(request)
+        ):
+            from members.roles import assign_role, remove_role
+
+            selected = set(cleaned["duty_roles"])
+            held = set(Role.objects.filter(holdings__member=member))
+            for role in selected - held:
+                assign_role(member, role, actor=request.user)
+            for role in held - selected:
+                remove_role(member, role, actor=request.user)
         using = getattr(member, "_admin_db", None) or _instance_db(member)
         before = getattr(member, "_admin_groups_before", set())
         cleaned_data = getattr(form, "cleaned_data", None)

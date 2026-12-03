@@ -2,7 +2,8 @@ from members.models import Member
 
 
 def member_is_commercial_pilot(member: Member) -> bool:
-    return (getattr(member, "glider_rating", "") or "").lower() == "commercial"
+    """Whether the member holds the Commercial Pilot role and is eligible."""
+    return bool(getattr(member, "commercial_pilot", False))
 
 
 def commercial_duty_enabled(config) -> bool:

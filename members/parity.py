@@ -62,7 +62,10 @@ _LEGACY_MEMBER_FIELDS = (
     "membership_status",
     "is_active",
     "is_superuser",
-    *(flag for flag in _LEGACY_ROLE_FLAGS if flag not in _OFFICE_FLAG_GROUP_NAMES),
+    # Office and duty-role flags are no longer columns.
+)
+_DUTY_ROLE_FLAGS = frozenset(
+    {"instructor", "towpilot", "duty_officer", "assistant_duty_officer"}
 )
 
 
@@ -70,6 +73,11 @@ def _legacy_flag_q(field: str) -> Q:
     group_name = _OFFICE_FLAG_GROUP_NAMES.get(field)
     if group_name:
         return Q(groups__name=group_name)
+    if field in _DUTY_ROLE_FLAGS:
+        # The checkbox meant "on the list"; compare holders, eligible or not.
+        from members.roles import held_role_q
+
+        return held_role_q(field)
     return Q(**{field: True})
 
 
@@ -78,6 +86,8 @@ def _legacy_flag_value(member: Any, field: str) -> bool:
     if group_name:
         # Uses the prefetched groups; works before role metadata existed.
         return any(group.name == group_name for group in member.groups.all())
+    if field in _DUTY_ROLE_FLAGS:
+        return field in member.held_role_keys()
     return bool(getattr(member, field, False))
 
 

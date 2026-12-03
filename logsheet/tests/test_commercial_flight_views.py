@@ -21,7 +21,9 @@ def test_add_commercial_flight_redeems_ticket_and_creates_ride(
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     ticket = CommercialTicket.objects.create(ticket_number="T-500")
 
@@ -74,7 +76,9 @@ def test_add_commercial_flight_requires_enabled_feature(
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     CommercialTicket.objects.create(ticket_number="T-501")
 
@@ -117,7 +121,9 @@ def test_add_commercial_flight_rolls_back_when_ticket_link_fails(
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     from logsheet.models import Logsheet
 
@@ -167,7 +173,9 @@ def test_edit_commercial_flight_rolls_back_when_ticket_link_fails(
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     from logsheet.models import Logsheet
 
@@ -228,7 +236,9 @@ def test_add_pending_commercial_flight_soft_locks_ticket_without_redeeming(
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     ticket = CommercialTicket.objects.create(ticket_number="T-700")
 
@@ -275,7 +285,9 @@ def test_launch_now_redeems_soft_locked_ticket(client, active_member, glider, ai
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     from logsheet.models import Logsheet
 
@@ -471,7 +483,9 @@ def test_launch_now_rolls_back_launch_time_when_ticket_link_fails(
     )
 
     active_member.glider_rating = "commercial"
-    active_member.save(update_fields=["glider_rating"])
+    # Commercial rides require the Commercial Pilot role.
+    active_member.commercial_pilot = True
+    active_member.save(update_fields=["glider_rating", "commercial_pilot"])
 
     from logsheet.models import Logsheet
 

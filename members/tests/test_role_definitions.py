@@ -27,12 +27,11 @@ def test_capability_grants_use_stable_role_keys():
     )
 
 
-def test_legacy_sync_registry_only_keeps_duty_flag_groups():
+def test_no_flag_synchronizes_into_a_group():
     # Office groups are no longer synced from Member flags: group membership
     # is their only record.
-    assert legacy_sync_group_names() == {
-        "Instructor Admins": "instructor",
-    }
+    # No flag synchronizes into a Group any more.
+    assert legacy_sync_group_names() == {}
 
 
 def test_office_flags_map_to_canonical_role_keys():

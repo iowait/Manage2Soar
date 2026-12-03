@@ -29,6 +29,7 @@ from cms.models import HomePageContent
 from instructors.models import MemberQualification
 from members.office_roles import office_q
 from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
+from members.roles import flag_q, role_q
 from members.utils import can_view_contact_field
 from members.utils import can_view_personal_info as can_view_personal_info_fn
 from members.utils import contact_field_visibility, is_privileged_viewer
@@ -194,11 +195,11 @@ def member_list(request):
     selected_roles_set = set(selected_roles)
 
     role_counts = members.aggregate(
-        towpilot_count=Count("id", filter=Q(towpilot=True), distinct=True),
-        instructor_count=Count("id", filter=Q(instructor=True), distinct=True),
-        duty_officer_count=Count("id", filter=Q(duty_officer=True), distinct=True),
+        towpilot_count=Count("id", filter=role_q("towpilot"), distinct=True),
+        instructor_count=Count("id", filter=role_q("instructor"), distinct=True),
+        duty_officer_count=Count("id", filter=role_q("duty_officer"), distinct=True),
         assistant_duty_officer_count=Count(
-            "id", filter=Q(assistant_duty_officer=True), distinct=True
+            "id", filter=role_q("assistant_duty_officer"), distinct=True
         ),
         director_count=Count("id", filter=office_q("director"), distinct=True),
         member_manager_count=Count(
@@ -223,10 +224,7 @@ def member_list(request):
 
     for role in role_options:
         if role["value"] in selected_roles_set:
-            if role["field"] in OFFICE_FLAG_ROLE_KEYS:
-                members = members.filter(office_q(role["field"])).distinct()
-            else:
-                members = members.filter(**{role["field"]: True})
+            members = members.filter(flag_q(role["field"])).distinct()
 
     members = members.annotate(
         last_name_lower=Func(F("last_name"), function="LOWER")

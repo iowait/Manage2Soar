@@ -189,22 +189,6 @@ def test_revoking_a_real_source_leaves_unrelated_groups_untouched(member, group)
 
 
 @pytest.mark.django_db
-def test_legacy_flag_sync_survives_manual_revocation(member):
-    member.instructor = True
-    member.save()
-    member._sync_groups()
-    group = Group.objects.get(name="Instructor Admins")
-
-    set_manual_role(member, group, enabled=True, source_key="committee")
-    set_manual_role(member, group, enabled=False, source_key="committee")
-
-    assert member.groups.filter(pk=group.pk).exists()
-    assert MemberRoleAssignment.objects.filter(
-        member=member, group=group, source="legacy", source_key="instructor"
-    ).exists()
-
-
-@pytest.mark.django_db
 def test_legacy_sync_group_write_does_not_warn(member, caplog):
     member.instructor = True
     member.save()

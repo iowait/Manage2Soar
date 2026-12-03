@@ -13,24 +13,26 @@ from utils.upload_entropy import upload_biography
 
 
 class MemberModelTests(TestCase):
-    def test_role_sync_callback_uses_fresh_locked_flags(self):
-        with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            member = Member.objects.create_user(
-                username="stale_callback_member",
-                membership_status="Full Member",
-                instructor=True,
-            )
-            # Simulate another writer committing before the queued callback.
-            Member.objects.filter(pk=member.pk).update(instructor=False)
+    def test_instructor_flag_is_the_instructor_role_list(self):
+        from members.models import RoleAssignment
 
-        for callback in callbacks:
-            callback()
-
-        self.assertFalse(
-            MemberRoleAssignment.objects.filter(
-                member=member, source="legacy", source_key="instructor"
+        member = Member.objects.create_user(
+            username="role_list_member",
+            membership_status="Full Member",
+            instructor=True,
+        )
+        self.assertTrue(
+            RoleAssignment.objects.filter(
+                member=member, role__key="instructor"
             ).exists()
         )
+        # Instructor Admins is its own group; the role does not add to it.
+        self.assertFalse(member.groups.filter(name="Instructor Admins").exists())
+        self.assertTrue(Member.objects.get(pk=member.pk).instructor)
+
+        member.instructor = False
+        member.save()
+        self.assertFalse(Member.objects.get(pk=member.pk).instructor)
 
     def test_role_sync_preserves_manual_group_when_flag_is_removed(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -60,7 +62,7 @@ class MemberModelTests(TestCase):
             member=member, source="legacy", source_key="instructor"
         ).exists()
 
-    def test_role_sync_records_one_assignment_per_enabled_role_flag(self):
+    def test_role_sync_records_one_assignment_per_enabled_office(self):
         with self.captureOnCommitCallbacks(execute=True):
             member = Member.objects.create_user(
                 username="role_assignment_rows",
@@ -69,12 +71,10 @@ class MemberModelTests(TestCase):
                 secretary=True,
             )
 
-        # Duty flags still sync through legacy rows; office flags are stored
-        # only as membership of the office group (a manual assignment).
-        rows = MemberRoleAssignment.objects.filter(member=member, source="legacy")
-        self.assertEqual(
-            set(rows.values_list("source_key", flat=True)),
-            {"instructor"},
+        # No flag syncs through legacy rows any more; offices are manual
+        # group membership and duty roles are role lists.
+        self.assertFalse(
+            MemberRoleAssignment.objects.filter(member=member, source="legacy").exists()
         )
         self.assertTrue(
             MemberRoleAssignment.objects.filter(

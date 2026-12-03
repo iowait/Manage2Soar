@@ -27,8 +27,16 @@ def test_migration_snapshot_is_a_subset_of_the_current_registry():
     """The frozen 0052 grants remain present after later capability slices."""
     snapshot = import_module(CAPABILITY_MIGRATION).MIGRATED_CAPABILITY_GRANTS
     assert set(snapshot) == set(CAPABILITY_GRANTS)
+    moved = import_module(
+        "members.migrations.0067_duty_checkboxes_to_roles"
+    ).INSTRUCTOR_ADMIN_PERMISSIONS
     for role, capabilities in snapshot.items():
-        assert set(capabilities) <= set(CAPABILITY_GRANTS[role])
+        expected = set(capabilities)
+        if role == "instructor_admins":
+            # Migration 0067 left Instructor Admins with written tests only.
+            expected = {name for name in expected if name.startswith("knowledgetest.")}
+            assert set(capabilities) - expected <= set(moved)
+        assert expected <= set(CAPABILITY_GRANTS[role])
 
 
 @pytest.mark.django_db(transaction=True)

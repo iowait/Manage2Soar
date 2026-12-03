@@ -5,6 +5,7 @@ from django.dispatch import receiver
 from django.urls import NoReverseMatch, reverse
 
 from members.models import Member
+from members.roles import role_q
 
 try:
     from notifications.models import Notification
@@ -62,7 +63,7 @@ def notify_instructors_on_question_update(sender, instance, created, **kwargs):
             return
 
         # Get all active instructors
-        instructors = Member.objects.filter(instructor=True, is_active=True)
+        instructors = Member.objects.filter(role_q("instructor"), is_active=True)
 
         logger.debug(
             "Found %d active instructors: %s",

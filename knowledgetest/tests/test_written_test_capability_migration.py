@@ -43,7 +43,12 @@ def test_fresh_migration_creates_and_grants_all_written_test_capabilities():
 
     try:
         executor.migrate([before])
-        Permission.objects.filter(
+        # Use the historical model: later tables that reference permissions
+        # (such as role permissions) do not exist at this migration state.
+        OldPermission = executor.loader.project_state([before]).apps.get_model(
+            "auth", "Permission"
+        )
+        OldPermission.objects.filter(
             content_type__app_label="knowledgetest",
             codename__in=WRITTEN_TEST_CAPABILITIES,
         ).delete()

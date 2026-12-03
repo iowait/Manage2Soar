@@ -82,7 +82,18 @@ class MailingListAdminForm(forms.ModelForm):
                 "sort_order", "name"
             )
         ]
+        from members.models import Role
+
+        # Built-in duty roles keep their plain criteria (instructor, towpilot,
+        # ...), which now select the role's eligible holders. Other roles are
+        # offered as memberrole:<key>.
+        plain_codes = {choice[0] for choice in MailingListCriterion.choices}
+        role_choices = [
+            (f"memberrole:{role.key}", f"{role.name} (role)")
+            for role in Role.objects.filter(is_active=True).exclude(key__in=plain_codes)
+        ]
         known_values = {value for value, _label in criterion_choices}
+        known_values.update(value for value, _label in role_choices)
         known_values.update(value for value, _label in group_choices)
         known_values.update(value for value, _label in status_choices)
         # Keep legacy/stale values selectable while editing an existing list;
@@ -108,6 +119,8 @@ class MailingListAdminForm(forms.ModelForm):
                     if group is None
                     else MailingList._role_display(group_key, group)
                 )
+            elif MailingList._memberrole_key_from_selector(value):
+                label = f"⚠️ {value} (stale role)"
             elif MailingList._status_key_from_selector(value):
                 label = f"⚠️ {value} (stale membership status)"
             else:
@@ -125,6 +138,7 @@ class MailingListAdminForm(forms.ModelForm):
         self.fields["criteria_select"].choices = [
             *criterion_choices,
             *group_choices,
+            *role_choices,
             *status_choices,
             *preserved,
         ]

@@ -616,6 +616,7 @@ def test_flight_form_commercial_requires_ticket(active_member, glider, logsheet)
         commercial_rides_enabled=True,
     )
     active_member.glider_rating = "commercial"
+    active_member.commercial_pilot = True
     active_member.save(update_fields=["glider_rating"])
 
     form = FlightForm(
@@ -679,6 +680,7 @@ def test_flight_form_commercial_valid_with_ticket_and_rating(
     )
     CommercialTicket.objects.create(ticket_number="T-201")
     active_member.glider_rating = "commercial"
+    active_member.commercial_pilot = True
     active_member.save(update_fields=["glider_rating"])
 
     form = FlightForm(
@@ -732,6 +734,7 @@ def test_flight_form_accepts_available_ticket_dropdown(active_member, glider, lo
         commercial_rides_enabled=True,
     )
     active_member.glider_rating = "commercial"
+    active_member.commercial_pilot = True
     active_member.save(update_fields=["glider_rating"])
     CommercialTicket.objects.create(ticket_number="T-220")
 

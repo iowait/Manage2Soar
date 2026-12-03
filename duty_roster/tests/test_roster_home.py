@@ -274,7 +274,12 @@ def test_roster_home_hides_commercial_when_flags_off(client, django_user_model):
     roster_home when either flag is OFF (default: both OFF, e.g. ssc).
     Issue #1129."""
     _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=False)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     _future_assignment()
 
     client.force_login(user)
@@ -291,7 +296,12 @@ def test_roster_home_hides_commercial_when_one_flag_off(client, django_user_mode
     """The commercial-pilot hole is still hidden if only ONE of the two flags
     is ON. Issue #1129."""
     _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=False)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     _future_assignment()
 
     client.force_login(user)
@@ -308,7 +318,12 @@ def test_roster_home_lists_commercial_when_both_flags_on(client, django_user_mod
     """A commercial-qualified member sees the commercial-pilot hole on
     roster_home when BOTH flags are ON and the slot is empty. Issue #1129."""
     _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
-    user = _make_user(django_user_model, username="cp", glider_rating="commercial")
+    user = _make_user(
+        django_user_model,
+        username="cp",
+        glider_rating="commercial",
+        commercial_pilot=True,
+    )
     assignment = _future_assignment()
 
     client.force_login(user)

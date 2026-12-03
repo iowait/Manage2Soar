@@ -23,6 +23,7 @@ from django.views.decorators.http import require_POST
 from members.decorators import active_member_required
 from members.models import Member
 from members.office_roles import office_q
+from members.roles import flag_q
 from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import SiteConfiguration
 from siteconfig.utils import get_role_title
@@ -105,7 +106,7 @@ def get_eligible_members_for_role(role, exclude_member=None, dynamic_role_key=""
 
     active_statuses = get_active_membership_statuses()
     queryset = Member.objects.filter(
-        **{role_attr: True}, membership_status__in=active_statuses
+        flag_q(role_attr), membership_status__in=active_statuses
     )
 
     if exclude_member:

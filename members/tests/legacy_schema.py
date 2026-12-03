@@ -20,6 +20,11 @@ OFFICE_FLAG_FIELDS = (
     "rostermeister",
     "safety_officer",
     "stats_monger",
+    # Duty checkboxes, dropped by migration 0068.
+    "instructor",
+    "towpilot",
+    "duty_officer",
+    "assistant_duty_officer",
 )
 
 

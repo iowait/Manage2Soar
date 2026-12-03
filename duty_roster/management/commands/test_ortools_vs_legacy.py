@@ -22,6 +22,7 @@ from duty_roster.ortools_scheduler import generate_roster_ortools
 from duty_roster.roster_generator import generate_roster_legacy
 from members.constants.membership import DEFAULT_ROLES
 from members.models import Member
+from members.roles import role_q
 
 
 class Command(BaseCommand):
@@ -106,14 +107,20 @@ class Command(BaseCommand):
         qualified_counts = {}
         for role in roles:
             if role == "instructor":
-                count = Member.objects.filter(is_active=True, instructor=True).count()
+                count = Member.objects.filter(
+                    role_q("instructor"), is_active=True
+                ).count()
             elif role == "towpilot":
-                count = Member.objects.filter(is_active=True, towpilot=True).count()
+                count = Member.objects.filter(
+                    role_q("towpilot"), is_active=True
+                ).count()
             elif role == "duty_officer":
-                count = Member.objects.filter(is_active=True, duty_officer=True).count()
+                count = Member.objects.filter(
+                    role_q("duty_officer"), is_active=True
+                ).count()
             elif role == "assistant_duty_officer":
                 count = Member.objects.filter(
-                    is_active=True, assistant_duty_officer=True
+                    role_q("assistant_duty_officer"), is_active=True
                 ).count()
             else:
                 count = 0

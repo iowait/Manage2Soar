@@ -68,6 +68,9 @@ def test_every_canonical_permission_is_backfilled_after_all_migrations():
             missing.append(f"{group_name}: group missing")
             continue
         for app_label, model_name, codename in permission_tuples:
+            if group_name == "Instructor Admins" and app_label != "knowledgetest":
+                # Migration 0067 moved these to the Instructor role.
+                continue
             permission = Permission.objects.filter(
                 content_type__app_label=app_label,
                 content_type__model=model_name,
@@ -90,16 +93,27 @@ def test_every_canonical_permission_is_backfilled_after_all_migrations():
 
 
 @pytest.mark.django_db
-def test_instructor_admins_has_instructors_permissions():
-    assert _has_perm(
+def test_instructing_permissions_moved_from_instructor_admins_to_instructor_role():
+    from members.models import Role
+
+    instructor = Role.objects.get(key="instructor")
+    names = {
+        f"{p.content_type.app_label}.{p.codename}" for p in instructor.permissions.all()
+    }
+    assert {
+        "instructors.add_traininglesson",
+        "instructors.change_traininglesson",
+        "instructors.view_syllabusdocument",
+        "instructors.can_record_instruction",
+    } <= names
+    assert not _has_perm(
         "Instructor Admins", "instructors", "traininglesson", "add_traininglesson"
     )
-    assert _has_perm(
-        "Instructor Admins", "instructors", "traininglesson", "change_traininglesson"
-    )
-    assert _has_perm(
-        "Instructor Admins", "instructors", "syllabusdocument", "view_syllabusdocument"
-    )
+    group = Group.objects.get(name="Instructor Admins")
+    assert not group.permissions.exclude(
+        content_type__app_label="knowledgetest"
+    ).exists()
+    assert not group.user_set.exists()
 
 
 @pytest.mark.django_db

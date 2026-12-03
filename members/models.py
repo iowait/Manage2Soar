@@ -485,6 +485,29 @@ def _office_flag_property(flag):
     return property(getter, setter, doc=f"Whether the member holds the {flag} office.")
 
 
+def _role_flag_property(role_key):
+    """Build a read/write attribute backed by the member's roles.
+
+    Reading returns whether the member holds the role and is currently
+    eligible for it (every rating it requires is current), or a value
+    assigned in memory and not yet saved. Assigning records the change,
+    which ``Member.save()`` writes to the role's list of holders.
+    """
+
+    def getter(self):
+        pending = self.__dict__.get("_pending_role_flags")
+        if pending and role_key in pending:
+            return pending[role_key]
+        return role_key in self.eligible_role_keys()
+
+    def setter(self, value):
+        self.__dict__.setdefault("_pending_role_flags", {})[role_key] = bool(value)
+
+    return property(
+        getter, setter, doc=f"Whether the member holds the {role_key} role."
+    )
+
+
 class Member(AbstractUser):
     pilot_certificate_number = models.CharField(
         max_length=32,
@@ -600,10 +623,14 @@ class Member(AbstractUser):
         max_length=10, choices=GLIDER_RATING_CHOICES, default="student"
     )
 
-    instructor = models.BooleanField(default=False)
-    towpilot = models.BooleanField(default=False)
-    duty_officer = models.BooleanField(default=False)
-    assistant_duty_officer = models.BooleanField(default=False)
+    # Duty roles (Instructor, Tow Pilot, Duty Officer, Assistant Duty Officer,
+    # Commercial Pilot) are kept as each Role's list of holders; nothing is
+    # stored on the member. These attributes read and write that list.
+    instructor = _role_flag_property("instructor")
+    towpilot = _role_flag_property("towpilot")
+    duty_officer = _role_flag_property("duty_officer")
+    assistant_duty_officer = _role_flag_property("assistant_duty_officer")
+    commercial_pilot = _role_flag_property("commercial_pilot")
 
     # Office membership (director, treasurer, secretary, webmaster,
     # member_manager, rostermeister, safety_officer, stats_monger) is stored
@@ -651,11 +678,51 @@ class Member(AbstractUser):
     def clear_office_cache(self):
         self.__dict__.pop("_office_role_keys_cache", None)
 
+    def held_role_keys(self):
+        """Keys of the roles on whose list this member is (eligible or not)."""
+        cached = self.__dict__.get("_held_role_keys_cache")
+        if cached is not None:
+            return cached
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("role_holdings")
+        if not self.pk:
+            keys = frozenset()
+        elif prefetched is not None:
+            keys = frozenset(
+                holding.role.key for holding in prefetched if holding.role.is_active
+            )
+        else:
+            using = self._state.db or router.db_for_read(type(self), instance=self)
+            keys = frozenset(
+                RoleAssignment.objects.using(using)
+                .filter(member_id=self.pk, role__is_active=True)
+                .values_list("role__key", flat=True)
+            )
+        self.__dict__["_held_role_keys_cache"] = keys
+        return keys
+
+    def eligible_role_keys(self):
+        """Held roles for which every required rating is current today."""
+        cached = self.__dict__.get("_eligible_role_keys_cache")
+        if cached is not None:
+            return cached
+        from members.roles import eligible_subset
+
+        keys = eligible_subset(self, self.held_role_keys())
+        self.__dict__["_eligible_role_keys_cache"] = keys
+        return keys
+
+    def clear_role_cache(self):
+        self.__dict__.pop("_held_role_keys_cache", None)
+        self.__dict__.pop("_eligible_role_keys_cache", None)
+        self.__dict__.pop("_role_perm_cache", None)
+
     def refresh_from_db(self, *args, **kwargs):
         super().refresh_from_db(*args, **kwargs)
         self.clear_office_cache()
-        # Unsaved office changes are discarded like other unsaved fields.
+        self.clear_role_cache()
+        # Unsaved office and role changes are discarded like other fields.
         self.__dict__.pop("_pending_office_flags", None)
+        self.__dict__.pop("_pending_role_flags", None)
 
     joined_club = models.DateField(blank=True, null=True)
     emergency_contact = models.TextField(blank=True, null=True)
@@ -847,10 +914,15 @@ class Member(AbstractUser):
         update_fields = kwargs.get("update_fields")
         if update_fields is not None:
             from members.role_definitions import OFFICE_FLAGS
+            from members.roles import ROLE_FLAGS
 
-            # Office flags are not columns; their pending values are applied
-            # as group membership after the row is saved.
-            update_fields = [f for f in update_fields if f not in OFFICE_FLAGS]
+            # Office and role flags are not columns; their pending values are
+            # applied as group membership and role lists after the row is saved.
+            update_fields = [
+                f
+                for f in update_fields
+                if f not in OFFICE_FLAGS and f not in ROLE_FLAGS
+            ]
             kwargs["update_fields"] = update_fields
         previous_status = None
         persisted_member = False
@@ -920,13 +992,19 @@ class Member(AbstractUser):
         # membership in the same transaction, so a failed office write does
         # not leave the row saved with staff access but no membership.
         pending_offices = self.__dict__.get("_pending_office_flags")
+        pending_roles = self.__dict__.get("_pending_role_flags")
         with transaction.atomic(using=using):
             super().save(*args, **kwargs)
             if pending_offices:
                 from members.office_roles import apply_office_flags
 
                 apply_office_flags(self, pending_offices)
+            if pending_roles:
+                from members.roles import apply_role_flags
+
+                apply_role_flags(self, pending_roles)
         self.__dict__.pop("_pending_office_flags", None)
+        self.__dict__.pop("_pending_role_flags", None)
 
         # 4) Generate an avatar only for members without a profile photo. Existing
         # generated avatars are migrated by copying their bytes, never regenerated.
@@ -1491,3 +1569,171 @@ class GroupJoinRequest(models.Model):
 
     def __str__(self):
         return f"{self.member} {self.get_action_display().lower()} {self.group}"
+
+
+class Role(models.Model):
+    """A duty a member performs (Instructor, Tow Pilot, Duty Officer, ...).
+
+    Like a group, a role keeps its own list of holders (RoleAssignment).
+    Unlike a group, a role can require ratings: a holder without every
+    required rating current is not eligible, and gets none of the role's
+    permissions, until the rating is renewed. Required ratings live in
+    ``instructors.RoleRatingRequirement``.
+    """
+
+    key = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+    is_builtin = models.BooleanField(
+        default=False,
+        help_text="Shipped with the platform; code refers to it by key.",
+    )
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=100)
+    self_assignable = models.BooleanField(
+        default=False,
+        help_text=(
+            "Members may take this role on themselves when they hold every "
+            "required rating."
+        ),
+    )
+    permissions = models.ManyToManyField(
+        "auth.Permission",
+        blank=True,
+        related_name="duty_roles",
+        help_text=(
+            "Permissions holders get while eligible. Only approved capability "
+            "permissions are allowed."
+        ),
+    )
+    show_badge = models.BooleanField(default=True)
+    badge_label = models.CharField(max_length=60, blank=True)
+    badge_icon = models.CharField(max_length=40, blank=True)
+    badge_class = models.CharField(max_length=60, blank=True, default="bg-secondary")
+    has_mailing_list = models.BooleanField(default=False)
+    mailing_list_name = models.CharField(max_length=100, blank=True)
+    manager_group = models.ForeignKey(
+        Group,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="managed_roles",
+        help_text="Members of this group manage the role's holders.",
+    )
+    managers = models.ManyToManyField(
+        "Member", blank=True, related_name="managed_roles"
+    )
+
+    class Meta:
+        ordering = ("sort_order", "name", "pk")
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        if self.pk:
+            persisted_key = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values_list("key", flat=True)
+                .first()
+            )
+            if persisted_key is not None and persisted_key != self.key:
+                raise ValidationError({"key": "Role keys cannot be changed."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        with transaction.atomic():
+            result = super().save(*args, **kwargs)
+            from members.group_mailing import sync_role_mailing_list
+
+            sync_role_mailing_list(self)
+        return result
+
+
+class RoleAssignment(models.Model):
+    """A member on a role's list of holders."""
+
+    SOURCE_ADMIN = "admin"
+    SOURCE_SELF = "self"
+    SOURCE_MIGRATION = "migration"
+    SOURCE_CHOICES = (
+        (SOURCE_ADMIN, "Assigned"),
+        (SOURCE_SELF, "Self-assigned"),
+        (SOURCE_MIGRATION, "From the old checkbox"),
+    )
+
+    member = models.ForeignKey(
+        Member, on_delete=models.CASCADE, related_name="role_holdings"
+    )
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="holdings")
+    source = models.CharField(
+        max_length=20, choices=SOURCE_CHOICES, default=SOURCE_ADMIN
+    )
+    assigned_by = models.ForeignKey(
+        Member,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="role_holdings_assigned",
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("role__sort_order", "member__last_name", "member__first_name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("member", "role"), name="unique_role_assignment"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.member} – {self.role}"
+
+
+class RoleAssignmentEvent(models.Model):
+    """Append-only history of role assignments."""
+
+    ACTION_ASSIGNED = "assigned"
+    ACTION_REMOVED = "removed"
+    ACTION_CHOICES = ((ACTION_ASSIGNED, "Assigned"), (ACTION_REMOVED, "Removed"))
+
+    member = models.ForeignKey(
+        Member,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="role_holding_events",
+    )
+    member_username = models.CharField(max_length=150)
+    role = models.ForeignKey(
+        Role, null=True, on_delete=models.SET_NULL, related_name="events"
+    )
+    role_key = models.CharField(max_length=64)
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    actor = models.ForeignKey(
+        Member,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="role_holding_events_made",
+    )
+    source = models.CharField(max_length=20, blank=True)
+    note = models.TextField(blank=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("timestamp", "pk")
+        default_permissions = ("view",)
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValidationError("Role history is append-only.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Role history cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.action} {self.member_username} {self.role_key}"

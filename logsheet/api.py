@@ -13,12 +13,14 @@ import json
 import logging
 
 from django.db import transaction
+from django.db.models import BooleanField, ExpressionWrapper
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from members.decorators import active_member_required
 from members.models import Member
+from members.roles import role_q
 from siteconfig.models import SiteConfiguration
 
 from .eligibility import validate_flight_assignments, validate_participant_combination
@@ -53,14 +55,25 @@ def reference_data(request):
 
         eligibility_ctx = get_eligibility_context()
 
-        members = Member.objects.exclude(membership_status="Deceased").values(
-            "id",
-            "first_name",
-            "last_name",
-            "nickname",
-            "membership_status",
-            "instructor",
-            "towpilot",
+        members = (
+            Member.objects.exclude(membership_status="Deceased")
+            .annotate(
+                instructor_role=ExpressionWrapper(
+                    role_q("instructor"), output_field=BooleanField()
+                ),
+                towpilot_role=ExpressionWrapper(
+                    role_q("towpilot"), output_field=BooleanField()
+                ),
+            )
+            .values(
+                "id",
+                "first_name",
+                "last_name",
+                "nickname",
+                "membership_status",
+                "instructor_role",
+                "towpilot_role",
+            )
         )
 
         # Pre-compute the disabled-visiting check and the allowed-status sets
@@ -113,7 +126,7 @@ def reference_data(request):
             # special "Instructor" allowance), and not excluded by the visiting
             # filter.
             is_instructor = (
-                (bool(m["instructor"]) or status == "Instructor")
+                (bool(m["instructor_role"]) or status == "Instructor")
                 and status in instructor_role_statuses
                 and not visiting_excluded
             )
@@ -122,7 +135,7 @@ def reference_data(request):
             # allowed set (which does NOT include the "Instructor" allowance,
             # matching the validator), and not excluded by the visiting filter.
             is_towpilot = (
-                bool(m["towpilot"])
+                bool(m["towpilot_role"])
                 and status in towpilot_role_statuses
                 and not visiting_excluded
             )
