@@ -15,8 +15,6 @@ from instructors.models import (
 )
 from members.models import (
     MemberRoleAssignment,
-    MemberTag,
-    MemberTagAssignment,
     RoleMetadata,
 )
 from members.permission_sources import get_permission_sources
@@ -113,12 +111,10 @@ def test_direct_and_duplicate_group_provenance_remains_separate(
 
 
 @pytest.mark.django_db
-def test_untracked_group_and_tags_are_not_permission_sources(member, action_permission):
+def test_untracked_group_is_reported_as_untracked(member, action_permission):
     group = Group.objects.create(name="Imported")
     group.permissions.add(action_permission)
     member.groups.add(group)
-    tag = MemberTag.objects.create(key="dispatch", display_label="Dispatch")
-    MemberTagAssignment.objects.create(member=member, tag=tag)
     entry = get_permission_sources(member)["permissions"][name_of(action_permission)]
     assert len(entry["sources"]) == 1
     assert entry["sources"][0]["source"] == "untracked"

@@ -178,6 +178,8 @@ def test_custom_group_can_be_created_permissionless_with_metadata(client, superu
             "role_metadata-0-display_name": "Custom role",
             "role_metadata-0-description": "A deliberately empty role",
             "role_metadata-0-sort_order": "10",
+            "role_metadata-0-kind": "list",
+            "role_metadata-0-join_policy": "admin",
         },
     )
 
@@ -205,6 +207,8 @@ def test_legacy_group_can_add_its_first_metadata_row(client, superuser):
             "role_metadata-0-display_name": "Legacy role",
             "role_metadata-0-description": "Metadata added later",
             "role_metadata-0-sort_order": "5",
+            "role_metadata-0-kind": "list",
+            "role_metadata-0-join_policy": "admin",
         },
     )
 
@@ -336,6 +340,8 @@ def test_metadata_edit_preserves_group_permissions_and_memberships(client, super
             "role_metadata-0-display_name": "Renamed editable role",
             "role_metadata-0-description": "Updated without changing access",
             "role_metadata-0-sort_order": "20",
+            "role_metadata-0-kind": "list",
+            "role_metadata-0-join_policy": "admin",
         },
     )
 

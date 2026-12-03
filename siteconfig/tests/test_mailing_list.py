@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
 from logsheet.models import Glider
-from members.models import Member, MemberTag, MemberTagAssignment, RoleMetadata
+from members.models import Member, RoleMetadata
 from siteconfig.models import (
     EmailAlias,
     MailingList,
@@ -546,95 +546,85 @@ class TestMailingListSubscribers:
         assert no_email not in mailing_list.get_subscribers()
         assert inactive not in mailing_list.get_subscribers()
 
-    def test_role_and_tag_criteria_use_or_logic_without_duplicates(
+    def test_group_role_and_tag_aliases_use_or_logic_without_duplicates(
         self, membership_status, inactive_status
     ):
-        group = Group.objects.create(name="Tag Role")
+        # "role:" and "tag:" are older spellings of "group:" (member tags
+        # became list groups with the same key).
+        first = Group.objects.create(name="First List")
         RoleMetadata.objects.create(
-            group=group,
-            key="tag_role",
-            display_name="Tag Role",
+            group=first,
+            key="first_list",
+            display_name="First List",
             mailing_list_eligible=True,
         )
-        tag = MemberTag.objects.create(key="event", display_label="Event")
-        role_member = Member.objects.create(
-            username="role_and_tag",
-            email="role-and-tag@example.com",
+        second = Group.objects.create(name="Event")
+        RoleMetadata.objects.create(
+            group=second,
+            key="event",
+            display_name="Event",
+            mailing_list_eligible=True,
+        )
+        both = Member.objects.create(
+            username="in_both",
+            email="both@example.com",
             membership_status="Full Member",
             is_active=True,
         )
-        role_member.groups.add(group)
-        MemberTagAssignment.objects.create(tag=tag, member=role_member)
-        tag_member = Member.objects.create(
-            username="tag_only",
-            email="tag-only@example.com",
+        both.groups.add(first, second)
+        second_only = Member.objects.create(
+            username="second_only",
+            email="second@example.com",
             membership_status="Full Member",
             is_active=True,
         )
-        MemberTagAssignment.objects.create(tag=tag, member=tag_member)
+        second_only.groups.add(second)
         no_email = Member.objects.create(
-            username="tag_no_email",
+            username="no_email",
             email="",
             membership_status="Full Member",
             is_active=True,
         )
-        MemberTagAssignment.objects.create(tag=tag, member=no_email)
+        no_email.groups.add(second)
         inactive = Member.objects.create(
-            username="tag_inactive",
-            email="tag-inactive@example.com",
+            username="inactive_member",
+            email="inactive@example.com",
             membership_status="Inactive Member",
         )
-        MemberTagAssignment.objects.create(tag=tag, member=inactive)
+        inactive.groups.add(second)
 
-        mailing_list = MailingList.objects.create(
-            name="role-and-tag-list",
-            criteria=["role:tag_role", "tag:event"],
-        )
-        # Both members have blank names, so their relative order is undefined.
-        subscribers = list(mailing_list.get_subscribers())
-        assert len(subscribers) == 2
-        assert set(subscribers) == {role_member, tag_member}
+        for criteria in (
+            ["group:first_list", "group:event"],
+            ["role:first_list", "tag:event"],
+        ):
+            mailing_list = MailingList(name="alias-list", criteria=criteria)
+            mailing_list.full_clean()
+            subscribers = list(mailing_list.get_subscribers())
+            assert len(subscribers) == 2
+            assert set(subscribers) == {both, second_only}
 
-    def test_inactive_tag_selector_remains_effective_and_labeled(self, active_member):
-        from siteconfig.admin import MailingListAdminForm
+    def test_status_selector_matches_active_members_with_that_status(
+        self, membership_status
+    ):
+        member = Member.objects.create(
+            username="full_status",
+            email="full@example.com",
+            membership_status=membership_status.name,
+            is_active=True,
+        )
+        mailing_list = MailingList(
+            name="status-list", criteria=[f"status:{membership_status.key}"]
+        )
+        mailing_list.full_clean()
+        assert list(mailing_list.get_subscribers()) == [member]
+        assert mailing_list.get_criteria_display() == [
+            f"{membership_status.name} (status)"
+        ]
 
-        tag = MemberTag.objects.create(
-            key="retired", display_label="Retired Event", is_active=True
-        )
-        MemberTagAssignment.objects.create(tag=tag, member=active_member)
-        mailing_list = MailingList.objects.create(
-            name="retired-tag-list", criteria=["tag:retired"]
-        )
-        tag.is_active = False
-        tag.save(update_fields=["is_active"])
-        mailing_list.refresh_from_db()
-        assert list(mailing_list.get_subscribers()) == [active_member]
-        assert "inactive tag" in str(mailing_list.get_criteria_display()[0])
-        form = MailingListAdminForm(instance=mailing_list)
-        assert any(
-            value == "tag:retired" and "inactive tag" in label
-            for value, label in form.fields["criteria_select"].choices
-        )
-        form_data = {
-            "name": mailing_list.name,
-            "description": mailing_list.description,
-            "is_active": True,
-            "sort_order": mailing_list.sort_order,
-            "criteria_select": ["tag:retired"],
-        }
-        assert MailingListAdminForm(data=form_data, instance=mailing_list).is_valid()
-
-    @pytest.mark.django_db(transaction=True)
-    def test_tag_deletion_is_guarded_until_selector_removed(self):
-        tag = MemberTag.objects.create(key="protected", display_label="Protected")
-        mailing_list = MailingList.objects.create(
-            name="protected-tag-list", criteria=["tag:protected"]
-        )
-        with pytest.raises(ValidationError, match="mailing list uses it"):
-            MemberTag.objects.filter(pk=tag.pk).delete()
-        mailing_list.criteria = [MailingListCriterion.ACTIVE_MEMBER]
-        mailing_list.save(update_fields=["criteria"])
-        tag.delete()
+    def test_unknown_status_selector_is_rejected(self):
+        mailing_list = MailingList(name="bad-status", criteria=["status:nope"])
+        with pytest.raises(ValidationError, match="Invalid criteria"):
+            mailing_list.full_clean()
 
     @pytest.mark.django_db(transaction=True)
     def test_role_metadata_deletion_is_guarded_until_selector_removed(self):
@@ -691,12 +681,6 @@ class TestMailingListSubscribers:
         mailing_list.criteria = [MailingListCriterion.ACTIVE_MEMBER]
         mailing_list.save(update_fields=["criteria"])
         group.delete()
-
-    def test_tag_assignment_does_not_grant_group_permissions(self, active_member):
-        group = Group.objects.create(name="Permission Group")
-        tag = MemberTag.objects.create(key="labels-only", display_label="Labels only")
-        MemberTagAssignment.objects.create(tag=tag, member=active_member)
-        assert not active_member.groups.filter(pk=group.pk).exists()
 
 
 @pytest.mark.django_db
@@ -1022,9 +1006,9 @@ class TestMailingListAdminForm:
         mailing_list.refresh_from_db()
         form = MailingListAdminForm(instance=mailing_list)
         choices = dict(form.fields["criteria_select"].choices)
-        assert choices["role:mail_role"] == "Mail Role Display"
+        assert choices["group:mail_role"] == "Mail Role Display"
         stale_label = choices["role:old_role"].lower()
-        assert "stale" in stale_label and "role metadata" in stale_label
+        assert "stale" in stale_label and "group metadata" in stale_label
 
     def test_canonical_role_choices_use_singular_audience_labels(self, db):
         from siteconfig.admin import MailingListAdminForm
@@ -1045,7 +1029,7 @@ class TestMailingListAdminForm:
         form = MailingListAdminForm(instance=mailing_list)
 
         assert (
-            dict(form.fields["criteria_select"].choices)[f"role:{role.key}"]
+            dict(form.fields["criteria_select"].choices)[f"group:{role.key}"]
             == "Webmaster"
         )
 
@@ -1065,7 +1049,7 @@ class TestMailingListAdminForm:
         )
         new_form = MailingListAdminForm()
         new_choices = dict(new_form.fields["criteria_select"].choices)
-        assert "role:webmasters" in new_choices
+        assert "group:webmasters" in new_choices
         assert MailingListCriterion.WEBMASTER not in new_choices
 
         mailing_list = MailingList.objects.create(
@@ -1075,7 +1059,7 @@ class TestMailingListAdminForm:
         form = MailingListAdminForm(instance=mailing_list)
         choices = dict(form.fields["criteria_select"].choices)
 
-        assert "role:webmasters" in choices
+        assert "group:webmasters" in choices
         assert MailingListCriterion.WEBMASTER in choices
         assert choices[MailingListCriterion.WEBMASTER] == "Webmaster"
         assert form.fields["criteria_select"].initial == [

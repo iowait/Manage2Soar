@@ -81,6 +81,38 @@ def warn_external_member_group_write(
     )
 
 
+@receiver(m2m_changed, sender=Group.permissions.through)
+def keep_self_service_groups_permissionless(
+    sender, instance, action, reverse, pk_set, **kwargs
+):
+    """Groups members can join themselves must never grant permissions."""
+    from django.core.exceptions import ValidationError
+
+    from .models import RoleMetadata
+
+    if action != "pre_add" or not pk_set:
+        return
+    if reverse:
+        groups = Group.objects.filter(pk__in=pk_set)
+    else:
+        groups = [instance] if isinstance(instance, Group) else []
+    for group in groups:
+        settings = RoleMetadata.objects.filter(group_id=group.pk).first()
+        if settings is not None and settings.is_self_service:
+            raise ValidationError(
+                f"{group.name} lets members join themselves, so it cannot "
+                "grant permissions. Change its join policy first."
+            )
+
+
+@receiver(post_delete, sender="members.RoleMetadata")
+def delete_group_mailing_list(sender, instance, using, **kwargs):
+    """A group's own mailing list goes with the group's settings."""
+    from siteconfig.models import MailingList
+
+    MailingList.objects.using(using).filter(managed_by=f"group:{instance.key}").delete()
+
+
 @receiver(m2m_changed, sender=Member.groups.through)
 def refresh_member_office_state(
     sender, instance, action, reverse, model, pk_set, using, **kwargs
