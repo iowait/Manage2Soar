@@ -308,7 +308,11 @@ def test_status_mapping_migration_preserves_existing_group_membership():
 
     executor = MigrationExecutor(connection)
     latest = executor.loader.graph.leaf_nodes()
-    old_target = [node for node in latest if node[0] != "siteconfig"] + [
+    # members 0064+ depend on later siteconfig migrations, so hold members at
+    # the last migration that does not.
+    others = [node for node in latest if node[0] not in ("siteconfig", "members")]
+    others.append(("members", "0063_group_join_settings_and_requests"))
+    old_target = others + [
         ("siteconfig", "0057_siteconfiguration_show_today_roster_group")
     ]
     try:
@@ -328,9 +332,7 @@ def test_status_mapping_migration_preserves_existing_group_membership():
         group_id = old_group.pk
         member_id = old_member.pk
 
-        new_target = [node for node in latest if node[0] != "siteconfig"] + [
-            ("siteconfig", "0059_membershipstatusrolemappingevent")
-        ]
+        new_target = others + [("siteconfig", "0059_membershipstatusrolemappingevent")]
         executor = MigrationExecutor(connection)
         executor.migrate(new_target)
         new_apps = executor.loader.project_state(new_target).apps

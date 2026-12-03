@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% load member_extras %}
+
+{% block title %}{{ name }}{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'members:group_list' %}">Groups</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ name }}</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h2 class="mb-0">
+      {% if settings.show_badge %}
+        <span class="badge {{ settings.badge_class|default:'bg-secondary' }} me-1">
+          <i class="bi {{ settings.badge_icon|default:'bi-people' }}"></i>
+        </span>
+      {% endif %}
+      {{ name }}
+    </h2>
+    {% if settings.kind == "office" %}<span class="badge text-bg-light border">Office</span>{% endif %}
+  </div>
+  {% if settings.description %}<p>{{ settings.description|linebreaksbr }}</p>{% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="fw-semibold">Members</span>
+          <span class="badge rounded-pill text-bg-secondary">{{ member_rows|length }}</span>
+        </div>
+        <ul class="list-group list-group-flush">
+          {% for row in member_rows %}
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2 flex-wrap">
+              <div>
+                <a href="{% url 'members:member_view' row.member.pk %}">{{ row.member|full_display_name }}</a>
+                {% if is_manager and row.reasons %}
+                  <span class="small text-muted ms-1">({{ row.reasons|join:", " }})</span>
+                {% endif %}
+              </div>
+              {% if is_manager %}
+                <form method="post" action="{% url 'members:group_member_remove' group.pk row.member.pk %}" class="m-0">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                </form>
+              {% endif %}
+            </li>
+          {% empty %}
+            <li class="list-group-item text-muted">Nobody is in this group yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5 class="card-title">You</h5>
+          {% if is_member %}
+            <p class="mb-2"><i class="fas fa-check-circle text-success me-1"></i>You are in this group.</p>
+          {% else %}
+            <p class="mb-2 text-muted">You are not in this group.</p>
+          {% endif %}
+
+          {% if my_pending %}
+            <p class="mb-2">Your request to {{ my_pending.get_action_display|lower }} is waiting for a manager.</p>
+            <form method="post" action="{% url 'members:group_request_cancel' group.pk my_pending.pk %}">
+              {% csrf_token %}
+              <button class="btn btn-outline-secondary btn-sm" type="submit">Cancel request</button>
+            </form>
+          {% elif join_policy == "open" %}
+            {% if is_member %}
+              <form method="post" action="{% url 'members:group_leave' group.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-outline-secondary" type="submit">Leave group</button>
+              </form>
+            {% else %}
+              <form method="post" action="{% url 'members:group_join' group.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-primary" type="submit">Join group</button>
+              </form>
+            {% endif %}
+          {% elif join_policy == "request" %}
+            <form method="post" action="{% url 'members:group_request' group.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="{% if is_member %}leave{% else %}join{% endif %}">
+              <label for="request-note" class="form-label small">Note for the managers (optional)</label>
+              <textarea id="request-note" name="note" class="form-control mb-2" rows="2" maxlength="1000"></textarea>
+              <button class="btn btn-primary" type="submit">
+                {% if is_member %}Ask to leave{% else %}Ask to join{% endif %}
+              </button>
+            </form>
+          {% else %}
+            <p class="small text-muted mb-0">The group's managers add and remove members.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5 class="card-title">Managed by</h5>
+          <ul class="list-unstyled mb-0">
+            {% for manager in managers %}
+              <li><a href="{% url 'members:member_view' manager.pk %}">{{ manager|full_display_name }}</a></li>
+            {% endfor %}
+            {% if manager_group %}
+              <li><a href="{% url 'members:group_detail' manager_group.pk %}">{{ manager_group.name }}</a></li>
+            {% endif %}
+            <li class="text-muted small">Club administrators</li>
+          </ul>
+          {% if mailing_list %}
+            <hr>
+            <p class="mb-0 small"><i class="fas fa-envelope me-1"></i>Mailing list: <strong>{{ mailing_list.name }}</strong></p>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if is_manager %}
+        <div class="card mb-3 border-primary">
+          <div class="card-body">
+            <h5 class="card-title">Manage</h5>
+            {% if pending_requests %}
+              <h6 class="mt-2">Waiting requests</h6>
+              {% for join_request in pending_requests %}
+                <div class="border rounded p-2 mb-2">
+                  <div><strong>{{ join_request.member|full_display_name }}</strong> asks to {{ join_request.get_action_display|lower }}</div>
+                  <div class="small text-muted">{{ join_request.created_at|date:"M j, Y" }}</div>
+                  {% if join_request.note %}<div class="small mt-1">“{{ join_request.note }}”</div>{% endif %}
+                  <form method="post" action="{% url 'members:group_request_decide' group.pk join_request.pk %}" class="d-flex gap-2 mt-2">
+                    {% csrf_token %}
+                    <button class="btn btn-success btn-sm" name="decision" value="approve" type="submit">Approve</button>
+                    <button class="btn btn-outline-danger btn-sm" name="decision" value="decline" type="submit">Decline</button>
+                  </form>
+                </div>
+              {% endfor %}
+            {% else %}
+              <p class="small text-muted">No waiting requests.</p>
+            {% endif %}
+
+            {% if can_add %}
+              <h6 class="mt-3">Add a member</h6>
+              <form method="post" action="{% url 'members:group_member_add' group.pk %}" class="d-flex gap-2">
+                {% csrf_token %}
+                <select name="member_id" class="form-select form-select-sm" required aria-label="Member to add">
+                  <option value="">Choose a member…</option>
+                  {% for candidate in addable_members %}
+                    <option value="{{ candidate.pk }}">{{ candidate.last_name }}, {{ candidate.first_name }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-primary btn-sm" type="submit">Add</button>
+              </form>
+            {% else %}
+              <p class="small text-muted mt-3 mb-0">This group grants access you don't hold, so only an administrator can add members.</p>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

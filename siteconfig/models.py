@@ -182,6 +182,19 @@ class MailingList(models.Model):
         default=100,
         help_text="Sort order for display in admin (lower numbers first)",
     )
+    managed_by = models.CharField(
+        max_length=110,
+        blank=True,
+        default="",
+        # A database default keeps inserts from an older app version working
+        # during a rolling deploy.
+        db_default="",
+        editable=False,
+        help_text=(
+            "Set when a group keeps this list (for example group:campers); "
+            "its audience follows the group's settings."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -193,31 +206,26 @@ class MailingList(models.Model):
     def __str__(self):
         return self.name
 
+    @staticmethod
+    def name_error(name):
+        """Return why ``name`` cannot be a list address, or ``""``."""
+        normalized_name = name.lower()
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9._-]*[a-z0-9-])?", name) or (
+            ".." in name or name.endswith(".")
+        ):
+            return "Use a lowercase email local part (letters, digits, . _ -); + is reserved by Postfix."
+        if normalized_name.endswith("-bounces"):
+            return "Bounce addresses are reserved for mailing lists."
+        if EmailAlias.objects.filter(name__iexact=normalized_name).exists():
+            return "This address is reserved by an email alias."
+        return ""
+
     def clean(self):
         """Validate that criteria contains valid criterion codes."""
         if self.name:
-            normalized_name = self.name.lower()
-            if not re.fullmatch(r"[a-z0-9](?:[a-z0-9._-]*[a-z0-9-])?", self.name) or (
-                ".." in self.name or self.name.endswith(".")
-            ):
-                raise ValidationError(
-                    {
-                        "name": "Use a lowercase email local part (letters, digits, . _ -); + is reserved by Postfix."
-                    }
-                )
-            if normalized_name.endswith("-bounces"):
-                raise ValidationError(
-                    {"name": "Bounce addresses are reserved for mailing lists."}
-                )
-            alias_name = (
-                normalized_name[: -len("-bounces")]
-                if normalized_name.endswith("-bounces")
-                else normalized_name
-            )
-            if EmailAlias.objects.filter(name__iexact=alias_name).exists():
-                raise ValidationError(
-                    {"name": "This address is reserved by an email alias."}
-                )
+            error = self.name_error(self.name)
+            if error:
+                raise ValidationError({"name": error})
         # Reject empty criteria - a mailing list must have at least one criterion
         if not self.criteria:
             raise ValidationError("At least one criterion must be selected.")
@@ -229,48 +237,42 @@ class MailingList(models.Model):
 
         valid_codes = {c[0] for c in MailingListCriterion.choices}
         persisted_criteria = self._persisted_criteria()
-        role_keys = {
-            role_key
+        group_keys = {
+            key
             for criterion in self.criteria
-            if (role_key := self._role_key_from_selector(criterion)) is not None
+            if (key := self._role_key_from_selector(criterion)) is not None
         }
-        role_metadata = {
-            role.key: role for role in self._role_metadata().filter(key__in=role_keys)
+        groups = {
+            role.key: role for role in self._role_metadata().filter(key__in=group_keys)
         }
-        from members.models import MemberTag
-
-        tag_keys = {
-            tag_key
+        status_keys = {
+            key
             for criterion in self.criteria
-            if (tag_key := self._tag_key_from_selector(criterion)) is not None
+            if (key := self._status_key_from_selector(criterion)) is not None
         }
-        tags = {tag.key: tag for tag in MemberTag.objects.filter(key__in=tag_keys)}
+        statuses = set(
+            MembershipStatus.objects.filter(key__in=status_keys).values_list(
+                "key", flat=True
+            )
+        )
         invalid = []
         for criterion in self.criteria:
             if criterion in valid_codes:
                 continue
-            role_key = self._role_key_from_selector(criterion)
-            role = role_metadata.get(role_key) if role_key is not None else None
-            tag_key = self._tag_key_from_selector(criterion)
-            tag = tags.get(tag_key) if tag_key is not None else None
-            # Eligibility controls adding a role to an audience.  A selector
-            # already stored on a list remains valid while it is retained,
-            # including when the role is later marked ineligible or retired.
-            if role_key is not None:
-                invalid_selector = (
-                    role is None and criterion not in persisted_criteria
-                ) or (
-                    role is not None
-                    and not role.mailing_list_eligible
-                    and criterion not in persisted_criteria
+            group_key = self._role_key_from_selector(criterion)
+            status_key = self._status_key_from_selector(criterion)
+            if group_key is not None:
+                group = groups.get(group_key)
+                # Eligibility controls adding a group to an audience. A
+                # selector already stored on a list remains valid while it is
+                # retained, including when the group is later made ineligible.
+                invalid_selector = criterion not in persisted_criteria and (
+                    group is None
+                    or not (group.mailing_list_eligible or group.has_mailing_list)
                 )
-            elif tag_key is not None:
+            elif status_key is not None:
                 invalid_selector = (
-                    tag is None and criterion not in persisted_criteria
-                ) or (
-                    tag is not None
-                    and not tag.is_active
-                    and criterion not in persisted_criteria
+                    status_key not in statuses and criterion not in persisted_criteria
                 )
             else:
                 invalid_selector = True
@@ -281,50 +283,63 @@ class MailingList(models.Model):
 
     def get_criteria_display(self):
         """Return human-readable list of criteria."""
+        from members.role_definitions import mailing_list_role_label
+
         criterion_map = dict(MailingListCriterion.choices)
-        role_keys = {
+        group_keys = {
             criterion: key
             for criterion in self.criteria
             if (key := self._role_key_from_selector(criterion)) is not None
         }
-        role_metadata = {
+        groups = {
             role.key: role
-            for role in self._role_metadata().filter(key__in=role_keys.values())
+            for role in self._role_metadata().filter(key__in=group_keys.values())
         }
-        from members.models import MemberTag
-        from members.role_definitions import mailing_list_role_label
-
-        tag_keys = {
+        status_keys = {
             criterion: key
             for criterion in self.criteria
-            if (key := self._tag_key_from_selector(criterion)) is not None
+            if (key := self._status_key_from_selector(criterion)) is not None
         }
-        tags = {
-            tag.key: tag for tag in MemberTag.objects.filter(key__in=tag_keys.values())
-        }
-        return [
-            (
-                mailing_list_role_label(role_metadata[role_keys[c]])
-                if c in role_keys and role_keys[c] in role_metadata
-                else (
-                    self._role_display(role_keys[c], None)
-                    if c in role_keys
-                    else (
-                        self._tag_display(tag_keys[c], tags.get(tag_keys[c]))
-                        if c in tag_keys
-                        else criterion_map.get(c, c)
-                    )
-                )
+        statuses = dict(
+            MembershipStatus.objects.filter(key__in=status_keys.values()).values_list(
+                "key", "name"
             )
-            for c in self.criteria
-        ]
+        )
+        labels = []
+        for criterion in self.criteria:
+            if criterion in group_keys:
+                group = groups.get(group_keys[criterion])
+                labels.append(
+                    mailing_list_role_label(group)
+                    if group is not None
+                    else self._role_display(group_keys[criterion], None)
+                )
+            elif criterion in status_keys:
+                name = statuses.get(status_keys[criterion])
+                labels.append(
+                    f"{name} (status)"
+                    if name
+                    else f"⚠️ {criterion} (stale membership status)"
+                )
+            else:
+                labels.append(criterion_map.get(criterion, criterion))
+        return labels
+
+    # "group:" is the canonical group selector. "role:" (the earlier name) and
+    # "tag:" (member tags, which became groups with the same key) are accepted
+    # as aliases so stored lists and older app versions keep working.
+    GROUP_SELECTOR_PREFIXES = ("group:", "role:", "tag:")
 
     @staticmethod
-    def _role_key_from_selector(criterion):
-        """Return a safely parsed role key, or None for non-role criteria."""
-        if not isinstance(criterion, str) or not criterion.startswith("role:"):
+    def _parse_selector_key(criterion, prefixes):
+        if not isinstance(criterion, str):
             return None
-        key = criterion[5:]
+        for prefix in prefixes:
+            if criterion.startswith(prefix):
+                key = criterion[len(prefix) :]
+                break
+        else:
+            return None
         if (
             not key
             or len(key) > 100
@@ -334,20 +349,15 @@ class MailingList(models.Model):
             return None
         return key
 
-    @staticmethod
-    def _tag_key_from_selector(criterion):
-        """Return a safely parsed tag key, or None for non-tag criteria."""
-        if not isinstance(criterion, str) or not criterion.startswith("tag:"):
-            return None
-        key = criterion[4:]
-        if (
-            not key
-            or len(key) > 100
-            or ":" in key
-            or any(character.isspace() or ord(character) < 32 for character in key)
-        ):
-            return None
-        return key
+    @classmethod
+    def _role_key_from_selector(cls, criterion):
+        """Return a safely parsed group key, or None for non-group criteria."""
+        return cls._parse_selector_key(criterion, cls.GROUP_SELECTOR_PREFIXES)
+
+    @classmethod
+    def _status_key_from_selector(cls, criterion):
+        """Return a safely parsed membership status key from ``status:<key>``."""
+        return cls._parse_selector_key(criterion, ("status:",))
 
     @staticmethod
     def _role_metadata():
@@ -369,18 +379,10 @@ class MailingList(models.Model):
     @staticmethod
     def _role_display(role_key, role=None):
         if role is None:
-            return f"⚠️ role:{role_key} (stale role; metadata unavailable)"
-        if not role.mailing_list_eligible:
-            return f"⚠️ {role.display_name} (stale/ineligible role)"
+            return f"⚠️ group:{role_key} (stale group; metadata unavailable)"
+        if not (role.mailing_list_eligible or role.has_mailing_list):
+            return f"⚠️ {role.display_name} (stale/ineligible group)"
         return role.display_name
-
-    @staticmethod
-    def _tag_display(tag_key, tag=None):
-        if tag is None:
-            return f"⚠️ tag:{tag_key} (stale tag; metadata unavailable)"
-        if not tag.is_active:
-            return f"⚠️ {tag.display_label} (stale/inactive tag)"
-        return tag.display_label
 
     def get_subscribers(self):
         """
@@ -420,19 +422,24 @@ class MailingList(models.Model):
         if criterion == MailingListCriterion.ACTIVE_MEMBER:
             return base_active
 
-        role_key = self._role_key_from_selector(criterion)
-        if role_key is not None:
-            # Role audiences are based on actual Group membership, never on
-            # permissions inherited by a member through a group.
-            # Once selected, a role selector is an explicit audience source.
-            # Do not re-apply mailing_list_eligible here: that flag only
-            # controls whether a role may be selected for a new list.
-            return base_active & Q(groups__role_metadata__key=role_key)
+        group_key = self._role_key_from_selector(criterion)
+        if group_key is not None:
+            # Group audiences are based on actual Group membership, never on
+            # permissions inherited by a member through a group. Once
+            # selected, a group selector is an explicit audience source; the
+            # eligibility flag only controls adding it to a new list.
+            return base_active & Q(groups__role_metadata__key=group_key)
 
-        tag_key = self._tag_key_from_selector(criterion)
-        if tag_key is not None:
-            # Tags are audience membership only and never grant permissions.
-            return base_active & Q(member_tags__key=tag_key)
+        status_key = self._status_key_from_selector(criterion)
+        if status_key is not None:
+            status_name = (
+                MembershipStatus.objects.filter(key=status_key)
+                .values_list("name", flat=True)
+                .first()
+            )
+            if status_name is None:
+                return Q(pk__in=[])
+            return base_active & Q(membership_status=status_name)
 
         # Boolean role fields on Member model
         boolean_fields = {
@@ -481,27 +488,17 @@ class MailingList(models.Model):
         return self.get_subscribers().count()
 
 
-@receiver(pre_delete, sender="members.MemberTag")
-def prevent_referenced_member_tag_deletion(sender, instance, using, **kwargs):
-    """Keep configured mailing-list audiences from becoming dangling."""
-    if any(
-        f"tag:{instance.key}" in (criteria or [])
-        for criteria in MailingList.objects.using(using).values_list(
-            "criteria", flat=True
-        )
-    ):
-        raise ValidationError(
-            f"Cannot delete tag '{instance.key}' while a mailing list uses it."
-        )
-
-
 def _mailing_list_uses_role_key(role_key, using):
-    """Return whether a mailing list still contains the role selector."""
+    """Return whether a mailing list the group does not own selects the group.
+
+    A list the group keeps for itself (``managed_by``) goes with the group.
+    """
+    selectors = {prefix + role_key for prefix in MailingList.GROUP_SELECTOR_PREFIXES}
     return any(
-        f"role:{role_key}" in (criteria or [])
-        for criteria in MailingList.objects.using(using).values_list(
-            "criteria", flat=True
-        )
+        selectors & set(criteria or [])
+        for criteria in MailingList.objects.using(using)
+        .exclude(managed_by=f"group:{role_key}")
+        .values_list("criteria", flat=True)
     )
 
 

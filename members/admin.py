@@ -11,6 +11,7 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, router, transaction
+from django.db.models import Count
 from django.http import HttpResponse
 from django.utils.html import format_html
 from import_export.admin import ImportExportModelAdmin
@@ -33,8 +34,6 @@ from .models import (
     Member,
     MemberBadge,
     MemberRoleAssignmentEvent,
-    MemberTag,
-    MemberTagAssignment,
     RoleMetadata,
     SafetyReport,
     VisitingPilotVisit,
@@ -66,16 +65,9 @@ def _role_metadata_is_referenced(metadata):
         return False
 
     # Keep siteconfig out of module import time; it imports member-related code.
-    from siteconfig.models import MailingList
+    from siteconfig.models import _mailing_list_uses_role_key
 
-    using = _instance_db(metadata)
-    selector = f"role:{metadata.key}"
-    return any(
-        selector in (criteria or [])
-        for criteria in MailingList.objects.using(using).values_list(
-            "criteria", flat=True
-        )
-    )
+    return _mailing_list_uses_role_key(metadata.key, _instance_db(metadata))
 
 
 class RoleMetadataInline(admin.StackedInline):
@@ -87,20 +79,29 @@ class RoleMetadataInline(admin.StackedInline):
     """
 
     model = RoleMetadata
+    fk_name = "group"
+    verbose_name = "Group settings"
+    verbose_name_plural = "Group settings"
     extra = 1
     max_num = 1
     can_delete = True
+    filter_horizontal = ("managers",)
+    autocomplete_fields = ("manager_group",)
     fields = (
         "key",
         "display_name",
         "description",
+        ("kind", "sort_order"),
+        ("show_badge", "badge_label", "badge_icon", "badge_class"),
+        "join_policy",
+        "manager_group",
+        "managers",
+        ("has_mailing_list", "mailing_list_name", "mailing_list_eligible"),
         ("is_builtin", "is_protected", "is_system_managed"),
         (
             "is_assignable",
-            "mailing_list_eligible",
             "admin_access",
             "qualification_permission_bundle",
-            "sort_order",
         ),
     )
 
@@ -108,18 +109,50 @@ class RoleMetadataInline(admin.StackedInline):
         # A stable key and the provenance flags are immutable once metadata
         # exists.  obj is the parent Group supplied by InlineModelAdmin, so
         # check for the related row before making the fields read-only.
-        return (
-            ("key", "is_builtin", "is_protected", "is_system_managed")
+        readonly = (
+            ["key", "is_builtin", "is_protected", "is_system_managed"]
             if obj
             and obj.pk
             and RoleMetadata.objects.using(_instance_db(obj))
             .filter(group_id=obj.pk)
             .exists()
-            else ()
+            else []
         )
+        if not request.user.is_superuser:
+            # Access-granting settings stay superuser-only.
+            readonly += [
+                "is_builtin",
+                "is_protected",
+                "is_system_managed",
+                "is_assignable",
+                "admin_access",
+                "qualification_permission_bundle",
+            ]
+        return tuple(dict.fromkeys(readonly))
+
+    def _is_authorized(self, request):
+        from members.group_policy import can_manage_group_settings
+
+        return can_manage_group_settings(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return self._is_authorized(request)
+
+    def has_add_permission(self, request, obj=None):
+        return self._is_authorized(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self._is_authorized(request)
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        if db_field.name == "managers":
+            kwargs["queryset"] = Member.objects.filter(is_active=True).order_by(
+                "last_name", "first_name"
+            )
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
 
     def has_delete_permission(self, request, obj=None):
-        if not super().has_delete_permission(request, obj):
+        if not self._is_authorized(request):
             return False
         if obj is None:
             return True
@@ -130,15 +163,92 @@ class RoleMetadataInline(admin.StackedInline):
         return not metadata.is_protected and not _role_metadata_is_referenced(metadata)
 
 
-class SuperuserOnlyGroupAdmin(DjangoGroupAdmin):
-    """Emergency/bootstrap Group management until Platform Administrator exists."""
+class GroupAdminForm(forms.ModelForm):
+    """Reject permissions on a group members may join themselves."""
 
+    class Meta:
+        model = Group
+        fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        permissions = cleaned.get("permissions")
+        if permissions is None:
+            permissions = self.instance.permissions.all() if self.instance.pk else []
+        policy = self.data.get("role_metadata-0-join_policy")
+        if policy is None and self.instance.pk:
+            settings = RoleMetadata.objects.filter(group_id=self.instance.pk).first()
+            policy = settings.join_policy if settings else None
+        if policy in (RoleMetadata.JOIN_REQUEST, RoleMetadata.JOIN_OPEN) and len(
+            permissions
+        ):
+            raise ValidationError(
+                "A group members can join themselves cannot grant permissions. "
+                "Remove the permissions or set joining to 'Managers add members'."
+            )
+        return cleaned
+
+
+class SuperuserOnlyGroupAdmin(DjangoGroupAdmin):
+    """Group admin for superusers and role managers (Webmasters).
+
+    Role managers edit group settings; a group's Django permissions stay
+    superuser-only.
+    """
+
+    form = GroupAdminForm
     inlines = (RoleMetadataInline,)
+    search_fields = ("name", "role_metadata__display_name", "role_metadata__key")
+    list_display = (
+        "name",
+        "group_kind",
+        "join_policy",
+        "member_count",
+        "has_badge",
+        "has_mailing_list",
+    )
 
     def _is_authorized(self, request):
-        return bool(
-            request.user and request.user.is_active and request.user.is_superuser
+        from members.group_policy import can_manage_group_settings
+
+        return can_manage_group_settings(request.user)
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("role_metadata")
+            .annotate(_member_count=Count("user", distinct=True))
         )
+
+    def get_readonly_fields(self, request, obj=None):
+        if request.user.is_superuser:
+            return ()
+        return ("permissions",)
+
+    @admin.display(description="Kind")
+    def group_kind(self, obj):
+        settings = getattr(obj, "role_metadata", None)
+        return settings.get_kind_display() if settings else "—"
+
+    @admin.display(description="Joining")
+    def join_policy(self, obj):
+        settings = getattr(obj, "role_metadata", None)
+        return settings.get_join_policy_display() if settings else "—"
+
+    @admin.display(description="Members", ordering="_member_count")
+    def member_count(self, obj):
+        return obj._member_count
+
+    @admin.display(description="Badge", boolean=True)
+    def has_badge(self, obj):
+        settings = getattr(obj, "role_metadata", None)
+        return bool(settings and settings.show_badge)
+
+    @admin.display(description="Mailing list", boolean=True)
+    def has_mailing_list(self, obj):
+        settings = getattr(obj, "role_metadata", None)
+        return bool(settings and settings.has_mailing_list)
 
     def has_module_permission(self, request):
         return self._is_authorized(request)
@@ -222,71 +332,6 @@ class MemberRoleAssignmentEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
-
-
-class SuperuserOnlyTagAdmin(admin.ModelAdmin):
-    """Bootstrap tag administration until the member-manager policy exists."""
-
-    list_display = ("display_label", "key", "is_active", "sort_order")
-    list_filter = ("is_active",)
-    search_fields = ("key", "display_label", "description")
-    ordering = ("sort_order", "display_label", "pk")
-    readonly_fields = ()
-
-    def _is_authorized(self, request):
-        return bool(
-            request.user and request.user.is_active and request.user.is_superuser
-        )
-
-    def has_module_permission(self, request):
-        return self._is_authorized(request)
-
-    def has_view_permission(self, request, obj=None):
-        return self._is_authorized(request)
-
-    def has_add_permission(self, request):
-        return self._is_authorized(request)
-
-    def has_change_permission(self, request, obj=None):
-        return self._is_authorized(request)
-
-    def has_delete_permission(self, request, obj=None):
-        if not self._is_authorized(request):
-            return False
-        if obj is None:
-            return True
-        from siteconfig.models import MailingList
-
-        using = _instance_db(obj)
-        return not any(
-            f"tag:{obj.key}" in (criteria or [])
-            for criteria in MailingList.objects.using(using).values_list(
-                "criteria", flat=True
-            )
-        )
-
-    def get_actions(self, request):
-        # queryset.delete() bypasses has_delete_permission; remove Django's
-        # bulk action so every deletion gets the per-object guard.
-        actions = super().get_actions(request)
-        actions.pop("delete_selected", None)
-        return actions
-
-    def get_readonly_fields(self, request, obj=None):
-        # The key is the stable reference used by future audience integrations.
-        return ("key",) if obj else ()
-
-
-class MemberTagAssignmentInline(admin.TabularInline):
-    model = MemberTagAssignment
-    extra = 1
-    autocomplete_fields = ("member",)
-    fields = ("member",)
-
-
-@admin.register(MemberTag)
-class MemberTagAdmin(SuperuserOnlyTagAdmin):
-    inlines = (MemberTagAssignmentInline,)
 
 
 # --- Register or replace social_django admin entries with helpful admin banners ---

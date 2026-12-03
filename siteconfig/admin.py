@@ -47,73 +47,69 @@ class MailingListAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from members.models import MemberTag, RoleMetadata
+        from django.db.models import Q
+
+        from members.models import RoleMetadata
 
         selected = list(self.instance.criteria or []) if self.instance else []
-        eligible_roles = list(RoleMetadata.objects.filter(mailing_list_eligible=True))
-        eligible_role_keys = {metadata.key for metadata in eligible_roles}
-        # Built-in roles historically also had boolean Member criteria. Once
-        # the canonical group-backed role is available, showing both gives
-        # admins two labels for the same audience. Keep the legacy criterion
-        # valid for existing lists, but expose the canonical selector for new
-        # configuration.
+        eligible_groups = list(
+            RoleMetadata.objects.filter(
+                Q(mailing_list_eligible=True) | Q(has_mailing_list=True)
+            )
+        )
+        eligible_group_keys = {metadata.key for metadata in eligible_groups}
+        # Built-in offices historically also had boolean Member criteria. Once
+        # the group is selectable, showing both gives admins two labels for
+        # the same audience. Keep the legacy criterion valid for existing
+        # lists, but expose the group selector for new configuration.
         hidden_legacy_criteria = {
             role.legacy_flag
             for role in CANONICAL_ROLES
-            if role.key in eligible_role_keys and role.legacy_flag
+            if role.key in eligible_group_keys and role.legacy_flag
         }
         criterion_choices = [
             choice
             for choice in MailingListCriterion.choices
             if choice[0] not in hidden_legacy_criteria
         ]
-        role_choices = [
-            (f"role:{role.key}", mailing_list_role_label(role))
-            for role in eligible_roles
+        group_choices = [
+            (f"group:{group.key}", mailing_list_role_label(group))
+            for group in eligible_groups
         ]
-        tag_choices = [
-            (f"tag:{tag.key}", tag.display_label)
-            for tag in MemberTag.objects.filter(is_active=True)
+        status_choices = [
+            (f"status:{status.key}", f"{status.name} (status)")
+            for status in MembershipStatus.objects.filter(is_active=True).order_by(
+                "sort_order", "name"
+            )
         ]
         known_values = {value for value, _label in criterion_choices}
-        known_values.update(value for value, _label in role_choices)
-        known_values.update(value for value, _label in tag_choices)
+        known_values.update(value for value, _label in group_choices)
+        known_values.update(value for value, _label in status_choices)
         # Keep legacy/stale values selectable while editing an existing list;
-        # model validation still prevents newly accepting an ineligible role.
-        selected_roles = {
-            role_key: criterion
+        # model validation still prevents newly accepting an ineligible group.
+        selected_group_keys = {
+            key
             for criterion in selected
-            if (role_key := MailingList._role_key_from_selector(criterion))
+            if (key := MailingList._role_key_from_selector(criterion))
         }
-        role_metadata = {
-            role.key: role
-            for role in RoleMetadata.objects.filter(key__in=selected_roles)
-        }
-        selected_tag_keys = {
-            tag_key: criterion
-            for criterion in selected
-            if (tag_key := MailingList._tag_key_from_selector(criterion))
-        }
-        tags = {
-            tag.key: tag for tag in MemberTag.objects.filter(key__in=selected_tag_keys)
+        group_metadata = {
+            group.key: group
+            for group in RoleMetadata.objects.filter(key__in=selected_group_keys)
         }
         preserved = []
         for value in selected:
             if value in known_values:
                 continue
-            role_key = MailingList._role_key_from_selector(value)
-            role = role_metadata.get(role_key)
-            if role_key:
-                if role is None:
-                    label = f"⚠️ {value} (stale/missing role metadata)"
-                else:
-                    label = MailingList._role_display(role_key, role)
-            elif tag_key := MailingList._tag_key_from_selector(value):
-                tag = tags.get(tag_key)
-                if tag is None:
-                    label = f"⚠️ {value} (stale/missing tag)"
-                else:
-                    label = MailingList._tag_display(tag_key, tag)
+            group_key = MailingList._role_key_from_selector(value)
+            if group_key:
+                group = group_metadata.get(group_key)
+                label = (
+                    f"⚠️ {value} (stale/missing group metadata)"
+                    if group is None
+                    else MailingList._role_display(group_key, group)
+                )
+            elif MailingList._status_key_from_selector(value):
+                label = f"⚠️ {value} (stale membership status)"
             else:
                 # A bare hidden legacy criterion (e.g. "webmaster") is still a
                 # valid MailingListCriterion code — render it with its original
@@ -128,8 +124,8 @@ class MailingListAdminForm(forms.ModelForm):
 
         self.fields["criteria_select"].choices = [
             *criterion_choices,
-            *role_choices,
-            *tag_choices,
+            *group_choices,
+            *status_choices,
             *preserved,
         ]
         # Pre-populate criteria_select from the JSON field
@@ -1080,9 +1076,11 @@ class MailingListAdmin(AdminHelperMixin, admin.ModelAdmin):
         "bypass_whitelist",
         "criteria_display",
         "subscriber_count",
+        "managed_by",
         "sort_order",
     )
     list_editable = ("is_active", "bypass_whitelist", "sort_order")
+    readonly_fields = ("managed_by",)
     list_filter = ("is_active", "bypass_whitelist")
     search_fields = ("name", "description")
     ordering = ("sort_order", "name")
@@ -1096,6 +1094,7 @@ class MailingListAdmin(AdminHelperMixin, admin.ModelAdmin):
                     "description",
                     "is_active",
                     "sort_order",
+                    "managed_by",
                 )
             },
         ),

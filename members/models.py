@@ -137,8 +137,53 @@ class RoleMetadata(models.Model):
         help_text="Bootstrap badge classes, for example bg-danger.",
     )
 
+    JOIN_ADMIN = "admin"
+    JOIN_REQUEST = "request"
+    JOIN_OPEN = "open"
+    JOIN_POLICY_CHOICES = (
+        (JOIN_ADMIN, "Managers add members"),
+        (JOIN_REQUEST, "Members ask; a manager approves"),
+        (JOIN_OPEN, "Members join and leave themselves"),
+    )
+    join_policy = models.CharField(
+        max_length=10,
+        choices=JOIN_POLICY_CHOICES,
+        default=JOIN_ADMIN,
+        help_text=(
+            "Who can add members. Self-service joining is only allowed for "
+            "groups with no permissions and no admin access."
+        ),
+    )
+    manager_group = models.ForeignKey(
+        Group,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="managed_group_settings",
+        help_text="Members of this group manage this group's members and requests.",
+    )
+    managers = models.ManyToManyField(
+        "Member",
+        blank=True,
+        related_name="managed_group_settings",
+        help_text="Individual members who manage this group's members and requests.",
+    )
+    has_mailing_list = models.BooleanField(
+        default=False,
+        help_text="Keep a mailing list of this group's active members.",
+    )
+    mailing_list_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="List address local part, for example campers. Defaults to the key.",
+    )
+
     class Meta:
         ordering = ("sort_order", "display_name", "pk")
+
+    @property
+    def is_self_service(self):
+        return self.join_policy in (self.JOIN_REQUEST, self.JOIN_OPEN)
 
     def __str__(self):
         return self.display_name
@@ -158,6 +203,32 @@ class RoleMetadata(models.Model):
                 raise ValidationError(
                     {"key": "Role keys are stable and cannot be changed."}
                 )
+        if self.is_self_service:
+            if self.admin_access:
+                raise ValidationError(
+                    {
+                        "join_policy": (
+                            "Groups with admin access must be managed by their "
+                            "managers; members cannot join them themselves."
+                        )
+                    }
+                )
+            if self.group_id and self.group.permissions.exists():
+                raise ValidationError(
+                    {
+                        "join_policy": (
+                            "Groups that grant permissions must be managed by "
+                            "their managers; members cannot join them themselves."
+                        )
+                    }
+                )
+        if self.manager_group_id and self.manager_group_id == self.group_id:
+            raise ValidationError(
+                {"manager_group": "A group cannot be its own manager group."}
+            )
+        from members.group_mailing import validate_group_mailing_list
+
+        validate_group_mailing_list(self)
         if self.qualification_permission_bundle and (
             self.is_protected or self.is_system_managed or self.is_builtin
         ):
@@ -172,7 +243,13 @@ class RoleMetadata(models.Model):
 
     def save(self, *args, **kwargs):
         self.full_clean()
-        return super().save(*args, **kwargs)
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            result = super().save(*args, **kwargs)
+            from members.group_mailing import sync_group_mailing_list
+
+            sync_group_mailing_list(self)
+        return result
 
 
 class MemberRoleAssignmentQuerySet(models.QuerySet):
@@ -352,37 +429,6 @@ class MemberRoleAssignmentEvent(models.Model):
 
     def __str__(self):
         return f"{self.action} {self.member_id_snapshot} -> {self.group_name}"
-
-
-class MemberTag(models.Model):
-    """A permissionless, reusable label that may be assigned to members.
-
-    This first slice intentionally supports only manually managed assignments.
-    Template variables, audience resolution, aircraft-derived instances, and
-    profile visibility are follow-up work and are not represented here.
-    """
-
-    key = models.CharField(
-        max_length=100,
-        unique=True,
-        help_text="Stable identifier for this tag; changing it is discouraged.",
-    )
-    display_label = models.CharField(max_length=150)
-    description = models.TextField(blank=True)
-    sort_order = models.PositiveIntegerField(default=0)
-    is_active = models.BooleanField(default=True)
-    members = models.ManyToManyField(
-        "Member",
-        through="MemberTagAssignment",
-        related_name="member_tags",
-    )
-
-    class Meta:
-        ordering = ("sort_order", "display_label", "pk")
-        default_permissions = ()
-
-    def __str__(self):
-        return self.display_label
 
 
 #########################
@@ -1050,34 +1096,6 @@ class MemberBadge(models.Model):
         return f"{self.member} - {self.badge.name}"
 
 
-class MemberTagAssignment(models.Model):
-    """Manual membership of a member in a permissionless :class:`MemberTag`."""
-
-    tag = models.ForeignKey(
-        MemberTag,
-        on_delete=models.CASCADE,
-        related_name="assignments",
-    )
-    member = models.ForeignKey(
-        Member,
-        on_delete=models.CASCADE,
-        related_name="tag_assignments",
-    )
-
-    class Meta:
-        default_permissions = ()
-        constraints = [
-            models.UniqueConstraint(
-                fields=("tag", "member"),
-                name="unique_member_tag_assignment",
-            )
-        ]
-        ordering = ("member__last_name", "member__first_name", "pk")
-
-    def __str__(self):
-        return f"{self.member} - {self.tag.display_label}"
-
-
 #########################
 # KioskToken Model (Issue #364)
 #
@@ -1417,3 +1435,59 @@ class VisitingPilotVisit(models.Model):
 
 
 # Import MembershipApplication model from separate file to keep models.py manageable
+
+
+class GroupJoinRequest(models.Model):
+    """A member's request to join or leave a group, decided by a manager."""
+
+    ACTION_JOIN = "join"
+    ACTION_LEAVE = "leave"
+    ACTION_CHOICES = ((ACTION_JOIN, "Join"), (ACTION_LEAVE, "Leave"))
+
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_DECLINED = "declined"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = (
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_CANCELLED, "Cancelled"),
+    )
+
+    member = models.ForeignKey(
+        Member, on_delete=models.CASCADE, related_name="group_requests"
+    )
+    group = models.ForeignKey(
+        Group, on_delete=models.CASCADE, related_name="join_requests"
+    )
+    action = models.CharField(
+        max_length=10, choices=ACTION_CHOICES, default=ACTION_JOIN
+    )
+    status = models.CharField(
+        max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING
+    )
+    note = models.TextField(blank=True, max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(
+        Member,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="decided_group_requests",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, max_length=1000)
+
+    class Meta:
+        ordering = ("-created_at", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("member", "group"),
+                condition=Q(status="pending"),
+                name="one_pending_group_request_per_member",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.member} {self.get_action_display().lower()} {self.group}"

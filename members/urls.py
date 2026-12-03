@@ -4,7 +4,14 @@ from django.conf.urls.static import static
 from django.shortcuts import redirect
 from django.urls import include, path
 
-from . import role_preview, views, views_applications, views_kiosk, views_safety_reports
+from . import (
+    role_preview,
+    views,
+    views_applications,
+    views_groups,
+    views_kiosk,
+    views_safety_reports,
+)
 from .views import tinymce_image_upload
 
 app_name = "members"
@@ -23,6 +30,35 @@ urlpatterns = [
     ),
     path("", views.member_list, name="member_list"),
     path("badges/", views.badge_board, name="badge_board"),
+    path("groups/", views_groups.group_list, name="group_list"),
+    path("groups/<int:group_id>/", views_groups.group_detail, name="group_detail"),
+    path("groups/<int:group_id>/join/", views_groups.group_join, name="group_join"),
+    path("groups/<int:group_id>/leave/", views_groups.group_leave, name="group_leave"),
+    path(
+        "groups/<int:group_id>/request/",
+        views_groups.group_request,
+        name="group_request",
+    ),
+    path(
+        "groups/<int:group_id>/requests/<int:request_id>/cancel/",
+        views_groups.group_request_cancel,
+        name="group_request_cancel",
+    ),
+    path(
+        "groups/<int:group_id>/requests/<int:request_id>/decide/",
+        views_groups.group_request_decide,
+        name="group_request_decide",
+    ),
+    path(
+        "groups/<int:group_id>/members/add/",
+        views_groups.group_member_add,
+        name="group_member_add",
+    ),
+    path(
+        "groups/<int:group_id>/members/<int:member_id>/remove/",
+        views_groups.group_member_remove,
+        name="group_member_remove",
+    ),
     path("<int:member_id>/biography/", views.biography_view, name="biography_view"),
     path("tinymce/", include("tinymce.urls")),
     path("<int:member_id>/view/", views.member_view, name="member_view"),
