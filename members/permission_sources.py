@@ -15,13 +15,13 @@ from collections import defaultdict
 
 from django.utils import timezone
 
-from instructors.models import (
+from members.auth_backends import QualificationPermissionBackend
+from members.models import (
     QUALIFICATION_ALLOWED_PERMISSIONS,
     MemberQualification,
+    MemberRoleAssignment,
     QualificationPermissionGrant,
 )
-from members.auth_backends import QualificationPermissionBackend
-from members.models import MemberRoleAssignment
 
 
 def _permission_name(permission):

@@ -81,12 +81,18 @@ def validate_member_profile_field_policies(value):
 
 
 def get_member_profile_field_policy(field, site_config=None):
-    if field not in MEMBER_PROFILE_POLICY_FIELDS:
+    if field not in MEMBER_PROFILE_POLICY_FIELDS and field != "qualifications":
         return "disabled"
     if site_config is None:
         site_config = SiteConfiguration.objects.first()
     if not site_config or not site_config.member_profile_self_service_enabled:
         return "disabled"
+    if field == "qualifications":
+        # Kept in its own column so the stored policy map keeps the shape
+        # older pods validate during a rolling update.
+        return (
+            "direct" if site_config.member_profile_qualifications_direct else "disabled"
+        )
     policy = site_config.member_profile_field_policies.get(field, "disabled")
     return policy if policy in {"disabled", "direct"} else "disabled"
 
@@ -660,6 +666,17 @@ class SiteConfiguration(models.Model):
         default=True,
         db_default=True,
         help_text="Allow members to update or request changes to configured profile fields.",
+    )
+    member_profile_qualifications_direct = models.BooleanField(
+        "Qualifications",
+        default=False,
+        db_default=False,
+        help_text=(
+            "Allow members to add, edit and remove their own qualifications. "
+            "Entries count straight away, including for role eligibility. "
+            "Qualifications the app keeps from the glider rating stay "
+            "read-only."
+        ),
     )
     member_name_ordering = models.CharField(
         max_length=20,

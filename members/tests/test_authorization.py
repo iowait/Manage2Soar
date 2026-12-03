@@ -8,12 +8,7 @@ from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
-from instructors.models import (
-    ClubQualificationType,
-    GroundInstruction,
-    MemberQualification,
-    QualificationPermissionGrant,
-)
+from instructors.models import GroundInstruction
 from members.authorization import (
     AuthorizationDecision,
     can_manage_ground_instruction,
@@ -23,7 +18,12 @@ from members.authorization import (
     has_webmaster_compatibility_access,
     resolve_authorization,
 )
-from members.models import RoleMetadata
+from members.models import (
+    ClubQualificationType,
+    MemberQualification,
+    QualificationPermissionGrant,
+    RoleMetadata,
+)
 from siteconfig.models import MembershipStatus
 
 
@@ -258,7 +258,7 @@ def test_qualification_expiry_is_rechecked_on_same_user(member):
         qualification_permission_bundle=True,
     )
     permission, _ = Permission.objects.get_or_create(
-        content_type=ContentType.objects.get_for_model(ClubQualificationType),
+        content_type=ContentType.objects.get_for_model(GroundInstruction),
         codename="can_manage_ground_instruction",
         defaults={"name": "Can manage ground instruction"},
     )

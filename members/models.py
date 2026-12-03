@@ -18,6 +18,7 @@ from utils.upload_entropy import (
     upload_profile_photo,
     upload_profile_photo_medium,
     upload_profile_photo_small,
+    upload_quals_icon,
 )
 
 from .role_audit import internal_group_write_scope
@@ -489,7 +490,7 @@ def _role_flag_property(role_key):
     """Build a read/write attribute backed by the member's roles.
 
     Reading returns whether the member holds the role and is currently
-    eligible for it (every rating it requires is current), or a value
+    eligible for it (every qualification it requires is current), or a value
     assigned in memory and not yet saved. Assigning records the change,
     which ``Member.save()`` writes to the role's list of holders.
     """
@@ -701,7 +702,7 @@ class Member(AbstractUser):
         return keys
 
     def eligible_role_keys(self):
-        """Held roles for which every required rating is current today."""
+        """Held roles for which every required qualification is current today."""
         cached = self.__dict__.get("_eligible_role_keys_cache")
         if cached is not None:
             return cached
@@ -1575,10 +1576,10 @@ class Role(models.Model):
     """A duty a member performs (Instructor, Tow Pilot, Duty Officer, ...).
 
     Like a group, a role keeps its own list of holders (RoleAssignment).
-    Unlike a group, a role can require ratings: a holder without every
-    required rating current is not eligible, and gets none of the role's
-    permissions, until the rating is renewed. Required ratings live in
-    ``instructors.RoleRatingRequirement``.
+    Unlike a group, a role can require qualifications: a holder without every
+    required qualification current is not eligible, and gets none of the
+    role's permissions, until it is renewed. Required qualifications live in
+    ``RoleRatingRequirement``.
     """
 
     key = models.SlugField(max_length=64, unique=True)
@@ -1590,11 +1591,24 @@ class Role(models.Model):
     )
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=100)
-    self_assignable = models.BooleanField(
-        default=False,
+    JOIN_ADMIN = "admin"
+    JOIN_REQUEST = "request"
+    JOIN_OPEN = "open"
+    JOIN_POLICY_CHOICES = (
+        (JOIN_ADMIN, "Managers assign it"),
+        (JOIN_REQUEST, "Members ask; a manager approves"),
+        (JOIN_OPEN, "Members take it on themselves"),
+    )
+    join_policy = models.CharField(
+        "who may take it on",
+        max_length=10,
+        choices=JOIN_POLICY_CHOICES,
+        default=JOIN_ADMIN,
         help_text=(
-            "Members may take this role on themselves when they hold every "
-            "required rating."
+            "How a member comes to hold this role from their profile page. "
+            "Either way, a member must hold every required qualification "
+            "first. A role that grants permissions cannot be taken on by "
+            "members themselves."
         ),
     )
     permissions = models.ManyToManyField(
@@ -1630,6 +1644,10 @@ class Role(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def self_assignable(self):
+        return self.join_policy == self.JOIN_OPEN
+
     def clean(self):
         super().clean()
         if self.pk:
@@ -1657,10 +1675,12 @@ class RoleAssignment(models.Model):
 
     SOURCE_ADMIN = "admin"
     SOURCE_SELF = "self"
+    SOURCE_REQUEST = "request"
     SOURCE_MIGRATION = "migration"
     SOURCE_CHOICES = (
         (SOURCE_ADMIN, "Assigned"),
         (SOURCE_SELF, "Self-assigned"),
+        (SOURCE_REQUEST, "Approved request"),
         (SOURCE_MIGRATION, "From the old checkbox"),
     )
 
@@ -1698,7 +1718,16 @@ class RoleAssignmentEvent(models.Model):
 
     ACTION_ASSIGNED = "assigned"
     ACTION_REMOVED = "removed"
-    ACTION_CHOICES = ((ACTION_ASSIGNED, "Assigned"), (ACTION_REMOVED, "Removed"))
+    ACTION_REQUESTED = "requested"
+    ACTION_REQUEST_CANCELLED = "request_cancelled"
+    ACTION_REQUEST_DECLINED = "request_declined"
+    ACTION_CHOICES = (
+        (ACTION_ASSIGNED, "Assigned"),
+        (ACTION_REMOVED, "Removed"),
+        (ACTION_REQUESTED, "Requested"),
+        (ACTION_REQUEST_CANCELLED, "Request cancelled"),
+        (ACTION_REQUEST_DECLINED, "Request declined"),
+    )
 
     member = models.ForeignKey(
         Member,
@@ -1737,3 +1766,386 @@ class RoleAssignmentEvent(models.Model):
 
     def __str__(self):
         return f"{self.action} {self.member_username} {self.role_key}"
+
+
+class RoleRequest(models.Model):
+    """A member's request to take on or give up a role, decided by a manager."""
+
+    ACTION_TAKE = "take"
+    ACTION_GIVE_UP = "give_up"
+    ACTION_CHOICES = ((ACTION_TAKE, "Take on"), (ACTION_GIVE_UP, "Give up"))
+
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_DECLINED = "declined"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = (
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_CANCELLED, "Cancelled"),
+    )
+
+    member = models.ForeignKey(
+        Member, on_delete=models.CASCADE, related_name="role_requests"
+    )
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="requests")
+    action = models.CharField(
+        max_length=10, choices=ACTION_CHOICES, default=ACTION_TAKE
+    )
+    status = models.CharField(
+        max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING
+    )
+    note = models.TextField(blank=True, max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(
+        Member,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="decided_role_requests",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, max_length=1000)
+
+    class Meta:
+        ordering = ("-created_at", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("member", "role"),
+                condition=Q(status="pending"),
+                name="one_pending_role_request_per_member",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.member} {self.get_action_display().lower()} {self.role}"
+
+
+# Qualification-derived permissions are an explicit security boundary. Add a
+# capability here only after reviewing its business impact and endpoint policy.
+QUALIFICATION_ALLOWED_PERMISSIONS = frozenset(
+    {"instructors.can_manage_ground_instruction"}
+)
+
+
+####################################################
+# ClubQualificationType model
+#
+# Defines types of club qualifications (e.g., CFI, ASK-Back). Each type may
+# include an icon and tooltip, and apply to students, rated pilots, or both.
+#
+# Fields:
+# - code: Unique identifier.
+# - name: Human-friendly name.
+# - icon: Optional image for UI.
+# - applies_to: Scope of qualification.
+# - is_obsolete: Soft-delete flag.
+# - tooltip: Text description for UI hints.
+
+####################################################
+
+
+class ClubQualificationType(models.Model):
+    # e.g. 'CFI', 'ASK-Back'
+    code = models.CharField(max_length=30, unique=True)
+    name = models.CharField(max_length=100)  # Human-friendly name
+    icon = models.ImageField(upload_to=upload_quals_icon, null=True, blank=True)
+    applies_to = models.CharField(
+        max_length=10,
+        choices=[("student", "Student"), ("rated", "Rated"), ("both", "Both")],
+        default="both",
+    )
+    is_obsolete = models.BooleanField(default=False)
+    tooltip = models.TextField(blank=True)
+    permission_group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="qualification_types",
+        help_text=(
+            "Optional opted-in Group whose explicit custom action permissions "
+            "apply while qualified; standard add/change/delete/view permissions "
+            "are not allowed."
+        ),
+    )
+
+    CATEGORY_INSTRUCTION = "instruction"
+    CATEGORY_GLIDER = "glider"
+    CATEGORY_TOWING = "towing"
+    CATEGORY_DUTY = "duty"
+    CATEGORY_SAFETY = "safety"
+    CATEGORY_OTHER = "other"
+    CATEGORY_CHOICES = (
+        (CATEGORY_INSTRUCTION, "Instruction"),
+        (CATEGORY_GLIDER, "Glider certificate"),
+        (CATEGORY_TOWING, "Towing"),
+        (CATEGORY_DUTY, "Duty"),
+        (CATEGORY_SAFETY, "Safety"),
+        (CATEGORY_OTHER, "Other"),
+    )
+    category = models.CharField(
+        max_length=20, choices=CATEGORY_CHOICES, default=CATEGORY_OTHER
+    )
+    is_system_managed = models.BooleanField(
+        default=False,
+        help_text=(
+            "Kept up to date by the app (for example from a member's glider "
+            "rating). Cannot be awarded or changed by hand."
+        ),
+    )
+    glider_rating_value = models.CharField(
+        max_length=10,
+        blank=True,
+        help_text=(
+            "For a system qualification: the member glider rating it "
+            "mirrors, for example commercial."
+        ),
+    )
+    default_validity_months = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text=(
+            "If set, a newly awarded qualification without an expiry date "
+            "expires this many months after the award date."
+        ),
+    )
+
+    class Meta:
+        db_table = "instructors_clubqualificationtype"
+        verbose_name = "Club qualification type"
+        verbose_name_plural = "Club qualification types"
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        if self.glider_rating_value and not self.is_system_managed:
+            raise ValidationError(
+                {
+                    "glider_rating_value": (
+                        "Only system-managed qualifications mirror a glider " "rating."
+                    )
+                }
+            )
+        if not self.permission_group_id:
+            return
+        try:
+            metadata = self.permission_group.role_metadata
+        except RoleMetadata.DoesNotExist:
+            metadata = None
+        if (
+            metadata is None
+            or not metadata.qualification_permission_bundle
+            or metadata.is_builtin
+            or metadata.is_protected
+            or metadata.is_system_managed
+        ):
+            raise ValidationError(
+                {
+                    "permission_group": (
+                        "Select an opted-in, non-built-in, non-protected, "
+                        "non-system-managed Group."
+                    )
+                }
+            )
+        if any(
+            f"{permission.content_type.app_label}.{permission.codename}"
+            not in QUALIFICATION_ALLOWED_PERMISSIONS
+            for permission in self.permission_group.permissions.select_related(
+                "content_type"
+            )
+        ):
+            raise ValidationError(
+                {
+                    "permission_group": (
+                        "Qualification bundles cannot include broad "
+                        "authentication or administration permissions."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class QualificationPermissionGrant(models.Model):
+    """Explicit per-permission approval for a qualification bundle action."""
+
+    group = models.ForeignKey("auth.Group", on_delete=models.CASCADE)
+    permission = models.ForeignKey("auth.Permission", on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "instructors_qualificationpermissiongrant"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("group", "permission"),
+                name="unique_qualification_permission_grant",
+            )
+        ]
+
+    def clean(self):
+        super().clean()
+        permission_name = (
+            f"{self.permission.content_type.app_label}.{self.permission.codename}"
+            if self.permission_id
+            else ""
+        )
+        if (
+            not self.group_id
+            or not self.permission_id
+            or permission_name not in QUALIFICATION_ALLOWED_PERMISSIONS
+        ):
+            raise ValidationError(
+                "Only explicitly approved, non-CRUD custom action permissions may be qualification-derived."
+            )
+        if (
+            self.group_id
+            and self.permission_id
+            and not self.group.permissions.filter(pk=self.permission_id).exists()
+        ):
+            raise ValidationError(
+                "The permission must already be assigned to the selected bundle Group."
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+####################################################
+# MemberQualification model
+#
+# Links a Member to a ClubQualificationType with a status and metadata.
+# Tracks award date, expiration, and whether it was imported from legacy data.
+#
+# Fields:
+# - member: Reference to Member.
+# - qualification: Reference to ClubQualificationType.
+# - is_qualified: Current qualification status.
+# - instructor: Issuing instructor (optional).
+# - date_awarded, expiration_date: Temporal fields.
+# - notes: Optional text.
+# - imported: Flag for legacy import.
+####################################################
+
+
+class MemberQualification(models.Model):
+    member = models.ForeignKey(Member, on_delete=models.CASCADE)
+    qualification = models.ForeignKey(ClubQualificationType, on_delete=models.CASCADE)
+    is_qualified = models.BooleanField(default=True)
+    instructor = models.ForeignKey(
+        Member,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="issued_quals",
+    )
+    date_awarded = models.DateField(null=True, blank=True)
+    expiration_date = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    # track legacy-imported quals
+    imported = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "instructors_memberqualification"
+        unique_together = ("member", "qualification")
+        verbose_name = "Member qualification"
+        verbose_name_plural = "Member qualifications"
+
+    def __str__(self):
+        return f"{self.member} – {self.qualification.code}"
+
+    def rating_rule_error(self):
+        """Return why this qualification may not be saved as it stands, or ``""``.
+
+        - System qualifications change only through the app's own mirror.
+        - Nobody can award or extend their own qualification, except through
+          profile self-service when Site Configuration allows it
+          (``_self_service_write``, set only by the profile view).
+        """
+        if self.__dict__.get("_system_write"):
+            return ""
+        qualification = self.qualification if self.qualification_id else None
+        if qualification is not None and qualification.is_system_managed:
+            return (
+                f"{qualification.name} is kept up to date by the app and "
+                "cannot be changed by hand."
+            )
+        if (
+            self.instructor_id
+            and self.instructor_id == self.member_id
+            and self.is_qualified
+            and not self.imported
+            and not self.__dict__.get("_self_service_write")
+        ):
+            return "Nobody can award or extend their own qualification."
+        return ""
+
+    def clean(self):
+        super().clean()
+        error = self.rating_rule_error()
+        if error:
+            raise ValidationError(error)
+
+    def save(self, *args, **kwargs):
+        error = self.rating_rule_error()
+        if error:
+            raise ValidationError(error)
+        if self._apply_default_validity() and kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "expiration_date"}
+        return super().save(*args, **kwargs)
+
+    def _apply_default_validity(self):
+        """Fill in the expiry from the type's default validity; True if set."""
+        if self.expiration_date or not self.is_qualified or self.imported:
+            return False
+        qualification = self.qualification if self.qualification_id else None
+        months = qualification.default_validity_months if qualification else None
+        if not months:
+            return False
+        from dateutil.relativedelta import relativedelta
+        from django.utils import timezone
+
+        awarded = self.date_awarded or timezone.localdate()
+        self.expiration_date = awarded + relativedelta(months=months)
+        return True
+
+    @property
+    def is_current(self):
+        from django.utils import timezone
+
+        return self.is_qualified and (
+            self.expiration_date is None or self.expiration_date >= timezone.localdate()
+        )
+
+
+class RoleRatingRequirement(models.Model):
+    """A qualification a role requires: holders without it current are not
+    eligible."""
+
+    role = models.ForeignKey(
+        Role, on_delete=models.CASCADE, related_name="rating_requirements"
+    )
+    rating = models.ForeignKey(
+        ClubQualificationType,
+        on_delete=models.PROTECT,
+        related_name="role_requirements",
+        verbose_name="qualification",
+    )
+
+    class Meta:
+        db_table = "instructors_roleratingrequirement"
+        verbose_name = "Required qualification"
+        verbose_name_plural = "Required qualifications"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("role", "rating"), name="unique_role_rating_requirement"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.role} requires {self.rating}"

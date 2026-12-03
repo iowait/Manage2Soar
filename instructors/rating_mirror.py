@@ -14,7 +14,7 @@ from members.models import Member
 
 
 def sync_glider_rating_ratings(member):
-    from instructors.models import ClubQualificationType, MemberQualification
+    from members.models import ClubQualificationType, MemberQualification
 
     if not member.pk:
         return
@@ -64,8 +64,7 @@ def _clear_role_requirements(*args, **kwargs):
 def _connect_requirement_cache_signals():
     from django.db.models.signals import post_delete
 
-    from instructors.models import ClubQualificationType, RoleRatingRequirement
-    from members.models import Role
+    from members.models import ClubQualificationType, Role, RoleRatingRequirement
 
     for model in (RoleRatingRequirement, Role, ClubQualificationType):
         post_save.connect(

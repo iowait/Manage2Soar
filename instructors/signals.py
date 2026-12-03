@@ -7,9 +7,10 @@ from django.dispatch import receiver
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
+from members.models import MemberQualification
 from notifications.models import Notification
 
-from .models import GroundInstruction, InstructionReport, MemberQualification
+from .models import GroundInstruction, InstructionReport
 from .utils import (
     OVERDUE_SPR_NOTIFICATION_FRAGMENT,
     get_instructor_has_overdue_sprs,
@@ -154,8 +155,11 @@ def notify_student_on_ground_instruction(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=MemberQualification)
 def notify_member_on_qualification(sender, instance, created, **kwargs):
-    # System ratings follow the member's glider rating; no award to announce.
-    if instance.__dict__.get("_system_write"):
+    # System qualifications follow the member's glider rating, and members
+    # entering their own need no announcement.
+    if instance.__dict__.get("_system_write") or instance.__dict__.get(
+        "_self_service_write"
+    ):
         return
     try:
         member = instance.member

@@ -46,12 +46,10 @@ from instructors.forms import (
 )
 from instructors.models import (
     SCORE_CHOICES,
-    ClubQualificationType,
     GroundInstruction,
     GroundLessonScore,
     InstructionReport,
     LessonScore,
-    MemberQualification,
     StudentProgressSnapshot,
     SyllabusDocument,
     TrainingLesson,
@@ -87,7 +85,7 @@ from members.authorization import (
     has_training_record_access,
 )
 from members.decorators import active_member_required
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 from utils.csv import sanitize_csv_cell as _sanitize_csv_cell
 from utils.url_helpers import build_absolute_url
 
@@ -3345,7 +3343,7 @@ def bulk_assign_qualification(request):
             if getattr(form, "skipped_self", False):
                 messages.warning(
                     request,
-                    "You were not given this rating: nobody can award their own.",
+                    "You were not given this qualification: nobody can award their own.",
                 )
             return redirect("instructors:bulk_assign_qualification")
     else:

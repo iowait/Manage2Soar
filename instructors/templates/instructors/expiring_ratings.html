@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load member_extras %}
 
-{% block title %}Expiring Ratings{% endblock %}
+{% block title %}Expiring Qualifications{% endblock %}
 
 {% block content %}
 <div class="container my-4">
-  <h2 class="mb-1"><i class="bi bi-hourglass-split me-2"></i>Expiring Ratings</h2>
-  <p class="text-muted">Ratings of active members that expire in the next 60 days, and those that expired in the last 30.</p>
+  <h2 class="mb-1"><i class="bi bi-hourglass-split me-2"></i>Expiring Qualifications</h2>
+  <p class="text-muted">Qualifications of active members that expire in the next 60 days, and those that expired in the last 30.</p>
 
   {% if ratings %}
     <div class="table-responsive">
@@ -14,7 +14,7 @@
         <thead class="table-light">
           <tr>
             <th>Member</th>
-            <th>Rating</th>
+            <th>Qualification</th>
             <th>Expires</th>
             <th>Status</th>
           </tr>
@@ -40,7 +40,7 @@
       </table>
     </div>
   {% else %}
-    <p class="text-muted">No ratings are expiring soon.</p>
+    <p class="text-muted">No qualifications are expiring soon.</p>
   {% endif %}
 </div>
 {% endblock %}

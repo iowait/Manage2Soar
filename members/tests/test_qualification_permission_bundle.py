@@ -8,15 +8,15 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from instructors.admin import ClubQualificationTypeAdmin
-from instructors.models import (
+from instructors.models import GroundInstruction
+from members.admin_qualifications import ClubQualificationTypeAdmin
+from members.auth_backends import QualificationPermissionBackend
+from members.models import (
     ClubQualificationType,
-    GroundInstruction,
     MemberQualification,
     QualificationPermissionGrant,
+    RoleMetadata,
 )
-from members.auth_backends import QualificationPermissionBackend
-from members.models import RoleMetadata
 from siteconfig.models import MembershipStatus
 
 
@@ -55,7 +55,7 @@ def test_unmapped_qualification_grants_no_permission(db):
         code="UNMAPPED", name="Unmapped"
     )
     MemberQualification.objects.create(member=member, qualification=qualification)
-    assert not member.has_perm("instructors.view_clubqualificationtype")
+    assert not member.has_perm("members.view_clubqualificationtype")
 
 
 def test_unsupported_permission_short_circuits_qualification_backend(monkeypatch):
@@ -332,17 +332,17 @@ def test_backend_rejects_protected_bundle_and_admin_permissions(bundle):
     assert not member.has_perm("auth.add_group")
 
     qualification_admin_permission = Permission.objects.get(
-        content_type__app_label="instructors",
+        content_type__app_label="members",
         codename="change_clubqualificationtype",
     )
     group.permissions.add(qualification_admin_permission)
-    assert not member.has_perm("instructors.change_clubqualificationtype")
+    assert not member.has_perm("members.change_clubqualificationtype")
 
     standard_permission = Permission.objects.get(
-        content_type__app_label="instructors", codename="view_clubqualificationtype"
+        content_type__app_label="members", codename="view_clubqualificationtype"
     )
     group.permissions.add(standard_permission)
-    assert not member.has_perm("instructors.view_clubqualificationtype")
+    assert not member.has_perm("members.view_clubqualificationtype")
 
     RoleMetadata.objects.filter(group=group).update(is_protected=True)
     assert not member.has_perm(permission_name)
@@ -352,7 +352,7 @@ def test_backend_rejects_protected_bundle_and_admin_permissions(bundle):
 def test_bundle_cannot_include_qualification_administration_permissions(bundle):
     group, _ = bundle
     permission = Permission.objects.get(
-        content_type__app_label="instructors", codename="delete_memberqualification"
+        content_type__app_label="members", codename="delete_memberqualification"
     )
     group.permissions.add(permission)
 
@@ -367,7 +367,7 @@ def test_bundle_cannot_include_qualification_administration_permissions(bundle):
 def test_admin_bundle_choices_exclude_qualification_administration_permissions(bundle):
     group, _ = bundle
     permission = Permission.objects.get(
-        content_type__app_label="instructors",
+        content_type__app_label="members",
         codename="add_clubqualificationtype",
     )
     group.permissions.add(permission)
@@ -392,7 +392,7 @@ def test_admin_bundle_choices_exclude_qualification_administration_permissions(b
 def test_bundle_rejects_standard_crud_permissions(bundle, codename):
     group, _ = bundle
     permission = Permission.objects.get(
-        content_type__app_label="instructors", codename=codename
+        content_type__app_label="members", codename=codename
     )
     group.permissions.add(permission)
 

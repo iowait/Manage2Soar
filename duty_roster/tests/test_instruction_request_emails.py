@@ -16,13 +16,9 @@ from django.utils import timezone
 
 from duty_roster.models import DutyAssignment, InstructionSlot
 from duty_roster.signals import send_student_signup_notification
-from instructors.models import (
-    ClubQualificationType,
-    MemberQualification,
-    StudentProgressSnapshot,
-)
+from instructors.models import StudentProgressSnapshot
 from logsheet.models import Airfield, Flight, Glider, Logsheet
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 from siteconfig.models import SiteConfiguration
 
 

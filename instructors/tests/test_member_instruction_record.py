@@ -5,16 +5,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from instructors.models import (
-    ClubQualificationType,
     GroundInstruction,
     GroundLessonScore,
     InstructionReport,
     LessonScore,
-    MemberQualification,
     TrainingLesson,
     TrainingPhase,
 )
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 from siteconfig.models import MembershipStatus
 
 

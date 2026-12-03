@@ -1,0 +1,69 @@
+{% comment %}
+Roles on the member's own profile: take on / give up self-service roles, ask
+for request roles. Context: profile_roles (rows from
+members.services.role_requests.profile_role_rows).
+{% endcomment %}
+{% if profile_roles %}
+<ul class="list-group list-group-flush mt-2 small" id="profile-roles">
+  {% for row in profile_roles %}
+  <li class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <span class="fw-semibold">{{ row.role.name }}</span>
+      {% if row.held %}
+        {% if row.eligible %}
+        <span class="badge text-bg-success ms-1">Holding</span>
+        {% else %}
+        <span class="badge text-bg-warning ms-1">Holding, not eligible</span>
+        <div class="text-danger-emphasis">Needs: {{ row.missing_text }}</div>
+        {% endif %}
+      {% elif row.missing %}
+        <div class="text-muted">Needs {{ row.missing_text }} first.</div>
+      {% endif %}
+      {% if row.pending %}
+        <div class="text-muted">
+          <i class="bi bi-hourglass-split me-1"></i>Your request to {% if row.pending.action == "take" %}hold{% else %}give up{% endif %} this role is waiting for a manager.
+        </div>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      {% if row.pending %}
+        <form method="post" action="{% url 'members:role_request_cancel' row.pending.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Cancel request</button>
+        </form>
+      {% elif row.self_service %}
+        {% if row.held %}
+        <form method="post" action="{% url 'members:role_give_up' row.role.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Give up</button>
+        </form>
+        {% else %}
+        <form method="post" action="{% url 'members:role_take' row.role.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-primary"
+            {% if row.missing %}disabled title="Needs {{ row.missing_text }}"{% endif %}>Take on</button>
+        </form>
+        {% endif %}
+      {% elif row.by_request %}
+        <form method="post" action="{% url 'members:role_request' row.role.pk %}">
+          {% csrf_token %}
+          {% if row.held %}
+          <input type="hidden" name="action" value="give_up">
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Ask to give up</button>
+          {% else %}
+          <input type="hidden" name="action" value="take">
+          <button type="submit" class="btn btn-sm btn-outline-primary"
+            {% if row.missing %}disabled title="Needs {{ row.missing_text }}"{% endif %}>Ask to hold this role</button>
+          {% endif %}
+        </form>
+      {% elif row.held %}
+        <span class="text-muted">Assigned by managers</span>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if manages_roles %}
+<a class="small d-inline-block mt-2" href="{% url 'members:role_requests' %}"><i class="bi bi-person-check me-1"></i>Role requests{% if pending_role_request_count %} <span class="badge rounded-pill text-bg-danger">{{ pending_role_request_count }}</span>{% endif %}</a>
+{% endif %}

@@ -9,7 +9,14 @@ from tinymce.widgets import TinyMCE
 
 from utils.email import enforce_noreply_from_email
 
-from .models import Biography, EmergencyContact, Member, SafetyReport
+from .models import (
+    Biography,
+    ClubQualificationType,
+    EmergencyContact,
+    Member,
+    MemberQualification,
+    SafetyReport,
+)
 from .utils.image_processing import generate_profile_thumbnails
 
 
@@ -330,3 +337,65 @@ class SafetyReportOfficerForm(forms.ModelForm):
             "officer_notes": "These notes are only visible to safety officers.",
             "actions_taken": "Describe what actions were taken to address this concern.",
         }
+
+
+class MyQualificationForm(forms.ModelForm):
+    """A member adding or editing one of their own qualifications.
+
+    Used only when Site Configuration lets members edit their own
+    qualifications. Qualifications the app keeps up to date (system ones)
+    are never offered here.
+    """
+
+    class Meta:
+        model = MemberQualification
+        fields = ("qualification", "date_awarded", "expiration_date", "notes")
+        widgets = {
+            "date_awarded": forms.DateInput(attrs={"type": "date"}),
+            "expiration_date": forms.DateInput(attrs={"type": "date"}),
+            "notes": forms.Textarea(attrs={"rows": 2}),
+        }
+        help_texts = {
+            "expiration_date": (
+                "Leave blank to use the qualification's usual validity, or if "
+                "it does not expire."
+            ),
+        }
+
+    def __init__(self, *args, member, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.member = member
+        choices = ClubQualificationType.objects.filter(
+            is_obsolete=False, is_system_managed=False
+        ).order_by("category", "name")
+        if self.instance.pk:
+            choices = choices.filter(pk=self.instance.qualification_id)
+            self.fields["qualification"].disabled = True
+        else:
+            choices = choices.exclude(
+                pk__in=MemberQualification.objects.filter(member=member).values(
+                    "qualification_id"
+                )
+            )
+        self.fields["qualification"].queryset = choices
+        self.fields["qualification"].label = "Qualification"
+        for name, field in self.fields.items():
+            css = "form-select" if name == "qualification" else "form-control"
+            field.widget.attrs.setdefault("class", css)
+
+    def clean(self):
+        cleaned = super().clean()
+        awarded = cleaned.get("date_awarded")
+        expires = cleaned.get("expiration_date")
+        if awarded and expires and expires < awarded:
+            self.add_error("expiration_date", "The expiry is before the award date.")
+        return cleaned
+
+    def _post_clean(self):
+        # The member enters it themselves; the profile view only builds this
+        # form when Site Configuration allows it.
+        self.instance.member = self.member
+        self.instance.instructor = self.member
+        self.instance.is_qualified = True
+        self.instance._self_service_write = True
+        super()._post_clean()

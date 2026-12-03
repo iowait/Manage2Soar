@@ -10,13 +10,20 @@ class Migration(migrations.Migration):
     ]
     operations = [
         migrations.AddField(
-            model_name='siteconfiguration',
-            name='club_accounting_enabled',
-            field=models.BooleanField(default=False, help_text="Enable the treasurer's double-entry club books (chart of accounts, club ledger, expenses, income, and transfers) under the Club Finances menu. Requires the billing app."),
+            model_name="siteconfiguration",
+            name="club_accounting_enabled",
+            field=models.BooleanField(
+                default=False,
+                help_text="Enable the treasurer's double-entry club books (chart of accounts, club ledger, expenses, income, and transfers) under the Club Finances menu. Requires the billing app.",
+            ),
         ),
         migrations.AddField(
-            model_name='siteconfiguration',
-            name='club_accounting_start_date',
-            field=models.DateField(blank=True, help_text='First day covered by the club books. The opening entry must be dated on this day; every other entry must be dated on or after it.', null=True),
+            model_name="siteconfiguration",
+            name="club_accounting_start_date",
+            field=models.DateField(
+                blank=True,
+                help_text="First day covered by the club books. The opening entry must be dated on this day; every other entry must be dated on or after it.",
+                null=True,
+            ),
         ),
     ]

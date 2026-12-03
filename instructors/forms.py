@@ -5,14 +5,12 @@ from django import forms
 from django.forms import formset_factory
 from tinymce.widgets import TinyMCE
 
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 
 from .models import (
     SCORE_CHOICES,
-    ClubQualificationType,
     GroundInstruction,
     InstructionReport,
-    MemberQualification,
     SyllabusDocument,
     TrainingLesson,
 )
@@ -237,7 +235,9 @@ class QualificationAssignForm(forms.ModelForm):
             and self.instructor.pk == self.student.pk
             and cleaned.get("is_qualified")
         ):
-            raise forms.ValidationError("Nobody can award or extend their own rating.")
+            raise forms.ValidationError(
+                "Nobody can award or extend their own qualification."
+            )
         return cleaned
 
     from datetime import date  # at the top of forms.py
