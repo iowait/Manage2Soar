@@ -4,15 +4,15 @@ import pytest
 from django.test import RequestFactory
 from django.utils import timezone
 
-from instructors.models import (
-    ClubQualificationType,
-    GroundInstruction,
-    InstructionReport,
-    MemberQualification,
-)
+from instructors.models import GroundInstruction, InstructionReport
 from instructors.utils import OVERDUE_SPR_NOTIFICATION_FRAGMENT
 from logsheet.models import Airfield, Flight, Glider, Logsheet
-from members.models import Badge, MemberBadge
+from members.models import (
+    Badge,
+    ClubQualificationType,
+    MemberBadge,
+    MemberQualification,
+)
 from notifications.context_processors import notifications as notifications_context
 from notifications.models import Notification
 

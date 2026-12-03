@@ -10,6 +10,8 @@ from . import (
     views_applications,
     views_groups,
     views_kiosk,
+    views_my_qualifications,
+    views_roles,
     views_safety_reports,
 )
 from .views import tinymce_image_upload
@@ -58,6 +60,43 @@ urlpatterns = [
         "groups/<int:group_id>/members/<int:member_id>/remove/",
         views_groups.group_member_remove,
         name="group_member_remove",
+    ),
+    path("roles/<int:role_id>/take/", views_roles.role_take, name="role_take"),
+    path(
+        "roles/<int:role_id>/give-up/",
+        views_roles.role_give_up,
+        name="role_give_up",
+    ),
+    path(
+        "roles/<int:role_id>/request/",
+        views_roles.role_request,
+        name="role_request",
+    ),
+    path(
+        "qualifications/add/",
+        views_my_qualifications.my_qualification_add,
+        name="my_qualification_add",
+    ),
+    path(
+        "qualifications/<int:pk>/edit/",
+        views_my_qualifications.my_qualification_edit,
+        name="my_qualification_edit",
+    ),
+    path(
+        "qualifications/<int:pk>/delete/",
+        views_my_qualifications.my_qualification_delete,
+        name="my_qualification_delete",
+    ),
+    path("roles/requests/", views_roles.role_request_list, name="role_requests"),
+    path(
+        "roles/requests/<int:request_id>/cancel/",
+        views_roles.role_request_cancel,
+        name="role_request_cancel",
+    ),
+    path(
+        "roles/requests/<int:request_id>/decide/",
+        views_roles.role_request_decide,
+        name="role_request_decide",
     ),
     path("<int:member_id>/biography/", views.biography_view, name="biography_view"),
     path("tinymce/", include("tinymce.urls")),

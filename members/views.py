@@ -26,7 +26,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from cms.models import HomePageContent
-from instructors.models import MemberQualification
+from members.models import MemberQualification
 from members.office_roles import office_q
 from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
 from members.roles import flag_q, role_q
@@ -466,7 +466,37 @@ def member_view(request, member_id):
         "mobile_display": mobile_display,
         "mobile_link": mobile_link,
     }
+    context.update(_self_service_context(request, member, is_self, kiosk_session))
     return render(request, "members/member_view.html", context)
+
+
+def _self_service_context(request, member, is_self, kiosk_session):
+    """Roles and qualifications a member manages from their own profile."""
+    from members.models import Role, RoleRequest
+    from members.services.role_requests import can_manage_role, profile_role_rows
+    from members.utils.membership import is_active_member
+    from members.views_my_qualifications import can_self_edit_qualifications
+
+    page = bool(is_self and not kiosk_session and is_active_member(member))
+    context = {
+        "is_self_service_page": page,
+        "profile_roles": profile_role_rows(member) if page else [],
+        "can_self_edit_qualifications": page and can_self_edit_qualifications(),
+        "manages_roles": False,
+        "pending_role_request_count": 0,
+    }
+    if page:
+        managed = [
+            role
+            for role in Role.objects.filter(is_active=True)
+            if can_manage_role(request.user, role)
+        ]
+        context["manages_roles"] = bool(managed)
+        if managed:
+            context["pending_role_request_count"] = RoleRequest.objects.filter(
+                status=RoleRequest.STATUS_PENDING, role__in=managed
+            ).count()
+    return context
 
 
 @active_member_required

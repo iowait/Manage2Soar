@@ -4,12 +4,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from instructors.models import (
+from instructors.models import GroundInstruction
+from members.models import (
     ClubQualificationType,
-    GroundInstruction,
+    Member,
     QualificationPermissionGrant,
+    RoleMetadata,
 )
-from members.models import Member, RoleMetadata
 from siteconfig.models import MembershipStatus
 
 
@@ -53,13 +54,13 @@ class QualificationPermissionGrantAdminTests(TestCase):
             codename="change_member",
         )
         cls.group.permissions.add(cls.safe, cls.unsafe)
-        cls.url = reverse("admin:instructors_qualificationpermissiongrant_changelist")
+        cls.url = reverse("admin:members_qualificationpermissiongrant_changelist")
 
     def test_superuser_can_manage_grants(self):
         self.client.force_login(self.admin)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        add_url = reverse("admin:instructors_qualificationpermissiongrant_add")
+        add_url = reverse("admin:members_qualificationpermissiongrant_add")
         response = self.client.get(add_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Qualification actions")
@@ -69,12 +70,12 @@ class QualificationPermissionGrantAdminTests(TestCase):
     def test_non_superuser_cannot_access_or_post(self):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
-        add_url = reverse("admin:instructors_qualificationpermissiongrant_add")
+        add_url = reverse("admin:members_qualificationpermissiongrant_add")
         self.assertEqual(self.client.post(add_url, {}).status_code, 403)
 
     def test_admin_creates_grant_from_group_permission(self):
         self.client.force_login(self.admin)
-        add_url = reverse("admin:instructors_qualificationpermissiongrant_add")
+        add_url = reverse("admin:members_qualificationpermissiongrant_add")
         response = self.client.post(
             add_url, {"group": self.group.pk, "permission": self.safe.pk}
         )
@@ -86,7 +87,7 @@ class QualificationPermissionGrantAdminTests(TestCase):
         )
 
     def test_unsafe_and_non_bundle_group_are_not_choices(self):
-        from instructors.admin import QualificationPermissionGrantAdminForm
+        from members.admin_qualifications import QualificationPermissionGrantAdminForm
 
         form = QualificationPermissionGrantAdminForm(data={"group": self.group.pk})
         self.assertIn(self.safe, form.fields["permission"].queryset)
@@ -123,7 +124,7 @@ class ClubQualificationTypeAdminTests(TestCase):
         )
         Member.objects.filter(pk=cls.staff.pk).update(is_active=True)
         change_permissions = Permission.objects.filter(
-            content_type__app_label="instructors",
+            content_type__app_label="members",
             content_type__model="clubqualificationtype",
             codename__in=(
                 "add_clubqualificationtype",
@@ -141,7 +142,7 @@ class ClubQualificationTypeAdminTests(TestCase):
             permission_group=cls.group,
         )
         cls.url = reverse(
-            "admin:instructors_clubqualificationtype_change",
+            "admin:members_clubqualificationtype_change",
             args=(cls.qualification.pk,),
         )
 

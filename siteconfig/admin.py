@@ -356,7 +356,8 @@ class SiteConfigurationAdmin(AdminHelperMixin, admin.ModelAdmin):
                 + tuple(
                     f"profile_policy_{field_name}"
                     for field_name in MEMBER_PROFILE_POLICY_FIELDS
-                ),
+                )
+                + ("member_profile_qualifications_direct",),
                 "description": (
                     "Configure which profile fields members may edit directly. "
                     "Collapsed by default to keep the site settings page compact."

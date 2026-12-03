@@ -9,8 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from instructors.forms import BulkQualificationAssignForm, QualificationAssignForm
-from instructors.models import ClubQualificationType, MemberQualification
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 
 
 def system_rating(value):
@@ -95,7 +94,7 @@ def test_system_ratings_cannot_be_changed_by_hand(pilot, instructor):
 
 @pytest.mark.django_db
 def test_nobody_can_award_their_own_rating(instructor, cfi_rating):
-    with pytest.raises(ValidationError, match="own rating"):
+    with pytest.raises(ValidationError, match="own qualification"):
         MemberQualification.objects.create(
             member=instructor,
             qualification=cfi_rating,

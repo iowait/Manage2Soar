@@ -16,7 +16,7 @@ class QualificationPermissionBackend(BaseBackend):
     """
 
     def has_perm(self, user_obj, perm, obj=None):
-        from instructors.models import QUALIFICATION_ALLOWED_PERMISSIONS
+        from members.models import QUALIFICATION_ALLOWED_PERMISSIONS
         from members.roles import allowed_role_permissions
 
         if obj is not None or not getattr(user_obj, "pk", None):
@@ -53,7 +53,7 @@ class QualificationPermissionBackend(BaseBackend):
         if obj is not None or not user_obj.is_active or not user_obj.is_active_member():
             return set()
 
-        from instructors.models import (
+        from members.models import (
             QUALIFICATION_ALLOWED_PERMISSIONS,
             MemberQualification,
             QualificationPermissionGrant,

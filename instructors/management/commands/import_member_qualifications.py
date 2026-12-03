@@ -4,8 +4,7 @@ import psycopg2
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from instructors.models import ClubQualificationType, MemberQualification
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 
 logger = logging.getLogger(__name__)
 

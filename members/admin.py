@@ -33,6 +33,7 @@ from .models import (
     KioskToken,
     Member,
     MemberBadge,
+    MemberQualification,
     MemberRoleAssignmentEvent,
     Role,
     RoleAssignmentEvent,
@@ -329,16 +330,38 @@ class RoleAdminForm(forms.ModelForm):
             )
         return permissions
 
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("join_policy") != Role.JOIN_OPEN:
+            return cleaned
+        if "permissions" in cleaned:
+            has_permissions = bool(cleaned["permissions"])
+        else:
+            has_permissions = bool(
+                self.instance.pk and self.instance.permissions.exists()
+            )
+        if has_permissions:
+            raise ValidationError(
+                {
+                    "join_policy": (
+                        "A role that grants permissions cannot be taken on by "
+                        "members themselves. Choose 'Members ask; a manager "
+                        "approves' instead."
+                    )
+                }
+            )
+        return cleaned
+
 
 def _required_rating_inline():
-    from instructors.models import RoleRatingRequirement
+    from members.models import RoleRatingRequirement
 
     class RoleRatingRequirementInline(admin.TabularInline):
         model = RoleRatingRequirement
         extra = 1
         autocomplete_fields = ("rating",)
-        verbose_name = "Required rating"
-        verbose_name_plural = "Required ratings"
+        verbose_name = "Required qualification"
+        verbose_name_plural = "Required qualifications"
 
         def _ok(self, request):
             from members.group_policy import can_manage_group_settings
@@ -362,7 +385,7 @@ def _required_rating_inline():
 
 @admin.register(Role)
 class RoleAdmin(AdminHelperMixin, admin.ModelAdmin):
-    """Roles: settings, required ratings and holders.
+    """Roles: settings, required qualifications and holders.
 
     Superusers and role managers (Webmasters) edit roles; the permissions a
     role carries stay superuser-only and are limited to approved
@@ -375,7 +398,7 @@ class RoleAdmin(AdminHelperMixin, admin.ModelAdmin):
         "key",
         "holder_count",
         "not_eligible_count",
-        "self_assignable",
+        "join_policy",
         "is_active",
     )
     search_fields = ("name", "key")
@@ -383,7 +406,7 @@ class RoleAdmin(AdminHelperMixin, admin.ModelAdmin):
     readonly_fields = ("holders",)
     fieldsets = (
         (None, {"fields": ("name", "key", "description", "sort_order", "is_active")}),
-        ("Who may hold it", {"fields": ("self_assignable",)}),
+        ("Who may hold it", {"fields": ("join_policy",)}),
         (
             "Badge and mailing list",
             {
@@ -398,8 +421,9 @@ class RoleAdmin(AdminHelperMixin, admin.ModelAdmin):
         ("Holders", {"fields": ("holders",)}),
     )
     admin_helper_message = (
-        "Roles: duty roles with their own list of holders. Required ratings "
-        "decide eligibility; assign holders on each member's page."
+        "Roles: duty roles with their own list of holders. Required "
+        "qualifications decide eligibility; assign holders on each member's "
+        "page, or let members take on or ask for a role from their profile."
     )
 
     def get_inlines(self, request, obj):
@@ -695,6 +719,45 @@ class EmergencyContactInline(admin.TabularInline):
     extra = 0
 
 
+class MemberQualificationInline(admin.TabularInline):
+    """The member's qualifications, shown read-only on the member page.
+
+    Qualifications are awarded and changed under Members → Member
+    qualifications (or the instructor tools), where the award rules apply.
+    """
+
+    model = MemberQualification
+    fk_name = "member"
+    extra = 0
+    can_delete = False
+    show_change_link = True
+    fields = (
+        "qualification",
+        "is_qualified",
+        "date_awarded",
+        "expiration_date",
+        "instructor",
+        "notes",
+    )
+    readonly_fields = fields
+    verbose_name = "Qualification"
+    verbose_name_plural = "Qualifications"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("qualification", "instructor")
+            .order_by("qualification__category", "qualification__name")
+        )
+
+
 #########################
 # CustomMemberChangeForm Class
 
@@ -734,7 +797,8 @@ class CustomMemberChangeForm(UserChangeForm):
         required=False,
         help_text=(
             "Ticking a role puts the member on its list. A member who lacks a "
-            "rating the role requires stays on the list but is not eligible."
+            "qualification the role requires stays on the list but is not "
+            "eligible."
         ),
     )
 
@@ -919,7 +983,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
 
     add_form = CustomMemberCreationForm
     form = CustomMemberChangeForm
-    inlines = [MemberBadgeInline, EmergencyContactInline]
+    inlines = [MemberBadgeInline, EmergencyContactInline, MemberQualificationInline]
 
     list_display = (
         "last_name",
@@ -985,7 +1049,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
             {
                 "description": (
                     "Duty roles. Each role keeps its own list of members and "
-                    "may require ratings."
+                    "may require qualifications."
                 ),
                 "fields": ("duty_roles",),
             },
@@ -1920,3 +1984,7 @@ class SafetyReportAdmin(VersionAdmin, AdminHelperMixin, admin.ModelAdmin):
     @admin.display(description="Reporter")
     def get_reporter_display(self, obj):
         return obj.get_reporter_display()
+
+
+# Qualification admin lives in its own module; import it so it registers.
+from . import admin_qualifications  # noqa: E402,F401

@@ -12,8 +12,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from instructors.forms import BulkQualificationAssignForm
-from instructors.models import ClubQualificationType, MemberQualification
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 from siteconfig.models import MembershipStatus
 
 
@@ -261,7 +260,7 @@ class TestBulkAssignQualificationView(TestCase):
         )
         cls.bulk_permission_member.user_permissions.add(
             Permission.objects.get(
-                content_type__app_label="instructors",
+                content_type__app_label="members",
                 codename="can_bulk_assign_qualification",
             )
         )

@@ -30,40 +30,90 @@ def backfill_membership_status_keys(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('auth', '0012_alter_user_first_name_max_length'),
-        ('siteconfig', '0057_siteconfiguration_show_today_roster_group'),
+        ("auth", "0012_alter_user_first_name_max_length"),
+        ("siteconfig", "0057_siteconfiguration_show_today_roster_group"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='membershipstatus',
-            name='key',
-            field=models.CharField(blank=True, editable=False, help_text='Immutable stable identifier used by status-role provenance.', max_length=100, null=True, unique=True),
+            model_name="membershipstatus",
+            name="key",
+            field=models.CharField(
+                blank=True,
+                editable=False,
+                help_text="Immutable stable identifier used by status-role provenance.",
+                max_length=100,
+                null=True,
+                unique=True,
+            ),
         ),
         migrations.RunPython(
             backfill_membership_status_keys,
             migrations.RunPython.noop,
         ),
         migrations.AlterField(
-            model_name='membershipstatus',
-            name='key',
-            field=models.CharField(blank=True, editable=False, help_text='Immutable stable identifier used by status-role provenance.', max_length=100, unique=True),
+            model_name="membershipstatus",
+            name="key",
+            field=models.CharField(
+                blank=True,
+                editable=False,
+                help_text="Immutable stable identifier used by status-role provenance.",
+                max_length=100,
+                unique=True,
+            ),
         ),
         migrations.CreateModel(
-            name='MembershipStatusRoleMapping',
+            name="MembershipStatusRoleMapping",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('enabled', models.BooleanField(default=True, help_text='Only enabled mappings grant status-owned role assignments.')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('membership_status', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='role_mappings', to='siteconfig.membershipstatus')),
-                ('role', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='membership_status_role_mappings', to='auth.group')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "enabled",
+                    models.BooleanField(
+                        default=True,
+                        help_text="Only enabled mappings grant status-owned role assignments.",
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "membership_status",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="role_mappings",
+                        to="siteconfig.membershipstatus",
+                    ),
+                ),
+                (
+                    "role",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="membership_status_role_mappings",
+                        to="auth.group",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Membership status role mapping',
-                'verbose_name_plural': 'Membership status role mappings',
-                'ordering': ('membership_status__sort_order', 'membership_status__name', 'pk'),
-                'constraints': [models.UniqueConstraint(fields=('membership_status', 'role'), name='unique_membership_status_role_mapping')],
+                "verbose_name": "Membership status role mapping",
+                "verbose_name_plural": "Membership status role mappings",
+                "ordering": (
+                    "membership_status__sort_order",
+                    "membership_status__name",
+                    "pk",
+                ),
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("membership_status", "role"),
+                        name="unique_membership_status_role_mapping",
+                    )
+                ],
             },
         ),
     ]

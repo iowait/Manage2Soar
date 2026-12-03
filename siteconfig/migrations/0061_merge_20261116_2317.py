@@ -6,8 +6,11 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('siteconfig', '0060_merge_roles_and_club_accounting'),
-        ('siteconfig', '0060_siteconfiguration_membership_application_require_emergency_contact'),
+        ("siteconfig", "0060_merge_roles_and_club_accounting"),
+        (
+            "siteconfig",
+            "0060_siteconfiguration_membership_application_require_emergency_contact",
+        ),
     ]
 
     operations = []

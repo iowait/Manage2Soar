@@ -7,14 +7,12 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
-from instructors.models import (
-    ClubQualificationType,
-    GroundInstruction,
-    MemberQualification,
-    QualificationPermissionGrant,
-)
+from instructors.models import GroundInstruction
 from members.models import (
+    ClubQualificationType,
+    MemberQualification,
     MemberRoleAssignment,
+    QualificationPermissionGrant,
     RoleMetadata,
 )
 from members.permission_sources import get_permission_sources

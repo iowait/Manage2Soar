@@ -68,11 +68,11 @@ _REQUIREMENTS_CACHE_KEY = "members.roles.rating_requirements.v1"
 
 
 def role_rating_requirements():
-    """Map active role keys to the set of rating type ids they require."""
+    """Map active role keys to the set of qualification type ids they require."""
     cached = cache.get(_REQUIREMENTS_CACHE_KEY)
     if cached is not None:
         return cached
-    from instructors.models import RoleRatingRequirement
+    from members.models import RoleRatingRequirement
 
     requirements = {}
     for role_key, rating_id in RoleRatingRequirement.objects.filter(
@@ -98,7 +98,7 @@ def current_rating_ids(member, rating_ids, on_date=None):
     """The subset of ``rating_ids`` the member holds, current on ``on_date``."""
     if not rating_ids or not member.pk:
         return set()
-    from instructors.models import MemberQualification
+    from members.models import MemberQualification
 
     on_date = on_date or timezone.localdate()
     return set(
@@ -112,7 +112,7 @@ def current_rating_ids(member, rating_ids, on_date=None):
 
 
 def eligible_subset(member, role_keys, on_date=None):
-    """Return the roles in ``role_keys`` whose required ratings are current."""
+    """Return the roles in ``role_keys`` whose required qualifications are current."""
     role_keys = frozenset(role_keys)
     if not role_keys:
         return role_keys
@@ -127,8 +127,8 @@ def eligible_subset(member, role_keys, on_date=None):
 
 
 def missing_ratings(member, role_key, on_date=None):
-    """Rating types the member lacks (or has lapsed) for ``role_key``."""
-    from instructors.models import ClubQualificationType
+    """Qualification types the member lacks (or has lapsed) for ``role_key``."""
+    from members.models import ClubQualificationType
 
     required = role_rating_requirements().get(role_key, set())
     if not required:
@@ -146,8 +146,7 @@ def role_q(role_key, prefix="", on_date=None):
     conditions (two roles in one ``filter`` call) and never duplicates rows.
     ``prefix`` reaches a member through a relation, e.g. ``"pilot__"``.
     """
-    from instructors.models import MemberQualification
-    from members.models import RoleAssignment
+    from members.models import MemberQualification, RoleAssignment
 
     on_date = on_date or timezone.localdate()
     member_ref = OuterRef(f"{prefix}pk")

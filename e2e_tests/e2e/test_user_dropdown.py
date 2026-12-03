@@ -99,16 +99,17 @@ class TestUserDropdown(DjangoPlaywrightTestCase):
 
         menu = self.page.locator(".dropdown-menu[aria-labelledby='userDropdown']")
 
-        # Profile view and biography links should be present with exact hrefs
+        # Profile view link should be present with the exact href
         profile_view_link = menu.locator(f"a[href='/members/{member.pk}/view/']")
         assert (
             profile_view_link.count() == 1
         ), "View my Profile link should appear in the dropdown with the correct href"
 
+        # The biography is edited from the profile page, not the menu.
         biography_link = menu.locator(f"a[href='/members/{member.pk}/biography/']")
         assert (
-            biography_link.count() == 1
-        ), "Edit my Biography link should appear in the dropdown with the correct href"
+            biography_link.count() == 0
+        ), "Edit my Biography is no longer in the dropdown"
 
         # Training grid link
         training_link = menu.locator(

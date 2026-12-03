@@ -14,9 +14,9 @@ from members.utils.membership import is_active_member
 GROUND_INSTRUCTION_PERMISSION = "instructors.can_manage_ground_instruction"
 TRAINING_VIEW_PERMISSION = "instructors.view_trainingrecord"
 TRAINING_RECORD_PERMISSION = "instructors.can_record_instruction"
-QUALIFICATION_ASSIGN_PERMISSION = "instructors.can_assign_qualification"
+QUALIFICATION_ASSIGN_PERMISSION = "members.can_assign_qualification"
 SYLLABUS_EDIT_PERMISSION = "instructors.change_syllabusdocument"
-BULK_QUALIFICATION_PERMISSION = "instructors.can_bulk_assign_qualification"
+BULK_QUALIFICATION_PERMISSION = "members.can_bulk_assign_qualification"
 
 
 def has_webmaster_compatibility_access(user):

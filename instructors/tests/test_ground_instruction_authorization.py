@@ -7,15 +7,14 @@ from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 from django.utils import timezone
 
-from instructors.models import (
+from instructors.models import GroundInstruction, TrainingLesson
+from members.authorization import has_qualification_assignment_access
+from members.models import (
     ClubQualificationType,
-    GroundInstruction,
     MemberQualification,
     QualificationPermissionGrant,
-    TrainingLesson,
+    RoleMetadata,
 )
-from members.authorization import has_qualification_assignment_access
-from members.models import RoleMetadata
 from siteconfig.models import MembershipStatus
 
 

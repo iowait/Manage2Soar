@@ -288,6 +288,7 @@
                 <div class="mt-2">
                   {{ member|render_duties|safe }}
                 </div>
+                {% if is_self_service_page %}{% include "members/_profile_roles.html" %}{% endif %}
               </div>
 
               <div class="mb-3">
@@ -526,7 +527,7 @@
               <button type="button" class="btn btn-outline-info btn-modern w-100"
                       data-qualification-url="{% url 'instructors:assign_qualification_modal' member.id %}"
                       onclick="loadQualificationModal(this.dataset.qualificationUrl)">
-                <i class="bi bi-plus-circle me-2"></i>Assign Rating
+                <i class="bi bi-plus-circle me-2"></i>Assign Qualification
               </button>
             </div>
             {% endif %}
@@ -537,7 +538,7 @@
       </div>
       {% endif %}
 
-      <!-- Training & Ratings Section -->
+      <!-- Training & Qualifications Section -->
       <div class="row g-4 mb-4">
         <!-- Qualifications -->
         <div class="col-lg-6">
@@ -545,7 +546,7 @@
             <div class="accordion-item">
               <h2 class="accordion-header" id="headingQuals">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseQuals" aria-expanded="false" aria-controls="collapseQuals">
-                  <i class="bi bi-award me-2"></i>Ratings
+                  <i class="bi bi-award me-2"></i>Qualifications
                   <span class="ms-3">
                     {% for q in qualifications %}
                     {% if q.qualification.icon %}
@@ -572,7 +573,8 @@
                                 <h6 class="fw-bold mb-1">{{ q.qualification.name }}</h6>
                                 <small class="text-muted">
                                   {% if q.date_awarded %}Awarded {{ q.date_awarded|date:"M j, Y" }}{% endif %}
-                                  {% if q.instructor %} by {{ q.instructor.full_display_name }}{% endif %}
+                                  {% if q.instructor_id and q.instructor_id == q.member_id %} · Self-entered{% elif q.instructor %} by {{ q.instructor.full_display_name }}{% endif %}
+                                  {% if q.qualification.is_system_managed %} · From the glider rating{% endif %}
                                 </small>
                                 {% if q.notes %}
                                 <div class="text-muted small mt-1">{{ q.notes }}</div>
@@ -589,6 +591,15 @@
                               {% else %}
                               <span class="qualification-badge">Permanent</span>
                               {% endif %}
+                              {% if can_self_edit_qualifications and not q.qualification.is_system_managed %}
+                              <div class="mt-2 d-flex gap-1 justify-content-end">
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'members:my_qualification_edit' q.pk %}"><i class="bi bi-pencil"></i><span class="visually-hidden">Edit {{ q.qualification.name }}</span></a>
+                                <form method="post" action="{% url 'members:my_qualification_delete' q.pk %}" onsubmit="return confirm('Remove {{ q.qualification.name|escapejs }} from your qualifications?');">
+                                  {% csrf_token %}
+                                  <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i><span class="visually-hidden">Remove {{ q.qualification.name }}</span></button>
+                                </form>
+                              </div>
+                              {% endif %}
                             </div>
                           </div>
                         </div>
@@ -600,6 +611,11 @@
                   <div class="text-center text-muted py-4">
                     <i class="bi bi-award display-6"></i>
                     <p class="mb-0 mt-2"><em>No qualifications recorded</em></p>
+                  </div>
+                  {% endif %}
+                  {% if can_self_edit_qualifications %}
+                  <div class="mt-3">
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'members:my_qualification_add' %}"><i class="bi bi-plus-circle me-1"></i>Add a qualification</a>
                   </div>
                   {% endif %}
                 </div>

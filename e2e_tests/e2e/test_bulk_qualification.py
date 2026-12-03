@@ -11,7 +11,7 @@ Tests the full browser workflow including:
 import pytest
 
 from e2e_tests.e2e.conftest import DjangoPlaywrightTestCase
-from instructors.models import ClubQualificationType, MemberQualification
+from members.models import ClubQualificationType, MemberQualification
 from siteconfig.models import MembershipStatus
 
 

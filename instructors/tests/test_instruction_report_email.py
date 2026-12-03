@@ -14,15 +14,9 @@ import pytest
 from django.core import mail
 from django.test import override_settings
 
-from instructors.models import (
-    ClubQualificationType,
-    InstructionReport,
-    LessonScore,
-    MemberQualification,
-    TrainingLesson,
-)
+from instructors.models import InstructionReport, LessonScore, TrainingLesson
 from instructors.utils import send_instruction_report_email
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 from siteconfig.models import MailingList, MailingListCriterion, SiteConfiguration
 
 

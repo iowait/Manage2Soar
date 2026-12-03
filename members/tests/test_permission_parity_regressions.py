@@ -12,15 +12,17 @@ from django.utils import timezone
 from cms.admin import PageAdmin
 from cms.models import Page, PageMemberPermission, PageRolePermission
 from duty_roster.models import DutyAssignment
-from instructors.models import (
-    ClubQualificationType,
-    InstructionReport,
-    MemberQualification,
-)
+from instructors.models import InstructionReport
 from knowledgetest.admin import TestPresetAdmin as PresetAdmin
 from knowledgetest.models import TestPreset as Preset
 from members.admin import MemberAdmin
-from members.models import Member, MemberRoleAssignment, RoleMetadata
+from members.models import (
+    ClubQualificationType,
+    Member,
+    MemberQualification,
+    MemberRoleAssignment,
+    RoleMetadata,
+)
 from members.services.status_role_reconciliation import apply
 from notifications.models import Notification
 from siteconfig.models import MembershipStatus, MembershipStatusRoleMapping

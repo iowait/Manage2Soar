@@ -9,12 +9,15 @@ from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
-from instructors.models import (
+from members.models import (
     ClubQualificationType,
+    Member,
     MemberQualification,
+    Role,
+    RoleAssignment,
+    RoleAssignmentEvent,
     RoleRatingRequirement,
 )
-from members.models import Member, Role, RoleAssignment, RoleAssignmentEvent
 from members.roles import (
     assign_role,
     has_role,
@@ -55,7 +58,7 @@ def test_builtin_roles_exist_without_requirements_or_self_assign():
         "assistant_duty_officer",
         "commercial_pilot",
     } <= keys
-    assert not Role.objects.filter(self_assignable=True).exists()
+    assert not Role.objects.filter(join_policy=Role.JOIN_OPEN).exists()
     assert not RoleRatingRequirement.objects.exists()
 
 

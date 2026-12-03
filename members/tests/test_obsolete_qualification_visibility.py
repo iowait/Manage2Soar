@@ -3,8 +3,7 @@ from datetime import date
 import pytest
 from django.urls import reverse
 
-from instructors.models import ClubQualificationType, MemberQualification
-from members.models import Member
+from members.models import ClubQualificationType, Member, MemberQualification
 from siteconfig.models import MembershipStatus
 
 

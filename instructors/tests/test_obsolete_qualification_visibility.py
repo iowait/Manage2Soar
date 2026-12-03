@@ -4,12 +4,8 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from instructors.models import (
-    ClubQualificationType,
-    MemberQualification,
-    TrainingLesson,
-)
-from members.models import Member
+from instructors.models import TrainingLesson
+from members.models import ClubQualificationType, Member, MemberQualification
 from siteconfig.models import MembershipStatus
 
 

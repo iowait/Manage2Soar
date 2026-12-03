@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load member_extras %}
+
+{% block title %}Role requests{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h2 class="mb-1"><i class="bi bi-person-check me-2"></i>Role requests</h2>
+  <p class="text-muted">Requests waiting for a decision on roles you manage.</p>
+
+  {% if rows %}
+  <div class="list-group">
+    {% for row in rows %}
+    {% with item=row.request %}
+    <div class="list-group-item">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <div>
+          <a href="{% url 'members:member_view' item.member.pk %}" class="fw-semibold">{{ item.member|full_display_name }}</a>
+          asks to <strong>{% if item.action == "take" %}hold{% else %}give up{% endif %}</strong>
+          the <strong>{{ item.role.name }}</strong> role
+          <small class="text-muted ms-1">{{ item.created_at|date:"M j, Y" }}</small>
+          {% if item.note %}<div class="small mt-1">“{{ item.note }}”</div>{% endif %}
+          {% if row.missing %}
+          <div class="small text-danger mt-1">
+            <i class="bi bi-exclamation-triangle me-1"></i>Missing qualification{{ row.missing|length|pluralize }}:
+            {% for q in row.missing %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+            It can be approved once {{ row.missing|length|pluralize:"it is,they are" }} current.
+          </div>
+          {% endif %}
+          {% if row.authority_problem %}
+          <div class="small text-warning-emphasis mt-1"><i class="bi bi-shield-lock me-1"></i>{{ row.authority_problem }}</div>
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'members:role_request_decide' item.pk %}" class="d-flex flex-wrap gap-2 align-items-start">
+          {% csrf_token %}
+          <input type="text" name="note" class="form-control form-control-sm" style="max-width: 16rem" placeholder="Note (optional)" maxlength="1000" aria-label="Note">
+          <button type="submit" name="decision" value="approve" class="btn btn-sm btn-success"
+            {% if row.missing or row.authority_problem %}disabled{% endif %}>
+            <i class="bi bi-check-lg me-1"></i>Approve
+          </button>
+          <button type="submit" name="decision" value="decline" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-x-lg me-1"></i>Decline
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endwith %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted fst-italic">No role requests are waiting.</p>
+  {% endif %}
+</div>
+{% endblock %}

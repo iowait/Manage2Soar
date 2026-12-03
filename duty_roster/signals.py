@@ -62,8 +62,9 @@ def _create_notification_if_not_exists(user, message, url=None):
 
 def _get_email_context(slot, config, site_url):
     """Build base context for email templates."""
-    from instructors.models import MemberQualification, StudentProgressSnapshot
+    from instructors.models import StudentProgressSnapshot
     from logsheet.models import Flight
+    from members.models import MemberQualification
 
     # Check if member is a rated pilot (has qualifications that apply to 'rated' pilots)
     is_rated_pilot = MemberQualification.objects.filter(

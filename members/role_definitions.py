@@ -133,7 +133,7 @@ CAPABILITY_GRANTS = {
         "members.change_safetyreport",
         "members.can_review_safety_report",
         "members.can_view_safety_dashboard",
-        "instructors.can_bulk_assign_qualification",
+        "members.can_bulk_assign_qualification",
     ),
     "directors": (
         "members.view_membership_applications",
@@ -198,8 +198,8 @@ ROLE_CAPABILITY_GRANTS = {
     "instructor": (
         "instructors.view_trainingrecord",
         "instructors.can_record_instruction",
-        "instructors.can_assign_qualification",
-        "instructors.can_bulk_assign_qualification",
+        "members.can_assign_qualification",
+        "members.can_bulk_assign_qualification",
         "instructors.can_export_training_record",
         "instructors.can_manage_ground_instruction",
         # Syllabus editing (previously through Instructor Admins).
