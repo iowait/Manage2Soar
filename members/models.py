@@ -104,6 +104,39 @@ class RoleMetadata(models.Model):
     )
     sort_order = models.PositiveIntegerField(default=0)
 
+    KIND_OFFICE = "office"
+    KIND_LIST = "list"
+    KIND_CHOICES = (
+        (KIND_OFFICE, "Office"),
+        (KIND_LIST, "List of people"),
+    )
+    kind = models.CharField(
+        max_length=10,
+        choices=KIND_CHOICES,
+        default=KIND_LIST,
+        help_text="A label for sorting and display only; any group can be either.",
+    )
+    show_badge = models.BooleanField(
+        default=False,
+        help_text="Show a badge for this group on members' profiles.",
+    )
+    badge_label = models.CharField(
+        max_length=60,
+        blank=True,
+        help_text="Badge text. Leave blank to use the display name.",
+    )
+    badge_icon = models.CharField(
+        max_length=40,
+        blank=True,
+        help_text="Bootstrap icon name, for example bi-person-badge.",
+    )
+    badge_class = models.CharField(
+        max_length=60,
+        blank=True,
+        default="bg-secondary",
+        help_text="Bootstrap badge classes, for example bg-danger.",
+    )
+
     class Meta:
         ordering = ("sort_order", "display_name", "pk")
 
@@ -384,6 +417,28 @@ class MemberTag(models.Model):
 # - is_active_member(): Returns True if the member has a qualifying active membership status
 
 
+def _office_flag_property(flag):
+    """Build a read/write attribute backed by office Group membership.
+
+    Reading returns whether the member belongs to the office Group (or a
+    value assigned in memory and not yet saved). Assigning records the change,
+    which ``Member.save()`` writes as Group membership.
+    """
+
+    def getter(self):
+        pending = self.__dict__.get("_pending_office_flags")
+        if pending and flag in pending:
+            return pending[flag]
+        from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
+
+        return OFFICE_FLAG_ROLE_KEYS[flag] in self.office_role_keys()
+
+    def setter(self, value):
+        self.__dict__.setdefault("_pending_office_flags", {})[flag] = bool(value)
+
+    return property(getter, setter, doc=f"Whether the member holds the {flag} office.")
+
+
 class Member(AbstractUser):
     pilot_certificate_number = models.CharField(
         max_length=32,
@@ -500,24 +555,61 @@ class Member(AbstractUser):
     )
 
     instructor = models.BooleanField(default=False)
-    stats_monger = models.BooleanField(
-        default=False,
-        db_column="is_stats_monger",
-        help_text="Allows the member to export raw flight statistics CSV dumps.",
-    )
     towpilot = models.BooleanField(default=False)
     duty_officer = models.BooleanField(default=False)
     assistant_duty_officer = models.BooleanField(default=False)
-    secretary = models.BooleanField(default=False)
-    treasurer = models.BooleanField(default=False)
-    webmaster = models.BooleanField(default=False)
-    director = models.BooleanField(default=False)
-    member_manager = models.BooleanField(default=False)
-    rostermeister = models.BooleanField(default=False)
-    safety_officer = models.BooleanField(
-        default=False,
-        help_text="Safety Officer/Coach - receives safety reports from members",
-    )
+
+    # Office membership (director, treasurer, secretary, webmaster,
+    # member_manager, rostermeister, safety_officer, stats_monger) is stored
+    # only as Django Group membership. The attributes below read and write that
+    # membership; nothing is stored on the member row.
+    director = _office_flag_property("director")
+    treasurer = _office_flag_property("treasurer")
+    secretary = _office_flag_property("secretary")
+    webmaster = _office_flag_property("webmaster")
+    member_manager = _office_flag_property("member_manager")
+    rostermeister = _office_flag_property("rostermeister")
+    safety_officer = _office_flag_property("safety_officer")
+    stats_monger = _office_flag_property("stats_monger")
+
+    def office_role_keys(self):
+        """Return the role keys of every Group this member belongs to.
+
+        Cached on the instance; :meth:`clear_office_cache` resets it after a
+        membership change made through this instance.
+        """
+        cached = self.__dict__.get("_office_role_keys_cache")
+        if cached is not None:
+            return cached
+        prefetched = getattr(self, "_prefetched_objects_cache", {}).get("groups")
+        if not self.pk:
+            keys = frozenset()
+        elif prefetched is not None:
+            # Use prefetch_related("groups__role_metadata") results when the
+            # caller loaded them, avoiding one query per member in lists.
+            keys = frozenset(
+                group.role_metadata.key
+                for group in prefetched
+                if getattr(group, "role_metadata", None) is not None
+            )
+        else:
+            using = self._state.db or router.db_for_read(type(self), instance=self)
+            keys = frozenset(
+                self.groups.db_manager(using)
+                .filter(role_metadata__isnull=False)
+                .values_list("role_metadata__key", flat=True)
+            )
+        self.__dict__["_office_role_keys_cache"] = keys
+        return keys
+
+    def clear_office_cache(self):
+        self.__dict__.pop("_office_role_keys_cache", None)
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self.clear_office_cache()
+        # Unsaved office changes are discarded like other unsaved fields.
+        self.__dict__.pop("_pending_office_flags", None)
 
     joined_club = models.DateField(blank=True, null=True)
     emergency_contact = models.TextField(blank=True, null=True)
@@ -639,26 +731,6 @@ class Member(AbstractUser):
 
         return self.membership_status in get_active_membership_statuses()
 
-    def _desired_group_names(self):
-        names = []
-        if self.rostermeister:
-            names.append("Rostermeisters")
-        if self.instructor:
-            names.append("Instructor Admins")
-        if self.member_manager:
-            names.append("Member Managers")
-        if self.webmaster:
-            names.append("Webmasters")
-        if self.secretary:
-            names.append("Secretary")
-        if self.treasurer:
-            names.append("Treasurer")
-        if self.director:
-            names.append("Directors")
-        if self.stats_monger:
-            names.append("Stats Mongers")
-        return names
-
     def _sync_groups(self, using=None):
         """Reconcile role-flag assignments without touching other grants."""
         if not self.pk:
@@ -677,7 +749,6 @@ class Member(AbstractUser):
             from members.role_definitions import legacy_sync_group_names
 
             legacy_groups = legacy_sync_group_names()
-            legacy_groups["Stats Mongers"] = "stats_monger"
             desired = {
                 name: key
                 for name, key in legacy_groups.items()
@@ -728,6 +799,13 @@ class Member(AbstractUser):
             or router.db_for_write(type(self), instance=self)
         )
         update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            from members.role_definitions import OFFICE_FLAGS
+
+            # Office flags are not columns; their pending values are applied
+            # as group membership after the row is saved.
+            update_fields = [f for f in update_fields if f not in OFFICE_FLAGS]
+            kwargs["update_fields"] = update_fields
         previous_status = None
         persisted_member = False
         if self.pk:
@@ -791,8 +869,18 @@ class Member(AbstractUser):
             if update_fields is not None and status_changed:
                 kwargs["update_fields"] = set(update_fields) | {"is_active"}
 
-        # 3) persist first so generated media can use the member's immutable PK
-        super().save(*args, **kwargs)
+        # 3) persist first so generated media can use the member's immutable PK.
+        # 3b) write any office changes (member.director = True, ...) as Group
+        # membership in the same transaction, so a failed office write does
+        # not leave the row saved with staff access but no membership.
+        pending_offices = self.__dict__.get("_pending_office_flags")
+        with transaction.atomic(using=using):
+            super().save(*args, **kwargs)
+            if pending_offices:
+                from members.office_roles import apply_office_flags
+
+                apply_office_flags(self, pending_offices)
+        self.__dict__.pop("_pending_office_flags", None)
 
         # 4) Generate an avatar only for members without a profile photo. Existing
         # generated avatars are migrated by copying their bytes, never regenerated.

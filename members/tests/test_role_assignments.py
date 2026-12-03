@@ -5,6 +5,8 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from members.tests.legacy_schema import add_legacy_office_columns
+
 
 @pytest.mark.django_db
 def test_role_assignment_backfill_preserves_memberships_and_classifies_them():
@@ -20,6 +22,8 @@ def test_role_assignment_backfill_preserves_memberships_and_classifies_them():
     OldMember = apps.get_model("members", "Member")
     OldPermission = apps.get_model("auth", "Permission")
     Assignment = apps.get_model("members", "MemberRoleAssignment")
+    # Rolled back with the test transaction.
+    add_legacy_office_columns(OldMember)
 
     mapped, _ = OldGroup.objects.get_or_create(name="Instructor Admins")
     safety_group = OldGroup.objects.create(name="User-created Safety Coordinators")

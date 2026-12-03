@@ -12,6 +12,7 @@ from cms.forms import VisitorContactForm
 from cms.models import VisitorContact
 from cms.views import _notify_member_managers_of_contact
 from members.models import Member
+from members.office_roles import office_q
 from notifications.models import Notification
 from siteconfig.models import SiteConfiguration
 
@@ -126,8 +127,10 @@ class VisitorContactEmailTests(TestCase):
     def test_no_email_when_no_managers(self):
         """Test that no email is sent when no member managers exist."""
         # Remove member manager privilege
-        Member.objects.filter(member_manager=True).update(member_manager=False)
-        Member.objects.filter(webmaster=True).update(webmaster=False)
+        for flag in ("member_manager", "webmaster"):
+            for officer in Member.objects.filter(office_q(flag)):
+                setattr(officer, flag, False)
+                officer.save()
 
         contact = VisitorContact.objects.create(
             name="No Manager",

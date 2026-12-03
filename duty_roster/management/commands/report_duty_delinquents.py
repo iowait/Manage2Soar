@@ -7,6 +7,7 @@ from django.template.loader import render_to_string
 from duty_roster.utils.delinquents import apply_duty_delinquent_exemptions
 from logsheet.models import Flight, Logsheet
 from members.models import Member
+from members.office_roles import office_q
 from notifications.models import Notification
 from siteconfig.models import SiteConfiguration
 from siteconfig.timezone_utils import get_club_today
@@ -154,7 +155,7 @@ class Command(BaseCronJobCommand):
             active_status_names = get_active_membership_statuses()
 
             member_meisters = Member.objects.filter(
-                member_manager=True,
+                office_q("member_manager"),
                 membership_status__in=active_status_names,
                 email__isnull=False,
             ).exclude(email="")
@@ -239,7 +240,7 @@ class Command(BaseCronJobCommand):
         active_status_names = get_active_membership_statuses()
 
         member_meisters = Member.objects.filter(
-            member_manager=True,
+            office_q("member_manager"),
             membership_status__in=active_status_names,
             email__isnull=False,
         ).exclude(email="")

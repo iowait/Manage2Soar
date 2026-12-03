@@ -14,6 +14,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from members.office_roles import office_q
 from siteconfig.models import SiteConfiguration
 from utils.email import send_mail
 from utils.email_helpers import get_absolute_club_logo_url
@@ -78,6 +79,32 @@ def warn_external_member_group_write(
             "using": using,
         },
     )
+
+
+@receiver(m2m_changed, sender=Member.groups.through)
+def refresh_member_office_state(
+    sender, instance, action, reverse, model, pk_set, using, **kwargs
+):
+    """Keep cached office state and staff access in step with group changes."""
+    if action not in {"post_add", "post_remove", "post_clear"}:
+        return
+    if reverse:
+        # group.user_set.add(...): grant staff to the added members.
+        if action == "post_add" and pk_set:
+            from .office_roles import grant_staff_for_office_groups
+
+            for member in Member.objects.using(using).filter(
+                pk__in=pk_set, is_staff=False, is_superuser=False
+            ):
+                grant_staff_for_office_groups(member)
+        return
+    if not isinstance(instance, Member):
+        return
+    instance.clear_office_cache()
+    if action == "post_add":
+        from .office_roles import grant_staff_for_office_groups
+
+        grant_staff_for_office_groups(instance)
 
 
 def _deleting_model(origin):
@@ -297,11 +324,15 @@ def _notify_member_managers_of_visiting_pilot(member, returning=False):
             return
 
         # Get all member managers
-        member_managers = Member.objects.filter(member_manager=True, is_active=True)
+        member_managers = Member.objects.filter(
+            office_q("member_manager"), is_active=True
+        )
 
         if not member_managers.exists():
             # Fallback to webmasters if no member managers
-            member_managers = Member.objects.filter(webmaster=True, is_active=True)
+            member_managers = Member.objects.filter(
+                office_q("webmaster"), is_active=True
+            )
 
         if not member_managers.exists():
             logger.warning(
@@ -465,11 +496,15 @@ def notify_membership_managers_of_new_application(application):
             return
 
         # Get all member managers
-        member_managers = Member.objects.filter(member_manager=True, is_active=True)
+        member_managers = Member.objects.filter(
+            office_q("member_manager"), is_active=True
+        )
 
         if not member_managers.exists():
             # Fallback to webmasters if no member managers
-            member_managers = Member.objects.filter(webmaster=True, is_active=True)
+            member_managers = Member.objects.filter(
+                office_q("webmaster"), is_active=True
+            )
 
         if not member_managers.exists():
             logger.warning(
@@ -584,11 +619,15 @@ def notify_membership_managers_of_application(application):
             return
 
         # Get all member managers
-        member_managers = Member.objects.filter(member_manager=True, is_active=True)
+        member_managers = Member.objects.filter(
+            office_q("member_manager"), is_active=True
+        )
 
         if not member_managers.exists():
             # Fallback to webmasters if no member managers
-            member_managers = Member.objects.filter(webmaster=True, is_active=True)
+            member_managers = Member.objects.filter(
+                office_q("webmaster"), is_active=True
+            )
 
         if not member_managers.exists():
             logger.warning(
@@ -691,11 +730,15 @@ def notify_membership_managers_of_withdrawal(application):
             return
 
         # Get all member managers
-        member_managers = Member.objects.filter(member_manager=True, is_active=True)
+        member_managers = Member.objects.filter(
+            office_q("member_manager"), is_active=True
+        )
 
         if not member_managers.exists():
             # Fallback to webmasters if no member managers
-            member_managers = Member.objects.filter(webmaster=True, is_active=True)
+            member_managers = Member.objects.filter(
+                office_q("webmaster"), is_active=True
+            )
 
         if not member_managers.exists():
             logger.warning(

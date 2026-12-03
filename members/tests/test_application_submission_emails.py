@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 
 from members.models import Member
 from members.models_applications import MembershipApplication
+from members.office_roles import office_q
 from members.signals import (
     notify_membership_managers_of_application,
     notify_membership_managers_of_new_application,
@@ -156,8 +157,10 @@ class ApplicationSubmissionEmailTests(TestCase):
     def test_no_email_when_no_managers(self):
         """Test that no email is sent when no member managers exist."""
         # Remove member manager privilege
-        Member.objects.filter(member_manager=True).update(member_manager=False)
-        Member.objects.filter(webmaster=True).update(webmaster=False)
+        for flag in ("member_manager", "webmaster"):
+            for officer in Member.objects.filter(office_q(flag)):
+                setattr(officer, flag, False)
+                officer.save()
 
         application = MembershipApplication.objects.create(
             first_name="No",

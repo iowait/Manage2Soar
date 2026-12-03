@@ -590,7 +590,10 @@ class TestMailingListSubscribers:
             name="role-and-tag-list",
             criteria=["role:tag_role", "tag:event"],
         )
-        assert list(mailing_list.get_subscribers()) == [role_member, tag_member]
+        # Both members have blank names, so their relative order is undefined.
+        subscribers = list(mailing_list.get_subscribers())
+        assert len(subscribers) == 2
+        assert set(subscribers) == {role_member, tag_member}
 
     def test_inactive_tag_selector_remains_effective_and_labeled(self, active_member):
         from siteconfig.admin import MailingListAdminForm

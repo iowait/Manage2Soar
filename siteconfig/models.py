@@ -440,6 +440,10 @@ class MailingList(models.Model):
             MailingListCriterion.TOWPILOT: "towpilot",
             MailingListCriterion.DUTY_OFFICER: "duty_officer",
             MailingListCriterion.ASSISTANT_DUTY_OFFICER: "assistant_duty_officer",
+        }
+        # Office criteria select members of the office Group (offices are
+        # stored only as group membership).
+        office_flags = {
             MailingListCriterion.DIRECTOR: "director",
             MailingListCriterion.SECRETARY: "secretary",
             MailingListCriterion.TREASURER: "treasurer",
@@ -452,6 +456,11 @@ class MailingList(models.Model):
         if criterion in boolean_fields:
             field = boolean_fields[criterion]
             return base_active & Q(**{field: True})
+
+        if criterion in office_flags:
+            from members.office_roles import office_q
+
+            return base_active & office_q(office_flags[criterion])
 
         if criterion == MailingListCriterion.PRIVATE_GLIDER_OWNER:
             # Members who own active private (non-club-owned) gliders

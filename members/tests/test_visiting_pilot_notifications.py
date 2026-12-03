@@ -9,6 +9,7 @@ from django.core import mail
 from django.test import TestCase, override_settings
 
 from members.models import Member
+from members.office_roles import office_q
 from members.signals import _notify_member_managers_of_visiting_pilot
 from notifications.models import Notification
 from siteconfig.models import SiteConfiguration
@@ -126,7 +127,9 @@ class VisitingPilotNotificationTests(TestCase):
     def test_email_notification_sent_to_member_managers(self):
         """Test that email notifications are sent to member managers."""
         # Verify member managers exist and are set up correctly
-        member_managers = Member.objects.filter(member_manager=True, is_active=True)
+        member_managers = Member.objects.filter(
+            office_q("member_manager"), is_active=True
+        )
         self.assertEqual(
             member_managers.count(), 2, "Should have 2 member managers in test setup"
         )
@@ -313,8 +316,10 @@ class VisitingPilotNotificationTests(TestCase):
     def test_no_notifications_when_no_managers_or_webmasters(self):
         """Test graceful handling when no managers or webmasters exist."""
         # Remove privileges from all users
-        Member.objects.filter(member_manager=True).update(member_manager=False)
-        Member.objects.filter(webmaster=True).update(webmaster=False)
+        for flag in ("member_manager", "webmaster"):
+            for officer in Member.objects.filter(office_q(flag)):
+                setattr(officer, flag, False)
+                officer.save()
 
         visiting_pilot = Member.objects.create_user(
             username="visitor@test.com",

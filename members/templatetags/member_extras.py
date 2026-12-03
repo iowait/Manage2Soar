@@ -51,11 +51,53 @@ def format_us_phone(value):
     return value  # Fallback: return original
 
 
+def _badge_groups(member):
+    """Return the member's Groups whose role metadata shows a badge."""
+    prefetched = getattr(member, "_prefetched_objects_cache", {}).get("groups")
+    if prefetched is not None:
+        groups = [
+            group
+            for group in prefetched
+            if getattr(group, "role_metadata", None) is not None
+            and group.role_metadata.show_badge
+        ]
+    elif not getattr(member, "pk", None):
+        groups = []
+    else:
+        groups = list(
+            member.groups.filter(role_metadata__show_badge=True).select_related(
+                "role_metadata"
+            )
+        )
+    return sorted(groups, key=lambda g: (g.role_metadata.sort_order, g.name))
+
+
+def _group_badge_label(group, config):
+    metadata = group.role_metadata
+    if metadata.badge_label:
+        return metadata.badge_label
+    # The club can rename these offices in site configuration.
+    title_attr = {
+        "secretary": "secretary_title",
+        "treasurer": "treasurer_title",
+    }.get(metadata.key)
+    if title_attr and config is not None:
+        title = getattr(config, title_attr, "")
+        if title:
+            return title
+    return metadata.display_name or group.name
+
+
 @register.filter
 def render_duties(member):
+    from members.role_definitions import OFFICE_FLAGS
+    from members.utils.roles import _get_cached_site_configuration
+
+    config = _get_cached_site_configuration()
     duties = []
-    for role in get_member_role_metadata():
-        if not role["show_in_duties"]:
+    for role in get_member_role_metadata(config):
+        # Office badges now come from group settings below.
+        if not role["show_in_duties"] or role["field"] in OFFICE_FLAGS:
             continue
         if getattr(member, role["field"], False):
             duties.append(
@@ -66,6 +108,18 @@ def render_duties(member):
                     role["label"],
                 )
             )
+
+    for group in _badge_groups(member):
+        metadata = group.role_metadata
+        label = _group_badge_label(group, config)
+        duties.append(
+            (
+                metadata.badge_class or "bg-secondary",
+                label,
+                metadata.badge_icon or "bi-people",
+                label,
+            )
+        )
 
     if duties:
         return format_html_join(

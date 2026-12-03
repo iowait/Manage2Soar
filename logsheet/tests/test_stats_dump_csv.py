@@ -42,17 +42,20 @@ def test_stats_dump_csv_requires_stats_monger_permission(client):
 
 
 @pytest.mark.django_db
-def test_stats_monger_flag_alone_does_not_grant_stats_export(client):
+def test_stats_monger_flag_is_group_membership_and_grants_stats_export(client):
+    # The flag is a view of Stats Mongers group membership, so setting it
+    # grants the group's export capability.
     user = _create_stats_user(
-        username="legacy_stats_flag_only",
+        username="stats_flag_only",
         password="pass",
         membership_status="Full Member",
         stats_monger=True,
         grant_permission=False,
     )
+    assert user.groups.filter(name="Stats Mongers").exists()
     client.force_login(user)
 
-    assert client.get(reverse("logsheet:stats_dump_export_queue")).status_code == 403
+    assert client.get(reverse("logsheet:stats_dump_export_queue")).status_code == 200
 
 
 @pytest.mark.django_db

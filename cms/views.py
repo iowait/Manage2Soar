@@ -32,6 +32,7 @@ from cms.pdf_proxy import (
 )
 from members.authorization import has_webmaster_compatibility_access
 from members.decorators import active_member_required
+from members.office_roles import office_q
 from members.utils import is_active_member
 from utils.email_helpers import get_absolute_club_logo_url
 from utils.ip_utils import get_client_ip as _get_client_ip  # Issue #1110: shared helper
@@ -529,7 +530,7 @@ def _notify_webmasters_of_feedback(feedback):
         from members.models import Member
         from notifications.models import Notification
 
-        webmasters = Member.objects.filter(webmaster=True, is_active=True)
+        webmasters = Member.objects.filter(office_q("webmaster"), is_active=True)
 
         for webmaster in webmasters:
             try:
@@ -667,11 +668,15 @@ def _notify_member_managers_of_contact(contact_submission):
         site_config = SiteConfiguration.objects.first()
 
         # Get all member managers
-        member_managers = Member.objects.filter(member_manager=True, is_active=True)
+        member_managers = Member.objects.filter(
+            office_q("member_manager"), is_active=True
+        )
 
         if not member_managers.exists():
             # Fallback to webmasters if no member managers
-            member_managers = Member.objects.filter(webmaster=True, is_active=True)
+            member_managers = Member.objects.filter(
+                office_q("webmaster"), is_active=True
+            )
 
         # Prepare email content with proper escaping to prevent email injection
         # Strip newlines and control characters from subject to prevent header injection

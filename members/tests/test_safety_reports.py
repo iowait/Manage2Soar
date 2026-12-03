@@ -13,6 +13,7 @@ from django.urls import reverse
 
 from members.forms import SafetyReportForm
 from members.models import SafetyReport
+from members.office_roles import office_q
 
 Member = get_user_model()
 
@@ -238,7 +239,7 @@ class TestSafetyOfficerField(TestCase):
             safety_officer=True,
         )
 
-        safety_officers = Member.objects.filter(safety_officer=True)
+        safety_officers = Member.objects.filter(office_q("safety_officer"))
         assert safety_officers.count() == 1
         officer = safety_officers.first()
         assert officer is not None

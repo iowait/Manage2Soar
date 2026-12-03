@@ -43,14 +43,42 @@ _LEGACY_MAILING_LIST_FIELDS = {
     "rostermeister": "rostermeister",
     "safety_officer": "safety_officer",
 }
+# Office flags are no longer Member columns; they are membership of the office
+# Group. Resolve them by the canonical Group name so the projection stays
+# usable on databases that predate role metadata.
+_OFFICE_FLAG_GROUP_NAMES = {
+    "director": "Directors",
+    "member_manager": "Member Managers",
+    "rostermeister": "Rostermeisters",
+    "safety_officer": "Safety Officers",
+    "secretary": "Secretary",
+    "stats_monger": "Stats Mongers",
+    "treasurer": "Treasurer",
+    "webmaster": "Webmasters",
+}
 _LEGACY_MEMBER_FIELDS = (
     "username",
     "email",
     "membership_status",
     "is_active",
     "is_superuser",
-    *_LEGACY_ROLE_FLAGS,
+    *(flag for flag in _LEGACY_ROLE_FLAGS if flag not in _OFFICE_FLAG_GROUP_NAMES),
 )
+
+
+def _legacy_flag_q(field: str) -> Q:
+    group_name = _OFFICE_FLAG_GROUP_NAMES.get(field)
+    if group_name:
+        return Q(groups__name=group_name)
+    return Q(**{field: True})
+
+
+def _legacy_flag_value(member: Any, field: str) -> bool:
+    group_name = _OFFICE_FLAG_GROUP_NAMES.get(field)
+    if group_name:
+        # Uses the prefetched groups; works before role metadata existed.
+        return any(group.name == group_name for group in member.groups.all())
+    return bool(getattr(member, field, False))
 
 
 def _permission_names(permissions: Iterable[Any]) -> list[str]:
@@ -100,7 +128,7 @@ def _legacy_member_snapshot(member: Any) -> dict[str, Any]:
         "membership_status": member.membership_status,
         "is_active": member.is_active,
         "role_flags": {
-            field: bool(getattr(member, field, False)) for field in _LEGACY_ROLE_FLAGS
+            field: _legacy_flag_value(member, field) for field in _LEGACY_ROLE_FLAGS
         },
         "groups": groups,
         "direct_permissions": direct_permissions,
@@ -133,7 +161,7 @@ def _legacy_recipient_emails(mailing_list: Any, *, using: str) -> list[str]:
     for criterion in mailing_list.criteria or []:
         field = _LEGACY_MAILING_LIST_FIELDS.get(criterion)
         if field:
-            criteria_query |= Q(**{field: True})
+            criteria_query |= _legacy_flag_q(field)
         elif criterion == "active_member":
             criteria_query |= Q(pk__in=Member.objects.using(using).filter(base_active))
         elif criterion == "private_glider_owner":
@@ -147,6 +175,7 @@ def _legacy_recipient_emails(mailing_list: Any, *, using: str) -> list[str]:
         email.strip().lower()
         for email in Member.objects.using(using)
         .filter(base_active & criteria_query)
+        .distinct()
         .values_list("email", flat=True)
         if email and email.strip()
     )
