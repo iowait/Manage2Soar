@@ -1,68 +1,62 @@
 {% comment %}
-Roles on the member's own profile: take on / give up self-service roles, ask
-for request roles. Context: profile_roles (rows from
-members.services.role_requests.profile_role_rows).
+"Join or leave roles" on the member's own profile: a section that opens with
+a + button. A grid on wider screens; one card per role on a phone, so nothing
+scrolls sideways. Context: profile_roles (rows from
+members.services.role_requests.profile_role_rows), profile_roles_pending.
 {% endcomment %}
 {% if profile_roles %}
-<ul class="list-group list-group-flush mt-2 small" id="profile-roles">
-  {% for row in profile_roles %}
-  <li class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <div>
-      <span class="fw-semibold">{{ row.role.name }}</span>
-      {% if row.held %}
-        {% if row.eligible %}
-        <span class="badge text-bg-success ms-1">Holding</span>
-        {% else %}
-        <span class="badge text-bg-warning ms-1">Holding, not eligible</span>
-        <div class="text-danger-emphasis">Needs: {{ row.missing_text }}</div>
-        {% endif %}
-      {% elif row.missing %}
-        <div class="text-muted">Needs {{ row.missing_text }} first.</div>
+<details class="profile-roles mt-2" id="profile-roles"{% if profile_roles_pending %} open{% endif %}>
+  <summary class="profile-roles-summary">
+    <span class="profile-roles-toggle" aria-hidden="true"></span>
+    <span class="d-flex flex-column flex-sm-row gap-sm-2 align-items-sm-baseline">
+      <span class="fw-semibold">Join or leave roles</span>
+      <span class="small text-muted">{{ profile_roles|length }} role{{ profile_roles|length|pluralize }}{% if profile_roles_pending %} · {{ profile_roles_pending }} request{{ profile_roles_pending|pluralize }} waiting{% endif %}</span>
+    </span>
+  </summary>
+
+  {# Grid: tablets and up #}
+  <div class="d-none d-sm-block table-responsive border rounded mt-2">
+    <table class="table table-sm align-middle mb-0 profile-roles-table">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Role</th>
+          <th scope="col">Your status</th>
+          <th scope="col">Required qualifications</th>
+          <th scope="col">How you get it</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in profile_roles %}
+        <tr>
+          <th scope="row" class="fw-semibold">{{ row.role.name }}</th>
+          <td>{% include "members/_profile_role_status.html" %}</td>
+          <td class="small">{% include "members/_profile_role_requirements.html" %}</td>
+          <td class="small">{{ row.how }}</td>
+          <td>{% include "members/_profile_role_action.html" %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# Cards: phones #}
+  <div class="d-sm-none d-flex flex-column gap-2 mt-2">
+    {% for row in profile_roles %}
+    <div class="border rounded p-3 d-flex flex-column gap-1">
+      <div class="d-flex justify-content-between align-items-center gap-2">
+        <strong>{{ row.role.name }}</strong>
+        {% include "members/_profile_role_status.html" %}
+      </div>
+      {% if row.required %}
+      <div class="small">Needs: {% include "members/_profile_role_requirements.html" %}</div>
       {% endif %}
-      {% if row.pending %}
-        <div class="text-muted">
-          <i class="bi bi-hourglass-split me-1"></i>Your request to {% if row.pending.action == "take" %}hold{% else %}give up{% endif %} this role is waiting for a manager.
-        </div>
-      {% endif %}
+      <div class="small text-muted">{{ row.how }}{% if row.pending %} · sent {{ row.pending.created_at|date:"M j" }}{% endif %}</div>
+      <div class="mt-1">{% include "members/_profile_role_action.html" with full_width=True %}</div>
     </div>
-    <div class="d-flex gap-2">
-      {% if row.pending %}
-        <form method="post" action="{% url 'members:role_request_cancel' row.pending.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Cancel request</button>
-        </form>
-      {% elif row.self_service %}
-        {% if row.held %}
-        <form method="post" action="{% url 'members:role_give_up' row.role.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Give up</button>
-        </form>
-        {% else %}
-        <form method="post" action="{% url 'members:role_take' row.role.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-primary"
-            {% if row.missing %}disabled title="Needs {{ row.missing_text }}"{% endif %}>Take on</button>
-        </form>
-        {% endif %}
-      {% elif row.by_request %}
-        <form method="post" action="{% url 'members:role_request' row.role.pk %}">
-          {% csrf_token %}
-          {% if row.held %}
-          <input type="hidden" name="action" value="give_up">
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Ask to give up</button>
-          {% else %}
-          <input type="hidden" name="action" value="take">
-          <button type="submit" class="btn btn-sm btn-outline-primary"
-            {% if row.missing %}disabled title="Needs {{ row.missing_text }}"{% endif %}>Ask to hold this role</button>
-          {% endif %}
-        </form>
-      {% elif row.held %}
-        <span class="text-muted">Assigned by managers</span>
-      {% endif %}
-    </div>
-  </li>
-  {% endfor %}
-</ul>
+    {% endfor %}
+  </div>
+</details>
 {% endif %}
 {% if manages_roles %}
 <a class="small d-inline-block mt-2" href="{% url 'members:role_requests' %}"><i class="bi bi-person-check me-1"></i>Role requests{% if pending_role_request_count %} <span class="badge rounded-pill text-bg-danger">{{ pending_role_request_count }}</span>{% endif %}</a>

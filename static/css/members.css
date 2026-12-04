@@ -355,3 +355,44 @@
     color: #212529;
     box-shadow: 0 2px 6px rgba(255, 193, 7, 0.3);
 }
+
+/* Profile: "Join or leave roles" opens with a +/− button */
+.profile-roles-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.25rem 0;
+}
+.profile-roles-summary::-webkit-details-marker {
+  display: none;
+}
+.profile-roles-toggle {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--bs-success);
+  color: var(--bs-success);
+  border-radius: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.profile-roles-toggle::before {
+  content: "+";
+}
+.profile-roles[open] .profile-roles-toggle::before {
+  content: "\2212";
+}
+.profile-roles-table th,
+.profile-roles-table td {
+  padding: 0.5rem 0.75rem;
+}
+.profile-roles-table tbody tr:last-child > * {
+  border-bottom: 0;
+}

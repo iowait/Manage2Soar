@@ -325,6 +325,12 @@ def profile_role_rows(member):
             member=member, status=RoleRequest.STATUS_PENDING
         )
     }
+    from members.models import ClubQualificationType
+    from members.roles import role_rating_requirements
+
+    requirements = role_rating_requirements()
+    required_ids = set().union(*requirements.values()) if requirements else set()
+    types = {q.pk: q for q in ClubQualificationType.objects.filter(pk__in=required_ids)}
     rows = []
     for role in roles:
         held = role.pk in held_ids
@@ -333,6 +339,21 @@ def profile_role_rows(member):
         if not held and not (self_service or by_request):
             continue
         missing = missing_ratings(member, role.key)
+        missing_ids = {q.pk for q in missing}
+        required = sorted(
+            (
+                {"qualification": types[pk], "met": pk not in missing_ids}
+                for pk in requirements.get(role.key, ())
+                if pk in types
+            ),
+            key=lambda item: item["qualification"].name,
+        )
+        if self_service:
+            how = "Take it on yourself"
+        elif by_request:
+            how = "Members ask"
+        else:
+            how = "Managers assign"
         rows.append(
             {
                 "role": role,
@@ -340,6 +361,8 @@ def profile_role_rows(member):
                 "eligible": held and not missing,
                 "missing": missing,
                 "missing_text": _missing_text(missing),
+                "required": required,
+                "how": how,
                 "self_service": self_service,
                 "by_request": by_request,
                 "pending": pending.get(role.pk),
