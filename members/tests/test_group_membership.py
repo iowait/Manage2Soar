@@ -223,6 +223,9 @@ def test_group_pages_show_members_and_allow_joining(client, member, other, mowin
     # Each row reads as tappable: a chevron and a written member count.
     assert b"bi-chevron-right" in listing.content
     assert b"1 member" in listing.content
+    # Guard against a runaway template: each group is one short row.
+    assert listing.content.count(b"group-list-chevron") == len(listing.context["rows"])
+    assert len(listing.content) < 200_000
 
     detail = client.get(reverse("members:group_detail", args=[mowing.pk]))
     assert detail.status_code == 200
