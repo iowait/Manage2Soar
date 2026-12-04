@@ -220,6 +220,9 @@ def test_group_pages_show_members_and_allow_joining(client, member, other, mowin
     assert listing.status_code == 200
     assert b"Mowing Group" in listing.content
     assert b"Directors" in listing.content
+    # Each row reads as tappable: a chevron and a written member count.
+    assert b"bi-chevron-right" in listing.content
+    assert b"1 member" in listing.content
 
     detail = client.get(reverse("members:group_detail", args=[mowing.pk]))
     assert detail.status_code == 200
