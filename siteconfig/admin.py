@@ -263,11 +263,13 @@ class DutyRoleDefinitionInline(admin.TabularInline):
     fields = (
         "display_name",
         "key",
+        "role",
         "legacy_role_key",
         "shift_code",
         "is_active",
         "sort_order",
     )
+    autocomplete_fields = ("role",)
     show_change_link = True
     verbose_name = "Dynamic Duty Role"
     verbose_name_plural = "Dynamic Duty Roles (Prototype)"

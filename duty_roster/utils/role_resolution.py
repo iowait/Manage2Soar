@@ -3,16 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from django.core.exceptions import FieldError
-from django.db.models import Q
-from django.utils import timezone
-
-from duty_roster.models import (
-    DutyAssignment,
-    DutyQualificationRequirement,
-    DutyRoleDefinition,
-    MemberDutyQualification,
-)
+from duty_roster.models import DutyAssignment, DutyRoleDefinition
 from duty_roster.utils.roles import member_has_role
 from members.models import Member
 from siteconfig.models import SiteConfiguration
@@ -124,7 +115,7 @@ class RoleResolutionService:
         role_definition = (
             self._role_queryset()
             .filter(key=role_key, is_active=True)
-            .prefetch_related("qualification_requirements")
+            .select_related("role")
             .first()
         )
         if not role_definition:
@@ -132,104 +123,21 @@ class RoleResolutionService:
                 m.id for m in members_queryset if m.id and member_has_role(m, role_key)
             }
 
-        requirements = [
-            req
-            for req in role_definition.qualification_requirements.all()
-            if req.is_required
-        ]
-        if not requirements:
-            fallback_role = role_definition.legacy_role_key or role_key
-            return {
-                m.id
-                for m in members_queryset
-                if m.id and member_has_role(m, fallback_role)
-            }
+        # A position is filled from the eligible holders of its role: they
+        # hold the role and every qualification it requires is current.
+        if role_definition.role_id:
+            role = role_definition.role
+            if not role.is_active:
+                return set()
+            from members.roles import role_q
 
-        eligible_ids = set(candidate_ids)
-        today = timezone.localdate()
-
-        for requirement in requirements:
-            requirement_type = requirement.requirement_type
-            requirement_value = requirement.requirement_value
-
-            if requirement_type == DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG:
-                from members.roles import flag_q
-
-                flag_filter = flag_q(requirement_value)
-                try:
-                    matching_ids = set(
-                        members_queryset.filter(flag_filter, id__in=eligible_ids)
-                        .distinct()
-                        .values_list("id", flat=True)
-                    )
-                except FieldError:
-                    logger.warning(
-                        "Invalid legacy role flag '%s' for dynamic role '%s'; "
-                        "treating requirement as non-matching",
-                        requirement_value,
-                        role_key,
-                    )
-                    matching_ids = set()
-            elif (
-                requirement_type
-                == DutyQualificationRequirement.TYPE_LEGACY_GLIDER_RATING
-            ):
-                matching_ids = set(
-                    members_queryset.filter(
-                        id__in=eligible_ids,
-                        glider_rating__iexact=requirement_value,
-                    ).values_list("id", flat=True)
-                )
-            elif requirement_type == DutyQualificationRequirement.TYPE_MEMBER_DUTY_QUAL:
-                matching_ids = set(
-                    MemberDutyQualification.objects.filter(
-                        member_id__in=eligible_ids,
-                        qualification_code=requirement_value,
-                        is_qualified=True,
-                    )
-                    .filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))
-                    .values_list("member_id", flat=True)
-                    .distinct()
-                )
-            else:
-                matching_ids = {
-                    member.id
-                    for member in members_queryset.filter(id__in=eligible_ids)
-                    if member.id and self._meets_requirement(member, requirement)
-                }
-
-            eligible_ids &= matching_ids
-            if not eligible_ids:
-                break
-
-        return eligible_ids
-
-    def _meets_requirement(
-        self,
-        member: Member,
-        requirement: DutyQualificationRequirement,
-    ) -> bool:
-        requirement_type = requirement.requirement_type
-        requirement_value = requirement.requirement_value
-
-        if requirement_type == DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG:
-            return bool(getattr(member, requirement_value, False))
-
-        if requirement_type == DutyQualificationRequirement.TYPE_LEGACY_GLIDER_RATING:
-            glider_rating = (getattr(member, "glider_rating", "") or "").lower()
-            return glider_rating == requirement_value.lower()
-
-        if requirement_type == DutyQualificationRequirement.TYPE_MEMBER_DUTY_QUAL:
-            return (
-                MemberDutyQualification.objects.filter(
-                    member=member,
-                    qualification_code=requirement_value,
-                    is_qualified=True,
-                )
-                .filter(
-                    Q(expires_on__isnull=True) | Q(expires_on__gte=timezone.localdate())
-                )
-                .exists()
+            return set(
+                members_queryset.filter(role_q(role.key), id__in=candidate_ids)
+                .distinct()
+                .values_list("id", flat=True)
             )
 
-        return False
+        fallback_role = role_definition.legacy_role_key or role_key
+        return {
+            m.id for m in members_queryset if m.id and member_has_role(m, fallback_role)
+        }

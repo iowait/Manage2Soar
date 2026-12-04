@@ -48,7 +48,7 @@ from duty_roster.views_swap import (
     send_request_expired_notifications,
     update_duty_assignments,
 )
-from members.models import Member
+from members.models import Member, Role
 from siteconfig.models import SiteConfiguration
 
 
@@ -590,11 +590,8 @@ class TestDutySwapOfferForm:
             is_active=True,
             sort_order=10,
         )
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="towpilot")
+        role_definition.save(update_fields=["role"])
 
         original_date = date.today() + timedelta(days=10)
         scheduled_date = date.today() + timedelta(days=18)
@@ -706,11 +703,8 @@ class TestSwapViewAccess:
             is_active=True,
             sort_order=10,
         )
-        eligible_role.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        eligible_role.role = Role.objects.get(key="towpilot")
+        eligible_role.save(update_fields=["role"])
 
         ineligible_role = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -719,11 +713,8 @@ class TestSwapViewAccess:
             is_active=True,
             sort_order=20,
         )
-        ineligible_role.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="instructor",
-            is_required=True,
-        )
+        ineligible_role.role = Role.objects.get(key="instructor")
+        ineligible_role.save(update_fields=["role"])
 
         tomorrow = date.today() + timedelta(days=1)
         day_after = date.today() + timedelta(days=2)
@@ -1049,11 +1040,8 @@ class TestSwapOfferWorkflow:
             sort_order=20,
         )
         # Use legacy role mapping by requirement to test resolver path.
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="instructor",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="instructor")
+        role_definition.save(update_fields=["role"])
 
         alice.instructor = True
         alice.save(update_fields=["instructor"])
@@ -1087,11 +1075,8 @@ class TestSwapOfferWorkflow:
             is_active=True,
             sort_order=10,
         )
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="towpilot")
+        role_definition.save(update_fields=["role"])
         DutyAssignmentRole.objects.create(
             assignment=original_assignment,
             role_key="launch_coord",
@@ -1150,11 +1135,8 @@ class TestSwapOfferWorkflow:
             is_active=True,
             sort_order=10,
         )
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="towpilot")
+        role_definition.save(update_fields=["role"])
         DutyAssignmentRole.objects.create(
             assignment=original_assignment,
             role_key="launch_coord",
@@ -1331,11 +1313,8 @@ class TestCancelAndConvert:
             is_active=True,
             sort_order=10,
         )
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="towpilot")
+        role_definition.save(update_fields=["role"])
         DutyAssignmentRole.objects.create(
             assignment=alice_duty_assignment,
             role_key="launch_coord",
@@ -1390,11 +1369,8 @@ class TestCancelAndConvert:
             is_active=True,
             sort_order=10,
         )
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="towpilot")
+        role_definition.save(update_fields=["role"])
         DutyAssignmentRole.objects.create(
             assignment=alice_duty_assignment,
             role_key="launch_coord",

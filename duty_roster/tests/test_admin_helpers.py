@@ -90,7 +90,7 @@ def test_dynamic_duty_role_admin_changelist_available(client, django_user_model)
 
     assert resp.status_code == 200
     content = resp.content.decode("utf-8")
-    assert "Dynamic Duty Roles" in content
+    assert "Roster positions" in content
     assert "AM Tow" in content
 
 
