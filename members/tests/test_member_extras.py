@@ -65,23 +65,20 @@ def test_get_member_role_metadata_caches_missing_configuration(
 
 
 @pytest.mark.django_db
-def test_render_duties_escapes_configured_role_labels(monkeypatch):
-    monkeypatch.setattr(
-        member_extras,
-        "get_member_role_metadata",
-        lambda *args, **kwargs: [
-            {
-                "value": "instructor",
-                "field": "instructor",
-                "label": '<script>alert("x")</script>',
-                "icon": "bi-mortarboard",
-                "badge_class": "bg-primary",
-                "show_in_duties": True,
-            }
-        ],
-    )
+def test_render_duties_escapes_configured_role_labels():
+    from members.models import Member, Role, RoleAssignment
 
-    rendered = str(member_extras.render_duties(DummyMember()))
+    cache.clear()
+    role = Role.objects.create(
+        key="scripty", name="Scripty", badge_label='<script>alert("x")</script>'
+    )
+    member = Member.objects.create_user(
+        username="scripty", password="pw", membership_status="Full Member"
+    )
+    RoleAssignment.objects.create(member=member, role=role)
+    member.clear_role_cache()
+
+    rendered = str(member_extras.render_duties(member))
 
     assert "<script>" not in rendered
     assert "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;" in rendered
@@ -121,3 +118,57 @@ def test_duty_badge_legend_uses_configured_secretary_and_treasurer_titles():
 
     assert "Records Officer" in rendered
     assert "Cash" in rendered
+
+
+@pytest.mark.django_db
+def test_badge_legend_lists_roles_and_groups_dynamically():
+    from django.contrib.auth.models import Group
+
+    from members.models import Role, RoleMetadata
+
+    cache.clear()
+    Role.objects.create(
+        key="wing_runner",
+        name="Wing Runner",
+        description="Runs the wing on launch.",
+        badge_icon="bi-wind",
+        badge_class="bg-info",
+    )
+    Role.objects.create(key="hidden_role", name="Hidden Role", show_badge=False)
+    campers = Group.objects.create(name="Campers")
+    RoleMetadata.objects.create(
+        group=campers,
+        key="campers",
+        display_name="Campers",
+        kind="list",
+        show_badge=True,
+        badge_icon="bi-tree",
+        description="Weekend campers.",
+    )
+
+    rendered = str(member_extras.duty_badge_legend())
+
+    assert "Participation Badge Legend" in rendered
+    assert "Role Badge Legend" not in rendered
+    assert "Wing Runner" in rendered and "bi-wind" in rendered
+    assert "Runs the wing on launch." in rendered
+    assert "Hidden Role" not in rendered
+    assert "Campers" in rendered and "Weekend campers." in rendered
+    assert "Duties" in rendered and "Lists" in rendered
+
+
+@pytest.mark.django_db
+def test_custom_role_badge_shows_for_eligible_holder():
+    from members.models import Member, Role, RoleAssignment
+
+    cache.clear()
+    role = Role.objects.create(
+        key="wing_runner", name="Wing Runner", badge_icon="bi-wind"
+    )
+    member = Member.objects.create_user(
+        username="wr", password="pw", membership_status="Full Member"
+    )
+    RoleAssignment.objects.create(member=member, role=role)
+    member.clear_role_cache()
+
+    assert "Wing Runner" in str(member_extras.render_duties(member))
