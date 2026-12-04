@@ -396,3 +396,33 @@
 .profile-roles-table tbody tr:last-child > * {
   border-bottom: 0;
 }
+
+/* Groups list: make each row read as tappable */
+.group-list-item {
+  min-height: 64px;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+.group-list-icon {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+.group-list-name {
+  font-size: 1.05rem;
+}
+.group-list-item:hover .group-list-name {
+  text-decoration: underline;
+}
+.group-list-chevron {
+  flex: none;
+  font-size: 1.15rem;
+}
+.min-w-0 {
+  min-width: 0;
+}
