@@ -1667,7 +1667,21 @@ class Role(models.Model):
             from members.group_mailing import sync_role_mailing_list
 
             sync_role_mailing_list(self)
+        from django.core.cache import cache
+
+        cache.delete(ROLE_BADGES_CACHE_KEY)
         return result
+
+    def delete(self, *args, **kwargs):
+        from django.core.cache import cache
+
+        result = super().delete(*args, **kwargs)
+        cache.delete(ROLE_BADGES_CACHE_KEY)
+        return result
+
+
+# Cached list of role badges (members.templatetags.member_extras).
+ROLE_BADGES_CACHE_KEY = "members:role_badges:v1"
 
 
 class RoleAssignment(models.Model):

@@ -7,12 +7,12 @@
 import re
 
 from django import template
-from django.utils.html import escape, format_html_join
+from django.utils.html import format_html_join
 from django.utils.safestring import mark_safe
 
 from members.utils.kiosk import is_kiosk_session as check_kiosk_session
 from members.utils.roles import get_member_role_metadata
-from siteconfig.models import SiteConfiguration, get_member_profile_field_policy
+from siteconfig.models import get_member_profile_field_policy
 
 register = template.Library()
 
@@ -88,6 +88,50 @@ def _group_badge_label(group, config):
     return metadata.display_name or group.name
 
 
+# Built-in duty roles the club can retitle in site configuration.
+_ROLE_TITLE_SETTINGS = {
+    "instructor": "instructor_title",
+    "towpilot": "towpilot_title",
+    "duty_officer": "duty_officer_title",
+    "assistant_duty_officer": "assistant_duty_officer_title",
+}
+
+
+def _badge_roles(config=None):
+    """Active roles that show a badge, as plain dicts, in display order.
+
+    Cached briefly; saving or deleting a role clears it.
+    """
+    from django.core.cache import cache
+
+    from members.models import ROLE_BADGES_CACHE_KEY, Role
+
+    rows = cache.get(ROLE_BADGES_CACHE_KEY)
+    if rows is None:
+        rows = [
+            {
+                "key": role.key,
+                "name": role.name,
+                "badge_label": role.badge_label,
+                "icon": role.badge_icon or "bi-person-workspace",
+                "badge_class": role.badge_class or "bg-secondary",
+                "description": role.description,
+            }
+            for role in Role.objects.filter(is_active=True, show_badge=True)
+        ]
+        cache.set(ROLE_BADGES_CACHE_KEY, rows, 300)
+    labelled = []
+    for row in rows:
+        label = row["badge_label"]
+        if not label:
+            setting = _ROLE_TITLE_SETTINGS.get(row["key"])
+            label = (getattr(config, setting, "") if setting and config else "") or row[
+                "name"
+            ]
+        labelled.append({**row, "label": label})
+    return labelled
+
+
 @register.filter
 def render_duties(member):
     from members.role_definitions import OFFICE_FLAGS
@@ -95,9 +139,21 @@ def render_duties(member):
 
     config = _get_cached_site_configuration()
     duties = []
+    # Duty roles: badges as set on each role, for roles the member holds
+    # and is eligible for.
+    eligible = member.eligible_role_keys() if getattr(member, "pk", None) else set()
+    for role in _badge_roles(config):
+        if role["key"] in eligible:
+            duties.append(
+                (role["badge_class"], role["label"], role["icon"], role["label"])
+            )
+    # Other flag badges that are neither offices nor roles.
     for role in get_member_role_metadata(config):
-        # Office badges now come from group settings below.
-        if not role["show_in_duties"] or role["field"] in OFFICE_FLAGS:
+        if (
+            not role["show_in_duties"]
+            or role["field"] in OFFICE_FLAGS
+            or role["field"] in _ROLE_TITLE_SETTINGS
+        ):
             continue
         if getattr(member, role["field"], False):
             duties.append(
@@ -173,97 +229,97 @@ def member_roles(member):
 
 @register.simple_tag
 def duty_badge_legend():
-    # Get the first SiteConfiguration object with caching, or use defaults if not found
-    from django.core.cache import cache
+    """The Participation Badge Legend: every badge the club's roles and groups show.
 
-    config = cache.get("site_configuration")
-    if config is None:
-        config = SiteConfiguration.objects.first()
-        # Cache for 1 hour since site configuration rarely changes
-        cache.set("site_configuration", config, 3600)
-    # Escape dynamic content to prevent XSS
-    instructor = escape(
-        getattr(config, "instructor_title", "Instructor") if config else "Instructor"
+    Built from the roles and groups as configured, so a new role or group
+    with a badge appears here without code changes. Sections follow the
+    profile's Participation heading: duties (roles), offices and lists
+    (groups).
+    """
+    from django.contrib.auth.models import Group
+    from django.utils.html import format_html
+
+    from members.utils.roles import _get_cached_site_configuration
+
+    config = _get_cached_site_configuration()
+
+    def item(badge_class, icon, label, description):
+        return format_html(
+            "<div class='d-flex align-items-center gap-3 mb-2'>"
+            "<span class='badge {} text-nowrap'><i class='bi {}'></i> {}</span>"
+            "<small class='text-muted'>{}</small></div>",
+            badge_class,
+            icon,
+            label,
+            description,
+        )
+
+    duties = [
+        item(
+            role["badge_class"],
+            role["icon"],
+            role["label"],
+            _short(role["description"]),
+        )
+        for role in _badge_roles(config)
+    ]
+    offices, lists = [], []
+    groups = (
+        Group.objects.filter(role_metadata__show_badge=True)
+        .select_related("role_metadata")
+        .order_by("role_metadata__sort_order", "name")
     )
-    towpilot = escape(
-        getattr(config, "towpilot_title", "Tow Pilot") if config else "Tow Pilot"
+    for group in groups:
+        metadata = group.role_metadata
+        entry = item(
+            metadata.badge_class or "bg-secondary",
+            metadata.badge_icon or "bi-people",
+            _group_badge_label(group, config),
+            _short(metadata.description),
+        )
+        (offices if metadata.kind == "office" else lists).append(entry)
+
+    sections = [
+        (title, entries)
+        for title, entries in (
+            ("Duties", duties),
+            ("Offices", offices),
+            ("Lists", lists),
+        )
+        if entries
+    ]
+    if not sections:
+        body = mark_safe(
+            "<p class='text-muted fst-italic mb-0'>No badges are set up yet.</p>"
+        )
+    else:
+        body = format_html_join(
+            "",
+            "<div class='col-md-4'><h3 class='h6 text-uppercase text-muted mb-2'>"
+            "{}</h3>{}</div>",
+            ((title, mark_safe("".join(entries))) for title, entries in sections),
+        )
+        body = format_html("<div class='row g-3'>{}</div>", body)
+
+    return format_html(
+        "<div class='accordion mb-4' id='badgeLegendAccordion'>"
+        "<div class='accordion-item'>"
+        "<h2 class='accordion-header' id='headingLegend'>"
+        "<button class='accordion-button collapsed' type='button' "
+        "data-bs-toggle='collapse' data-bs-target='#collapseLegend' "
+        "aria-expanded='false' aria-controls='collapseLegend'>"
+        "<i class='bi bi-info-circle me-2'></i> Participation Badge Legend"
+        "</button></h2>"
+        "<div id='collapseLegend' class='accordion-collapse collapse' "
+        "aria-labelledby='headingLegend' data-bs-parent='#badgeLegendAccordion'>"
+        "<div class='accordion-body'>{}</div></div></div></div>",
+        body,
     )
-    duty_officer = escape(
-        getattr(config, "duty_officer_title", "Duty Officer")
-        if config
-        else "Duty Officer"
-    )
-    assistant_duty_officer = escape(
-        getattr(config, "assistant_duty_officer_title", "Assistant Duty Officer")
-        if config
-        else "Assistant Duty Officer"
-    )
-    secretary = escape(
-        getattr(config, "secretary_title", "Secretary") if config else "Secretary"
-    )
-    treasurer = escape(
-        getattr(config, "treasurer_title", "Treasurer") if config else "Treasurer"
-    )
-    # Dynamic content is properly escaped above - safe to use mark_safe
-    return mark_safe(
-        f"""
-        <div class='accordion mb-4' id='badgeLegendAccordion'>
-            <div class='accordion-item'>
-                <h2 class='accordion-header' id='headingLegend'>
-                    <button class='accordion-button collapsed' type='button' data-bs-toggle='collapse' data-bs-target='#collapseLegend' aria-expanded='false' aria-controls='collapseLegend'>
-                        <i class="bi bi-info-circle me-2"></i> Role Badge Legend
-                    </button>
-                </h2>
-                <div id='collapseLegend' class='accordion-collapse collapse' aria-labelledby='headingLegend' data-bs-parent='#badgeLegendAccordion'>
-                    <div class='accordion-body'>
-                        <div class='row g-3'>
-                            <div class='col-md-6'>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-primary me-3'><i class='bi bi-mortarboard'></i> {instructor}</span>
-                                    <small class='text-muted'>Flight training</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-success me-3'><i class='bi bi-airplane'></i> {towpilot}</span>
-                                    <small class='text-muted'>Aircraft operations</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-warning text-dark me-3'><i class='bi bi-clipboard-check'></i> {duty_officer}</span>
-                                    <small class='text-muted'>Daily operations</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-info me-3'><i class='bi bi-person-check'></i> {assistant_duty_officer}</span>
-                                    <small class='text-muted'>Assistant operations</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-secondary me-3'><i class='bi bi-pen'></i> {secretary}</span>
-                                    <small class='text-muted'>Club administration</small>
-                                </div>
-                            </div>
-                            <div class='col-md-6'>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-success me-3'><i class='bi bi-cash-coin'></i> {treasurer}</span>
-                                    <small class='text-muted'>Financial management</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-dark me-3'><i class='bi bi-globe'></i> Webmaster</span>
-                                    <small class='text-muted'>Website management</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-danger me-3'><i class='bi bi-person-badge'></i> Director</span>
-                                    <small class='text-muted'>Board member</small>
-                                </div>
-                                <div class='d-flex align-items-center mb-2'>
-                                    <span class='badge bg-purple me-3'><i class='bi bi-person-rolodex'></i> Member Manager</span>
-                                    <small class='text-muted'>Membership management</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        """
-    )
+
+
+def _short(text, limit=60):
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
 # Keep the old function name for backward compatibility
