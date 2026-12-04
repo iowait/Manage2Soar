@@ -1,12 +1,17 @@
 import pytest
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 
-from duty_roster.models import (
-    DutyQualificationRequirement,
-    DutyRoleDefinition,
-    MemberDutyQualification,
-)
+from duty_roster.models import DutyRoleDefinition
 from duty_roster.utils.role_resolution import RoleResolutionService
-from members.models import Member
+from members.models import (
+    ClubQualificationType,
+    Member,
+    MemberQualification,
+    Role,
+    RoleAssignment,
+    RoleRatingRequirement,
+)
 from siteconfig.models import SiteConfiguration
 
 
@@ -89,61 +94,44 @@ def test_get_role_label_ignores_inactive_dynamic_role(site_config):
     assert service.get_role_label("inactive_role") == "Inactive Role"
 
 
-@pytest.mark.django_db
-def test_dynamic_role_eligibility_from_member_duty_qualification(
-    site_config, full_member
-):
+def _position(site_config, key, role=None, **extra):
     site_config.enable_dynamic_duty_roles = True
     site_config.save()
-
-    role = DutyRoleDefinition.objects.create(
+    return DutyRoleDefinition.objects.create(
         site_configuration=site_config,
-        key="pm_check_pilot",
-        display_name="PM Check Pilot",
+        key=key,
+        display_name=key.replace("_", " ").title(),
         is_active=True,
         sort_order=1,
-        shift_code="pm",
-    )
-    DutyQualificationRequirement.objects.create(
-        role_definition=role,
-        requirement_type=DutyQualificationRequirement.TYPE_MEMBER_DUTY_QUAL,
-        requirement_value="check_pilot_pm",
+        role=role,
+        **extra,
     )
 
+
+@pytest.mark.django_db
+def test_position_is_filled_from_its_roles_eligible_holders(site_config, full_member):
+    check_pilot = Role.objects.create(key="check_pilot", name="Check Pilot")
+    briefing = ClubQualificationType.objects.create(
+        code="CHECK-PM", name="Check pilot (PM)"
+    )
+    RoleRatingRequirement.objects.create(role=check_pilot, rating=briefing)
+    _position(site_config, "pm_check_pilot", role=check_pilot, shift_code="pm")
     service = RoleResolutionService(site_configuration=site_config)
 
+    # Not on the role's list yet.
     assert service.is_member_eligible(full_member, "pm_check_pilot") is False
 
-    MemberDutyQualification.objects.create(
-        member=full_member,
-        qualification_code="check_pilot_pm",
-        is_qualified=True,
-    )
+    RoleAssignment.objects.create(member=full_member, role=check_pilot)
+    # On the list, but the required qualification is missing.
+    assert service.is_member_eligible(full_member, "pm_check_pilot") is False
 
+    MemberQualification.objects.create(member=full_member, qualification=briefing)
     assert service.is_member_eligible(full_member, "pm_check_pilot") is True
 
 
 @pytest.mark.django_db
-def test_dynamic_role_eligibility_from_legacy_role_requirement(
-    site_config, full_member
-):
-    site_config.enable_dynamic_duty_roles = True
-    site_config.save()
-
-    role = DutyRoleDefinition.objects.create(
-        site_configuration=site_config,
-        key="am_instructor",
-        display_name="AM Instructor",
-        is_active=True,
-        sort_order=1,
-        shift_code="am",
-    )
-    DutyQualificationRequirement.objects.create(
-        role_definition=role,
-        requirement_type=DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG,
-        requirement_value="instructor",
-    )
-
+def test_position_linked_to_builtin_role(site_config, full_member):
+    _position(site_config, "am_instructor", role=Role.objects.get(key="instructor"))
     service = RoleResolutionService(site_configuration=site_config)
 
     assert service.is_member_eligible(full_member, "am_instructor") is True
@@ -155,53 +143,91 @@ def test_dynamic_role_eligibility_from_legacy_role_requirement(
 
 
 @pytest.mark.django_db
-def test_invalid_legacy_role_requirement_field_is_treated_as_non_matching(
-    site_config, full_member
-):
-    site_config.enable_dynamic_duty_roles = True
-    site_config.save()
-
-    role = DutyRoleDefinition.objects.create(
-        site_configuration=site_config,
-        key="invalid_field_role",
-        display_name="Invalid Field Role",
-        is_active=True,
-        sort_order=2,
-    )
-    DutyQualificationRequirement.objects.create(
-        role_definition=role,
-        requirement_type=DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG,
-        requirement_value="not_a_real_member_field",
-    )
-
+def test_position_with_inactive_role_has_nobody(site_config, full_member):
+    role = Role.objects.create(key="retired_role", name="Retired", is_active=False)
+    RoleAssignment.objects.create(member=full_member, role=role)
+    _position(site_config, "retired_position", role=role)
     service = RoleResolutionService(site_configuration=site_config)
 
-    assert service.is_member_eligible(full_member, "invalid_field_role") is False
+    assert service.get_eligible_member_ids("retired_position") == set()
 
 
 @pytest.mark.django_db
-def test_office_flag_requirement_uses_group_membership(site_config, full_member):
-    # Office flags are group membership, not columns; the bulk eligibility
-    # query must still match office holders.
-    site_config.enable_dynamic_duty_roles = True
-    site_config.save()
-    role = DutyRoleDefinition.objects.create(
-        site_configuration=site_config,
-        key="director_on_duty",
-        display_name="Director on Duty",
-        is_active=True,
-        sort_order=3,
-    )
-    DutyQualificationRequirement.objects.create(
-        role_definition=role,
-        requirement_type=DutyQualificationRequirement.TYPE_LEGACY_ROLE_FLAG,
-        requirement_value="director",
-    )
+def test_unlinked_position_falls_back_to_legacy_key(site_config, full_member):
+    _position(site_config, "am_tow", legacy_role_key="towpilot")
     service = RoleResolutionService(site_configuration=site_config)
 
-    assert full_member.pk not in service.get_eligible_member_ids("director_on_duty")
+    assert service.is_member_eligible(full_member, "am_tow") is True
 
-    full_member.director = True
-    full_member.save()
 
-    assert full_member.pk in service.get_eligible_member_ids("director_on_duty")
+@pytest.mark.django_db(transaction=True)
+def test_migration_links_positions_and_turns_rules_into_roles():
+    executor = MigrationExecutor(connection)
+    leaf_targets = executor.loader.graph.leaf_nodes()
+    before = [
+        ("duty_roster", "0019_duty_swap_visibility_permission"),
+        ("members", "0071_role_requests"),
+        ("instructors", "0012_move_qualifications_to_members"),
+    ]
+    try:
+        executor.migrate(before)
+        apps = executor.loader.project_state(before).apps
+        Config = apps.get_model("siteconfig", "SiteConfiguration")
+        Position = apps.get_model("duty_roster", "DutyRoleDefinition")
+        Requirement = apps.get_model("duty_roster", "DutyQualificationRequirement")
+        DutyQual = apps.get_model("duty_roster", "MemberDutyQualification")
+        OldMember = apps.get_model("members", "Member")
+        OldRole = apps.get_model("members", "Role")
+        OldAssignment = apps.get_model("members", "RoleAssignment")
+
+        config = Config.objects.create(
+            club_name="C", domain_name="c.example", club_abbreviation="C"
+        )
+        qualified = OldMember.objects.create(username="qualified")
+        unqualified = OldMember.objects.create(username="unqualified")
+        # Earlier transactional tests may have flushed the seeded roles.
+        towpilot, _ = OldRole.objects.get_or_create(
+            key="towpilot", defaults={"name": "Tow Pilot"}
+        )
+        for member in (qualified, unqualified):
+            OldAssignment.objects.create(member_id=member.pk, role_id=towpilot.pk)
+        DutyQual.objects.create(member_id=qualified.pk, qualification_code="night")
+
+        plain = Position.objects.create(
+            site_configuration=config, key="am_tow", display_name="AM Tow"
+        )
+        Requirement.objects.create(
+            role_definition=plain,
+            requirement_type="legacy_role_flag",
+            requirement_value="towpilot",
+        )
+        special = Position.objects.create(
+            site_configuration=config, key="night_tow", display_name="Night Tow"
+        )
+        Requirement.objects.create(
+            role_definition=special,
+            requirement_type="legacy_role_flag",
+            requirement_value="towpilot",
+        )
+        Requirement.objects.create(
+            role_definition=special,
+            requirement_type="member_duty_qualification",
+            requirement_value="night",
+        )
+
+        MigrationExecutor(connection).migrate(leaf_targets)
+
+        plain = DutyRoleDefinition.objects.get(key="am_tow")
+        assert plain.role.key == "towpilot"
+        special = DutyRoleDefinition.objects.get(key="night_tow")
+        assert special.role.key == "night_tow"
+        assert special.role.name == "Night Tow"
+        assert not special.role.show_badge
+        assert list(
+            special.role.rating_requirements.values_list("rating__code", flat=True)
+        ) == ["night"]
+        assert list(
+            special.role.holdings.values_list("member__username", flat=True)
+        ) == ["qualified"]
+    finally:
+        MigrationExecutor(connection).migrate(leaf_targets)

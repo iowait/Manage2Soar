@@ -8,7 +8,6 @@ from .models import (
     DutyAvoidance,
     DutyPairing,
     DutyPreference,
-    DutyQualificationRequirement,
     DutyRoleDefinition,
     DutyRosterMessage,
     DutySwapOffer,
@@ -16,7 +15,6 @@ from .models import (
     GliderReservation,
     InstructionSlot,
     MemberBlackout,
-    MemberDutyQualification,
     OpsIntent,
 )
 
@@ -261,45 +259,22 @@ class GliderReservationAdmin(AdminHelperMixin, admin.ModelAdmin):
         return super().get_queryset(request).select_related("member", "glider")
 
 
-class DutyQualificationRequirementInline(admin.StackedInline):
-    model = DutyQualificationRequirement
-    extra = 0
-    fieldsets = (
-        (
-            None,
-            {
-                "fields": (
-                    "requirement_type",
-                    "requirement_value",
-                    "is_required",
-                    "notes",
-                ),
-                "description": (
-                    "Requirement value examples: for legacy role flags use member field names "
-                    "like 'towpilot' or 'instructor'; for glider rating use values like "
-                    "'commercial'; for member duty qualification use your qualification code."
-                ),
-            },
-        ),
-    )
-
-
 @admin.register(DutyRoleDefinition)
 class DutyRoleDefinitionAdmin(AdminHelperMixin, admin.ModelAdmin):
     list_display = (
         "display_name",
         "key",
         "site_configuration",
+        "role",
         "legacy_role_key",
         "shift_code",
         "is_active",
         "sort_order",
     )
-    list_filter = ("is_active", "legacy_role_key", "site_configuration")
+    list_filter = ("is_active", "role", "legacy_role_key", "site_configuration")
     search_fields = ("display_name", "key")
     ordering = ("site_configuration", "sort_order", "display_name")
-    autocomplete_fields = ("site_configuration",)
-    inlines = (DutyQualificationRequirementInline,)
+    autocomplete_fields = ("site_configuration", "role")
     fieldsets = (
         (
             None,
@@ -308,6 +283,7 @@ class DutyRoleDefinitionAdmin(AdminHelperMixin, admin.ModelAdmin):
                     "site_configuration",
                     "key",
                     "display_name",
+                    "role",
                     "legacy_role_key",
                     "shift_code",
                     "is_active",
@@ -321,46 +297,8 @@ class DutyRoleDefinitionAdmin(AdminHelperMixin, admin.ModelAdmin):
         ),
     )
     admin_helper_message = (
-        "<b>Dynamic Duty Roles (Prototype):</b> Define club-specific roles and optional "
-        "legacy terminology mapping. These are only active when the Site Configuration "
-        "feature flag is enabled."
-    )
-
-
-@admin.register(DutyQualificationRequirement)
-class DutyQualificationRequirementAdmin(AdminHelperMixin, admin.ModelAdmin):
-    list_display = (
-        "role_definition",
-        "requirement_type",
-        "requirement_value",
-        "is_required",
-    )
-    list_filter = ("requirement_type", "is_required")
-    search_fields = ("role_definition__display_name", "requirement_value")
-    autocomplete_fields = ("role_definition",)
-    admin_helper_message = (
-        "<b>Duty Qualification Requirements:</b> Eligibility rules for dynamic roles."
-    )
-
-
-@admin.register(MemberDutyQualification)
-class MemberDutyQualificationAdmin(AdminHelperMixin, admin.ModelAdmin):
-    list_display = (
-        "member",
-        "qualification_code",
-        "is_qualified",
-        "awarded_date",
-        "expires_on",
-        "updated_at",
-    )
-    list_filter = ("is_qualified", "qualification_code")
-    search_fields = (
-        "member__first_name",
-        "member__last_name",
-        "qualification_code",
-    )
-    autocomplete_fields = ("member",)
-    admin_helper_message = (
-        "<b>Member Duty Qualifications:</b> Per-member qualification records for "
-        "dynamic duty role eligibility."
+        "<b>Roster positions:</b> Each position is filled from the eligible holders "
+        "of its role (Admin → Members → Roles), so qualifications are set on the "
+        "role. Positions are only used when the Site Configuration dynamic duty "
+        "roles setting is on."
     )

@@ -313,6 +313,8 @@ def test_status_mapping_migration_preserves_existing_group_membership():
     held = {
         "members": "0063_group_join_settings_and_requests",
         "instructors": "0009_rating_fields",
+        # duty_roster 0020+ depends on later members migrations.
+        "duty_roster": "0019_duty_swap_visibility_permission",
     }
     others = [node for node in latest if node[0] not in ("siteconfig", *held)]
     others.extend(held.items())

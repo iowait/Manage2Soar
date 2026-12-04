@@ -20,6 +20,7 @@ from duty_roster.models import (
     DutySwapRequest,
 )
 from e2e_tests.e2e.conftest import DjangoPlaywrightTestCase
+from members.models import Role
 from siteconfig.models import SiteConfiguration
 
 
@@ -64,11 +65,8 @@ class TestDynamicSwapFullFlow(DjangoPlaywrightTestCase):
             sort_order=10,
             legacy_role_key="towpilot",
         )
-        role_definition.qualification_requirements.create(
-            requirement_type="legacy_role_flag",
-            requirement_value="towpilot",
-            is_required=True,
-        )
+        role_definition.role = Role.objects.get(key="towpilot")
+        role_definition.save(update_fields=["role"])
 
         original_date = date.today() + timedelta(days=14)
         proposed_swap_date = date.today() + timedelta(days=21)
