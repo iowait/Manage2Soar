@@ -109,12 +109,10 @@
               Members
             </a>
             <ul class="dropdown-menu" aria-labelledby="membersDropdown">
-              <li><a class="dropdown-item" href="{% url 'members:member_list' %}"><i class="fas fa-address-book me-1"></i> Member List</a></li>
-              {% if user.is_authenticated %}
-                {% if role_access.membership_applications %}
-              <li><a class="dropdown-item" href="{% url 'members:membership_applications_list' %}"><i class="fas fa-user-plus"></i> Membership Applications</a></li>
-                {% endif %}
+              {% if role_access.membership_applications %}
+              <li><a class="dropdown-item" href="{% url 'members:membership_applications_list' %}"><i class="fas fa-user-plus me-1"></i> Membership Applications</a></li>
               {% endif %}
+              <li><a class="dropdown-item" href="{% url 'members:member_list' %}"><i class="fas fa-address-book me-1"></i> Member List</a></li>
               <li><a class="dropdown-item" href="{% url 'members:group_list' %}"><i class="fas fa-users me-1"></i> Groups</a></li>
               <li><a class="dropdown-item" href="{% url 'members:badge_board' %}"><i class="fas fa-award me-1"></i> Badge Board</a></li>
               <li><a class="dropdown-item" href="{% url 'public_syllabus_overview' %}"><i class="fas fa-book me-1"></i> Syllabus</a></li>

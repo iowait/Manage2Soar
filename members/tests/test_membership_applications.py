@@ -963,6 +963,15 @@ class MembershipApplicationViewTests(TestCase):
         self.assertContains(response, "Membership Applications")
         self.assertNotContains(response, 'title="Review"')
 
+    def test_membership_applications_first_in_members_menu(self):
+        """For people who may see it, Membership Applications leads the menu."""
+        self._create_director()
+        html = self.client.get(reverse("members:member_list")).content.decode()
+        menu = html[html.index('aria-labelledby="membersDropdown"') :]
+        self.assertLess(
+            menu.index("Membership Applications"), menu.index("Member List")
+        )
+
     def test_director_can_view_application_detail(self):
         """Directors can view membership application details in read-only mode."""
         self._create_director()
