@@ -1,0 +1,33 @@
+{% if row.pending %}
+<form method="post" action="{% url 'members:role_request_cancel' row.pending.pk %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap{% if full_width %} w-100{% endif %}">Cancel request</button>
+</form>
+{% elif row.self_service %}
+  {% if row.held %}
+  <form method="post" action="{% url 'members:role_give_up' row.role.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap{% if full_width %} w-100{% endif %}">Give up</button>
+  </form>
+  {% else %}
+  <form method="post" action="{% url 'members:role_take' row.role.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-primary text-nowrap{% if full_width %} w-100{% endif %}"
+      {% if row.missing %}disabled title="Needs {{ row.missing_text }}"{% endif %}>Take on</button>
+  </form>
+  {% endif %}
+{% elif row.by_request %}
+<form method="post" action="{% url 'members:role_request' row.role.pk %}">
+  {% csrf_token %}
+  {% if row.held %}
+  <input type="hidden" name="action" value="give_up">
+  <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap{% if full_width %} w-100{% endif %}">Ask to give up</button>
+  {% else %}
+  <input type="hidden" name="action" value="take">
+  <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap{% if full_width %} w-100{% endif %}"
+    {% if row.missing %}disabled title="Needs {{ row.missing_text }}"{% endif %}>Ask to hold</button>
+  {% endif %}
+</form>
+{% else %}
+<span class="small text-muted">Ask a manager to change this.</span>
+{% endif %}

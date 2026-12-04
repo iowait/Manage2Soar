@@ -233,10 +233,29 @@ def test_profile_shows_role_buttons_and_disables_unqualified_ask(
     client.force_login(member)
     response = client.get(reverse("members:member_view", args=[member.pk]))
     html = response.content.decode()
+    assert "Join or leave roles" in html
     assert "Take on" in html
-    assert "Ask to hold this role" in html
-    assert "Needs Safety briefing first." in html
+    assert "Ask to hold" in html
+    # Grid and phone cards both name the missing qualification.
+    assert html.count("Safety briefing") >= 2
+    assert "missing" in html
     assert 'disabled title="Needs Safety briefing"' in html
+    assert "Members ask" in html and "Take it on yourself" in html
+    # Closed until a request is waiting.
+    assert '<details class="profile-roles mt-2" id="profile-roles">' in html
+
+
+@pytest.mark.django_db
+def test_profile_roles_section_opens_when_a_request_is_waiting(
+    client, member, request_role
+):
+    site_config()
+    role_requests.request_role_change(member, request_role, RoleRequest.ACTION_TAKE)
+    client.force_login(member)
+    html = client.get(reverse("members:member_view", args=[member.pk])).content.decode()
+    assert '<details class="profile-roles mt-2" id="profile-roles" open>' in html
+    assert "1 request waiting" in html
+    assert "Cancel request" in html
 
 
 @pytest.mark.django_db

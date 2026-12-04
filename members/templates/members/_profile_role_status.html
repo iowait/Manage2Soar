@@ -1,0 +1,1 @@
+{% if row.pending %}<span class="badge rounded-pill text-bg-warning">Request waiting</span>{% elif row.held and row.eligible %}<span class="badge rounded-pill text-bg-success">Holding</span>{% elif row.held %}<span class="badge rounded-pill text-bg-warning">Holding, not eligible</span>{% else %}<span class="badge rounded-pill text-bg-light border">Not holding</span>{% endif %}

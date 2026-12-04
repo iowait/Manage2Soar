@@ -481,10 +481,14 @@ def _self_service_context(request, member, is_self, kiosk_session):
     context = {
         "is_self_service_page": page,
         "profile_roles": profile_role_rows(member) if page else [],
+        "profile_roles_pending": 0,
         "can_self_edit_qualifications": page and can_self_edit_qualifications(),
         "manages_roles": False,
         "pending_role_request_count": 0,
     }
+    context["profile_roles_pending"] = sum(
+        1 for row in context["profile_roles"] if row["pending"]
+    )
     if page:
         managed = [
             role
