@@ -1,8 +1,9 @@
 {% comment %}
 "Join or leave roles" on the member's own profile: a section that opens with
-a + button. A grid on wider screens; one card per role on a phone, so nothing
-scrolls sideways. Context: profile_roles (rows from
-members.services.role_requests.profile_role_rows), profile_roles_pending.
+a + button. One tile per role, in two groups (roles the member holds or has
+asked for, then roles they can take on); tiles flow into one column on a
+phone. Context: profile_roles, profile_roles_mine, profile_roles_other (rows
+from members.services.role_requests.profile_role_rows), profile_roles_pending.
 {% endcomment %}
 {% if profile_roles %}
 <details class="profile-roles mt-2" id="profile-roles"{% if profile_roles_pending %} open{% endif %}>
@@ -14,48 +15,21 @@ members.services.role_requests.profile_role_rows), profile_roles_pending.
     </span>
   </summary>
 
-  {# Grid: tablets and up #}
-  <div class="d-none d-sm-block table-responsive border rounded mt-2">
-    <table class="table table-sm align-middle mb-0 profile-roles-table">
-      <thead class="table-light">
-        <tr>
-          <th scope="col">Role</th>
-          <th scope="col">Your status</th>
-          <th scope="col">Required qualifications</th>
-          <th scope="col">How you get it</th>
-          <th scope="col">Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in profile_roles %}
-        <tr>
-          <th scope="row" class="fw-semibold">{{ row.role.name }}</th>
-          <td>{% include "members/_profile_role_status.html" %}</td>
-          <td class="small">{% include "members/_profile_role_requirements.html" %}</td>
-          <td class="small">{{ row.how }}</td>
-          <td>{% include "members/_profile_role_action.html" %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {% if profile_roles_mine %}
+  <h3 class="role-tiles-heading">Your roles</h3>
+  <div class="role-tiles">
+    {% for row in profile_roles_mine %}{% include "members/_profile_role_tile.html" %}{% endfor %}
   </div>
+  {% endif %}
 
-  {# Cards: phones #}
-  <div class="d-sm-none d-flex flex-column gap-2 mt-2">
-    {% for row in profile_roles %}
-    <div class="border rounded p-3 d-flex flex-column gap-1">
-      <div class="d-flex justify-content-between align-items-center gap-2">
-        <strong>{{ row.role.name }}</strong>
-        {% include "members/_profile_role_status.html" %}
-      </div>
-      {% if row.required %}
-      <div class="small">Needs: {% include "members/_profile_role_requirements.html" %}</div>
-      {% endif %}
-      <div class="small text-muted">{{ row.how }}{% if row.pending %} · sent {{ row.pending.created_at|date:"M j" }}{% endif %}</div>
-      <div class="mt-1">{% include "members/_profile_role_action.html" with full_width=True %}</div>
-    </div>
-    {% endfor %}
+  {% if profile_roles_other %}
+  <h3 class="role-tiles-heading">Roles you can take on</h3>
+  <div class="role-tiles">
+    {% for row in profile_roles_other %}{% include "members/_profile_role_tile.html" %}{% endfor %}
   </div>
+  {% endif %}
+
+  <p class="small text-muted mt-3 mb-0">A greyed-out button means a qualification is still missing; the tile names it.</p>
 </details>
 {% endif %}
 {% if manages_roles %}

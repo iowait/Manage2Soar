@@ -1,0 +1,29 @@
+{# One role tile in "Join or leave roles". Context: row (profile_role_rows). #}
+<article class="role-tile{% if row.pending %} is-pending{% elif row.held %} is-held{% endif %}">
+  <div class="role-tile-head">
+    <span class="role-tile-icon badge {{ row.role.badge_class|default:'bg-secondary' }}" aria-hidden="true"><i class="bi {{ row.role.badge_icon|default:'bi-person-badge' }}"></i></span>
+    <div class="role-tile-title">
+      <h4 class="role-tile-name">{{ row.role.name }}</h4>
+      {% if row.role.description %}<p class="role-tile-desc">{{ row.role.description|truncatechars:120 }}</p>{% endif %}
+    </div>
+    {% if row.pending or row.held %}<span class="role-tile-status">{% include "members/_profile_role_status.html" %}</span>{% endif %}
+  </div>
+  <div class="role-tile-needs small">
+    {% if row.required %}
+    <span class="text-muted">Needs</span>
+    {% for item in row.required %}
+    <span class="role-tile-qual{% if item.met %} is-met{% else %} is-missing{% endif %}">{{ item.qualification.name }}{% if item.met %} <i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">(you have it)</span>{% else %} · missing{% endif %}</span>
+    {% endfor %}
+    {% else %}
+    <span class="text-muted">No qualifications needed</span>
+    {% endif %}
+  </div>
+  <div class="role-tile-foot">
+    {% if row.pending or row.self_service or row.by_request %}
+    <span class="small text-muted">{% if row.pending %}Asked {{ row.pending.created_at|date:"M j" }} · waiting{% elif row.self_service %}Take it on yourself{% else %}Members ask{% endif %}</span>
+    <div class="role-tile-action">{% include "members/_profile_role_action.html" %}</div>
+    {% else %}
+    <span class="small text-muted">Assigned by managers; ask a manager to change it.</span>
+    {% endif %}
+  </div>
+</article>

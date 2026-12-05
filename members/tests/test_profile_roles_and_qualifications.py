@@ -236,13 +236,33 @@ def test_profile_shows_role_buttons_and_disables_unqualified_ask(
     assert "Join or leave roles" in html
     assert "Take on" in html
     assert "Ask to hold" in html
-    # Grid and phone cards both name the missing qualification.
-    assert html.count("Safety briefing") >= 2
-    assert "missing" in html
+    # The role's tile names the missing qualification.
+    assert "Safety briefing · missing" in html
+    assert 'class="role-tile' in html
     assert 'disabled title="Needs Safety briefing"' in html
     assert "Members ask" in html and "Take it on yourself" in html
     # Closed until a request is waiting.
     assert '<details class="profile-roles mt-2" id="profile-roles">' in html
+
+
+@pytest.mark.django_db
+def test_profile_role_tiles_group_held_and_available_roles(
+    client, member, open_role, request_role
+):
+    site_config()
+    open_role.description = "Runs the wing on launch."
+    open_role.save()
+    role_requests.take_role(member, open_role)
+    client.force_login(member)
+    html = client.get(reverse("members:member_view", args=[member.pk])).content.decode()
+
+    mine = html.index("Your roles")
+    other = html.index("Roles you can take on")
+    assert mine < html.index("Wing Runner", mine) < other
+    assert html.index("Field Manager", other) > other
+    assert "Runs the wing on launch." in html
+    assert 'class="role-tile is-held"' in html
+    assert "No qualifications needed" in html
 
 
 @pytest.mark.django_db
@@ -256,6 +276,8 @@ def test_profile_roles_section_opens_when_a_request_is_waiting(
     assert '<details class="profile-roles mt-2" id="profile-roles" open>' in html
     assert "1 request waiting" in html
     assert "Cancel request" in html
+    assert 'class="role-tile is-pending"' in html
+    assert "· waiting" in html
 
 
 @pytest.mark.django_db

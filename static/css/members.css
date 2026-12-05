@@ -389,12 +389,111 @@
 .profile-roles[open] .profile-roles-toggle::before {
   content: "\2212";
 }
-.profile-roles-table th,
-.profile-roles-table td {
-  padding: 0.5rem 0.75rem;
+/* Profile: one tile per role in "Join or leave roles" */
+.role-tiles-heading {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bs-secondary-color);
+  margin: 1rem 0 0.6rem;
 }
-.profile-roles-table tbody tr:last-child > * {
-  border-bottom: 0;
+.role-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+.role-tile {
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-body-bg);
+  border-radius: 0.625rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.role-tile.is-held {
+  border-color: #a3cfbb;
+  background: #f7fbf9;
+}
+.role-tile.is-pending {
+  border-color: #ffda6a;
+  background: #fffcf2;
+}
+.role-tile-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.role-tile-icon {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  padding: 0;
+}
+.role-tile-title {
+  flex: 1;
+  min-width: 0;
+}
+.role-tile-name {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+}
+.role-tile-desc {
+  font-size: 0.85rem;
+  color: var(--bs-secondary-color);
+  margin: 0.15rem 0 0;
+}
+.role-tile-status {
+  flex: none;
+}
+.role-tile-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.role-tile-qual {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  background: var(--bs-body-bg);
+}
+.role-tile-qual.is-met {
+  border-color: #a3cfbb;
+  color: #0f5132;
+}
+.role-tile-qual.is-missing {
+  border-color: #f1aeb5;
+  color: #842029;
+}
+.role-tile-foot {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--bs-border-color-translucent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.role-tile-action .btn {
+  min-height: 44px;
+  padding-left: 0.9rem;
+  padding-right: 0.9rem;
+}
+.role-tile-action .btn:disabled {
+  background: var(--bs-secondary-bg);
+  border-color: var(--bs-secondary-bg);
+  color: var(--bs-secondary-color);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 /* Groups list: make each row read as tappable */
