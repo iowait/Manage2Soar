@@ -215,7 +215,8 @@ class TestCalendarDayModal:
             "duty_roster:calendar_day_detail",
             kwargs={"year": today.year, "month": today.month, "day": today.day},
         )
-        response = client.get(url)
+        # The calendar loads the modal with HTMX (the fragment, no site nav).
+        response = client.get(url, HTTP_HX_REQUEST="true")
         assert response.status_code == 200
         # Should contain Bootstrap icons (bi- prefix)
         content = response.content.decode("utf-8")
