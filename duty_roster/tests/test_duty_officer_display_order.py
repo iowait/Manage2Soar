@@ -58,12 +58,10 @@ def test_calendar_day_modal_orders_do_ado_before_surge_roles(client):
     assignment = DutyAssignment.objects.create(
         date=target_day,
         crew={
-            "instructor": instructor,
-            "towpilot": tow,
+            "instructor": [instructor, surge_instructor],
+            "towpilot": [tow, surge_tow],
             "duty_officer": do_member,
             "assistant_duty_officer": ado_member,
-            "surge_instructor": surge_instructor,
-            "surge_towpilot": surge_tow,
         },
     )
 

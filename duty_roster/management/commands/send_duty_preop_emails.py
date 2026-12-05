@@ -40,9 +40,7 @@ from utils.url_helpers import build_absolute_url, get_canonical_url
 # The pre-op email lists instruction first, then towing, then the duty desk.
 PREOP_CREW_ORDER = (
     "instructor",
-    "surge_instructor",
     "towpilot",
-    "surge_towpilot",
     "duty_officer",
     "assistant_duty_officer",
     "commercial_pilot",

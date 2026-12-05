@@ -215,8 +215,7 @@ class TestInstructorPendingRequests:
         assignment = DutyAssignment.objects.create(
             date=future_date,
             crew={
-                "instructor": instructor_user,
-                "surge_instructor": surge_instructor_user,
+                "instructor": [instructor_user, surge_instructor_user],
             },
         )
 

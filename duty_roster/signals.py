@@ -168,10 +168,10 @@ def send_student_signup_notification(slot):
     instructors_to_notify = []
     if slot.assignment.member_for("instructor"):
         instructors_to_notify.append(slot.assignment.member_for("instructor"))
-    if slot.assignment.member_for("surge_instructor") and slot.assignment.member_for(
-        "surge_instructor"
+    if slot.assignment.surge_member("instructor") and slot.assignment.surge_member(
+        "instructor"
     ) != slot.assignment.member_for("instructor"):
-        instructors_to_notify.append(slot.assignment.member_for("surge_instructor"))
+        instructors_to_notify.append(slot.assignment.surge_member("instructor"))
 
     if not instructors_to_notify:
         logger.warning(
@@ -324,7 +324,7 @@ def send_instructor_acceptance_confirmation_email(slot):
     recipients = []
     for instructor in [
         slot.assignment.member_for("instructor"),
-        slot.assignment.member_for("surge_instructor"),
+        slot.assignment.surge_member("instructor"),
     ]:
         if instructor and instructor.email:
             recipients.append(instructor.email)
@@ -377,7 +377,7 @@ def send_request_reverted_to_pending_notification(
         acting_instructor
         or slot.instructor
         or slot.assignment.member_for("instructor")
-        or slot.assignment.member_for("surge_instructor")
+        or slot.assignment.surge_member("instructor")
     )
     instructor_name = instructor.full_display_name if instructor else "an instructor"
 
@@ -474,9 +474,9 @@ def _invalidate_instructor_cache_for_slot(instance):
             invalidate_instructor_pending_cache(
                 instance.assignment.member_for("instructor").id
             )
-        if instance.assignment.member_for("surge_instructor"):
+        if instance.assignment.surge_member("instructor"):
             invalidate_instructor_pending_cache(
-                instance.assignment.member_for("surge_instructor").id
+                instance.assignment.surge_member("instructor").id
             )
     except (AttributeError, ImportError) as e:
         logger.exception("Failed to invalidate instructor pending cache: %s", e)

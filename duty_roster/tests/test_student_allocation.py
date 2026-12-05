@@ -46,7 +46,7 @@ def _make_assignment(primary, date_offset=60, surge=None):
     test_date = date.today() + timedelta(days=date_offset)
     a = DutyAssignment.objects.create(date=test_date, crew={"instructor": primary})
     if surge:
-        a.assign("surge_instructor", surge)
+        a.assign_surge("instructor", surge)
     return a
 
 

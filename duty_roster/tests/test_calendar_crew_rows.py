@@ -183,7 +183,7 @@ def test_surge_instructor_volunteer_and_retract(
         )
     )
     assignment = DutyAssignment.objects.get(pk=assignment.pk)
-    assert assignment.member_for("surge_instructor") == surge
+    assert assignment.surge_member("instructor") == surge
 
     client.post(
         reverse(
@@ -192,7 +192,7 @@ def test_surge_instructor_volunteer_and_retract(
         )
     )
     assignment = DutyAssignment.objects.get(pk=assignment.pk)
-    assert assignment.member_for("surge_instructor") is None
+    assert assignment.surge_member("instructor") is None
 
 
 @pytest.mark.django_db

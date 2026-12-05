@@ -91,12 +91,12 @@
                       <i class="bi bi-person-badge" aria-hidden="true"></i>
                     </span>
                   {% endif %}
-                  {% if a.crew.surge_instructor %}
+                  {% if a.surge_crew.instructor %}
                     <span class="calendar-role-icon role-instructor" title="Surge instructor assigned" aria-label="Surge instructor assigned">
                       <i class="bi bi-mortarboard" aria-hidden="true"></i>
                     </span>
                   {% endif %}
-                  {% if a.crew.surge_towpilot %}
+                  {% if a.surge_crew.towpilot %}
                     <span class="calendar-role-icon role-tow-pilot" title="Surge tow pilot assigned" aria-label="Surge tow pilot assigned">
                       <i class="bi bi-airplane" aria-hidden="true"></i>
                     </span>
@@ -115,11 +115,11 @@
                   {% if a.crew.assistant_duty_officer %}
                     <span class="duty-badge badge-assistant-duty-officer"><i class="bi bi-person-badge" aria-hidden="true"></i> {{ a.crew.assistant_duty_officer.last_name }}</span>
                   {% endif %}
-                  {% if a.crew.surge_instructor %}
-                    <span class="duty-badge badge-instructor"><i class="bi bi-mortarboard" aria-hidden="true"></i> {{ a.crew.surge_instructor.last_name }} (S)</span>
+                  {% if a.surge_crew.instructor %}
+                    <span class="duty-badge badge-instructor"><i class="bi bi-mortarboard" aria-hidden="true"></i> {{ a.surge_crew.instructor.last_name }} (S)</span>
                   {% endif %}
-                  {% if a.crew.surge_towpilot %}
-                    <span class="duty-badge badge-tow-pilot"><i class="bi bi-airplane" aria-hidden="true"></i> {{ a.crew.surge_towpilot.last_name }} (S)</span>
+                  {% if a.surge_crew.towpilot %}
+                    <span class="duty-badge badge-tow-pilot"><i class="bi bi-airplane" aria-hidden="true"></i> {{ a.surge_crew.towpilot.last_name }} (S)</span>
                   {% endif %}
                   {% with dynamic_roles=dynamic_role_assignments_by_date|dict_get:day %}
                     {% for dynamic_role in dynamic_roles %}

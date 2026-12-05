@@ -376,12 +376,17 @@ class DutyAssignmentQuerySet(models.QuerySet):
     def create(self, crew=None, **kwargs):
         """Create a duty day; ``crew`` is ``{position key: member}``.
 
-        e.g. ``DutyAssignment.objects.create(date=d, crew={"towpilot": m})``.
+        e.g. ``DutyAssignment.objects.create(date=d, crew={"towpilot": m})``;
+        a list fills several places, in order (the second is the surge place
+        for Instructor and Tow Pilot): ``crew={"instructor": [primary, surge]}``.
         """
         assignment = super().create(**kwargs)
-        for role_key, member in (crew or {}).items():
-            if member is not None:
-                assignment.assign(role_key, member)
+        for role_key, members in (crew or {}).items():
+            if not isinstance(members, (list, tuple)):
+                members = [members]
+            for member in members:
+                if member is not None:
+                    assignment.replace(role_key, None, member)
         return assignment
 
 
@@ -395,9 +400,10 @@ class DutyAssignment(models.Model):
         "assistant_duty_officer",
         "towpilot",
         "commercial_pilot",
-        "surge_instructor",
-        "surge_towpilot",
     )
+    # Positions with a surge place: one extra member beyond the position's
+    # capacity, called up when a busy day crosses the surge thresholds.
+    SURGE_POSITIONS = ("instructor", "towpilot")
 
     date = models.DateField(unique=True)
 
@@ -487,6 +493,31 @@ class DutyAssignment(models.Model):
         for row in self._crew_rows():
             crew.setdefault(row.role_key, []).append(row.member)
         return crew
+
+    def surge_member(self, role_key: str):
+        """The member in the surge place of ``role_key`` (its second member).
+
+        A surge is an extra Instructor or Tow Pilot for a busy day: whoever
+        holds the position's second place.
+        """
+        members = self.members_for(role_key)
+        return members[1] if len(members) > 1 else None
+
+    def surge_member_id(self, role_key: str):
+        member = self.surge_member(role_key)
+        return member.pk if member else None
+
+    def assign_surge(self, role_key: str, member):
+        """Put ``member`` in the surge place of ``role_key`` (None empties it)."""
+        current = self.surge_member(role_key)
+        if current is not None and current != member:
+            self.unassign(role_key, current)
+        if member is not None and current != member:
+            self.replace(role_key, None, member)
+
+    def surge_crew(self):
+        """``{"instructor": member or None, "towpilot": member or None}``."""
+        return {key: self.surge_member(key) for key in self.SURGE_POSITIONS}
 
     def filled_count(self, role_key: str) -> int:
         """How many places of position ``role_key`` are taken."""

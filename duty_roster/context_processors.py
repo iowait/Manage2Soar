@@ -46,7 +46,7 @@ def get_instructor_pending_count(user):
             instructor_response="pending",
         )
         .filter(
-            assignment__role_rows__role_key__in=("instructor", "surge_instructor"),
+            assignment__role_rows__role_key="instructor",
             assignment__role_rows__member=user,
         )
         .exclude(status="cancelled")

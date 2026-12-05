@@ -1523,7 +1523,7 @@ class TestDynamicAssignmentUpdateEdgeCases:
         assert created_swap_row.legacy_role_key == "towpilot"
         assert swap_assignment.member_for("towpilot") == alice
 
-    def test_dynamic_swap_backfills_existing_swap_row_metadata_and_surge_legacy_sync(
+    def test_dynamic_swap_backfills_existing_swap_row_metadata_and_builtin_sync(
         self, alice, bob, site_config
     ):
         """Existing swap rows missing metadata should be backfilled before legacy sync."""
@@ -1534,7 +1534,7 @@ class TestDynamicAssignmentUpdateEdgeCases:
             display_name="Surge Launch Coordinator",
             is_active=True,
             sort_order=10,
-            legacy_role_key="surge_towpilot",
+            legacy_role_key="towpilot",
             shift_code="pm",
         )
 
@@ -1542,10 +1542,10 @@ class TestDynamicAssignmentUpdateEdgeCases:
         proposed_swap_date = date.today() + timedelta(days=24)
 
         original_assignment = DutyAssignment.objects.create(
-            date=original_date, crew={"surge_towpilot": alice}
+            date=original_date, crew={"towpilot": alice}
         )
         swap_assignment = DutyAssignment.objects.create(
-            date=proposed_swap_date, crew={"surge_towpilot": bob}
+            date=proposed_swap_date, crew={"towpilot": bob}
         )
 
         DutyAssignmentRole.objects.create(
@@ -1589,10 +1589,10 @@ class TestDynamicAssignmentUpdateEdgeCases:
             role_key="surge_launch_coord",
         )
 
-        assert original_assignment.member_for("surge_towpilot") == bob
-        assert swap_assignment.member_for("surge_towpilot") == alice
+        assert original_assignment.member_for("towpilot") == bob
+        assert swap_assignment.member_for("towpilot") == alice
         assert swap_row.member == alice
-        assert swap_row.legacy_role_key == "surge_towpilot"
+        assert swap_row.legacy_role_key == "towpilot"
         assert swap_row.shift_code == "pm"
         assert swap_row.role_definition == role_definition
 

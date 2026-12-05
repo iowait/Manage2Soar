@@ -33,7 +33,7 @@ def _make_assignment(primary, surge=None, date_offset=30):
         date=date.today() + timedelta(days=date_offset), crew={"instructor": primary}
     )
     if surge:
-        assignment.assign("surge_instructor", surge)
+        assignment.assign_surge("instructor", surge)
     return assignment
 
 
