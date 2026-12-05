@@ -125,6 +125,51 @@ def required_position_keys(config=None):
     ]
 
 
+# Positions in the order emails and calendars list a day's crew; positions a
+# club adds come after these, in roster order.
+CREW_ORDER = (
+    "duty_officer",
+    "assistant_duty_officer",
+    "instructor",
+    "surge_instructor",
+    "towpilot",
+    "surge_towpilot",
+    "commercial_pilot",
+)
+
+
+def position_titles(config=None):
+    """``{position key: title}`` for every position a day's crew can fill.
+
+    Built-in and surge positions use the club's Site Configuration titles;
+    positions the club added use their display name.
+    """
+    from siteconfig.utils import get_role_title
+
+    titles = {key: get_role_title(key) for key in CREW_ORDER}
+    for position in active_positions(config):
+        key = position.legacy_role_key or position.key
+        if key not in titles:
+            titles[position.key] = position.display_name
+    return titles
+
+
+def ordered_crew(assignment, titles=None, order=CREW_ORDER):
+    """``[(position key, title, member)]`` for a day's filled positions.
+
+    Listed in ``order``, then the club's other positions in roster order.
+    """
+    titles = titles if titles is not None else position_titles()
+    crew = assignment.crew()
+    order = list(order) + [key for key in titles if key not in order]
+    order += sorted(key for key in crew if key not in order)
+    return [
+        (key, titles.get(key) or key.replace("_", " ").title(), crew[key])
+        for key in order
+        if key in crew
+    ]
+
+
 def required_position_titles(config=None):
     """Display names of the positions required for ops, in roster order.
 
@@ -152,10 +197,7 @@ def is_position_required(key, config=None):
 
 def position_filled(assignment, key):
     """Whether ``assignment`` has someone in position ``key``."""
-    field = assignment.LEGACY_ROLE_TO_FIELD.get(key)
-    if field:
-        return bool(getattr(assignment, f"{field}_id", None))
-    return assignment.role_rows.filter(role_key=key, member__isnull=False).exists()
+    return assignment.member_for(key) is not None
 
 
 def ensure_builtin_positions(config):

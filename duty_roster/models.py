@@ -458,18 +458,112 @@ class DutyAssignment(models.Model):
             status="cancelled"
         )
 
-    def get_member_for_role(self, role_key: str):
-        """Dual-read helper: normalized role row first, legacy field fallback."""
-        role_row = (
-            self.role_rows.select_related("member").filter(role_key=role_key).first()
-        )
-        if role_row:
-            return role_row.member
+    # The crew of a duty day lives in its role rows (DutyAssignmentRole), one
+    # per filled position. The fixed columns above are being retired: assign()
+    # and claim() still write them so code not yet moved to the rows keeps
+    # working, and reads should use member_for() / crew() instead.
 
-        field_name = self.LEGACY_ROLE_TO_FIELD.get(role_key)
-        if field_name:
-            return getattr(self, field_name, None)
+    def _crew_rows(self):
+        """Filled role rows, using prefetched rows when they are loaded."""
+        cache = getattr(self, "_prefetched_objects_cache", {})
+        if "role_rows" in cache:
+            return [row for row in cache["role_rows"] if row.member_id]
+        return list(
+            self.role_rows.select_related("member").filter(member__isnull=False)
+        )
+
+    def member_for(self, role_key: str):
+        """The member in position ``role_key`` (e.g. ``"towpilot"``), or None."""
+        for row in self._crew_rows():
+            if row.role_key == role_key:
+                return row.member
         return None
+
+    def crew(self):
+        """``{position key: member}`` for every filled position of the day."""
+        return {row.role_key: row.member for row in self._crew_rows()}
+
+    def holds(self, member, role_key=None) -> bool:
+        """Whether ``member`` fills ``role_key`` (any position when None)."""
+        member_id = getattr(member, "pk", member)
+        return any(
+            row.member_id == member_id
+            and (role_key is None or row.role_key == role_key)
+            for row in self._crew_rows()
+        )
+
+    def _write_legacy_column(self, role_key, member):
+        field_name = self.LEGACY_ROLE_TO_FIELD.get(role_key)
+        if not field_name:
+            return
+        member_id = getattr(member, "pk", member)
+        # update() skips post_save, so the column write cannot re-sync the
+        # role rows from stale column values.
+        DutyAssignment.objects.filter(pk=self.pk).update(**{field_name: member_id})
+        setattr(self, f"{field_name}_id", member_id)
+        if member is None or isinstance(member, models.Model):
+            setattr(self, field_name, member)
+
+    def _drop_prefetched_rows(self):
+        getattr(self, "_prefetched_objects_cache", {}).pop("role_rows", None)
+
+    def assign(self, role_key: str, member):
+        """Put ``member`` in position ``role_key``; ``None`` empties it."""
+        if member is None:
+            self.role_rows.filter(role_key=role_key).delete()
+        else:
+            DutyAssignmentRole.objects.update_or_create(
+                assignment=self,
+                role_key=role_key,
+                defaults={
+                    "member": member,
+                    "legacy_role_key": (
+                        role_key if role_key in self.LEGACY_ROLE_TO_FIELD else ""
+                    ),
+                },
+            )
+        self._write_legacy_column(role_key, member)
+        self._drop_prefetched_rows()
+
+    def claim(self, role_key: str, member, *, unless_holding=()) -> bool:
+        """Fill position ``role_key`` with ``member`` only if it is empty.
+
+        Safe when several members volunteer at once: exactly one claim wins.
+        ``unless_holding`` lists positions the member must not already hold
+        on this day (e.g. an instructor cannot also tow). Returns whether
+        the claim succeeded.
+        """
+        from django.db import IntegrityError, transaction
+
+        if (
+            unless_holding
+            and self.role_rows.filter(
+                role_key__in=unless_holding, member=member
+            ).exists()
+        ):
+            return False
+        try:
+            with transaction.atomic():
+                row, _ = DutyAssignmentRole.objects.get_or_create(
+                    assignment=self,
+                    role_key=role_key,
+                    defaults={
+                        "legacy_role_key": (
+                            role_key if role_key in self.LEGACY_ROLE_TO_FIELD else ""
+                        )
+                    },
+                )
+        except IntegrityError:
+            row = DutyAssignmentRole.objects.get(assignment=self, role_key=role_key)
+        won = bool(
+            DutyAssignmentRole.objects.filter(pk=row.pk, member__isnull=True).update(
+                member=member
+            )
+        )
+        if won:
+            self._write_legacy_column(role_key, member)
+            self._drop_prefetched_rows()
+        return won
 
     def sync_role_rows_from_legacy_fields(self):
         """Sync normalized legacy role rows from legacy assignment columns.

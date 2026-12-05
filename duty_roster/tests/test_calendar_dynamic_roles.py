@@ -175,7 +175,7 @@ def test_calendar_month_table_shows_dynamic_role_badge(client):
 
 
 @pytest.mark.django_db
-def test_calendar_month_dynamic_roles_do_not_call_get_member_for_role_fallback(
+def test_calendar_month_dynamic_roles_do_not_read_one_position_at_a_time(
     client, monkeypatch
 ):
     _ensure_full_member_status()
@@ -206,9 +206,9 @@ def test_calendar_month_dynamic_roles_do_not_call_get_member_for_role_fallback(
     )
 
     def _raise_if_called(*_args, **_kwargs):
-        raise AssertionError("get_member_for_role should not be used for dynamic rows")
+        raise AssertionError("member_for should not be used for dynamic rows")
 
-    monkeypatch.setattr(DutyAssignment, "get_member_for_role", _raise_if_called)
+    monkeypatch.setattr(DutyAssignment, "member_for", _raise_if_called)
 
     client.force_login(viewer)
     response = client.get(

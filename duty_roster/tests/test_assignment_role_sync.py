@@ -66,9 +66,7 @@ def test_assignment_post_save_removes_legacy_row_when_field_cleared(instructor_m
 
 
 @pytest.mark.django_db
-def test_get_member_for_role_prefers_normalized_row_over_legacy(
-    instructor_member, tow_member
-):
+def test_member_for_reads_the_role_row_not_the_column(instructor_member, tow_member):
     assignment = DutyAssignment.objects.create(
         date=date(2026, 4, 19),
         instructor=instructor_member,
@@ -80,7 +78,7 @@ def test_get_member_for_role_prefers_normalized_row_over_legacy(
         defaults={"member": tow_member, "legacy_role_key": "instructor"},
     )
 
-    assert assignment.get_member_for_role("instructor") == tow_member
+    assert assignment.member_for("instructor") == tow_member
 
 
 @pytest.mark.django_db

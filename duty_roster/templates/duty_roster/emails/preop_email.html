@@ -56,42 +56,12 @@
                                             Assigned Duty Crew
                                         </h2>
                                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                                            {% if instructor %}
+                                            {% for key, title, member in crew %}
                                             <tr>
-                                                <td style="padding: 4px 0; color: #718096; font-size: 14px; width: 140px;">{{ instructor_title }}:</td>
-                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ instructor.full_display_name }}</td>
+                                                <td style="padding: 4px 0; color: #718096; font-size: 14px; width: 140px;">{{ title }}:</td>
+                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ member.full_display_name }}</td>
                                             </tr>
-                                            {% endif %}
-                                            {% if surge_instructor %}
-                                            <tr>
-                                                <td style="padding: 4px 0; color: #718096; font-size: 14px;">{{ surge_instructor_title }}:</td>
-                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ surge_instructor.full_display_name }}</td>
-                                            </tr>
-                                            {% endif %}
-                                            {% if tow_pilot %}
-                                            <tr>
-                                                <td style="padding: 4px 0; color: #718096; font-size: 14px;">{{ towpilot_title }}:</td>
-                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ tow_pilot.full_display_name }}</td>
-                                            </tr>
-                                            {% endif %}
-                                            {% if surge_tow_pilot %}
-                                            <tr>
-                                                <td style="padding: 4px 0; color: #718096; font-size: 14px;">{{ surge_towpilot_title }}:</td>
-                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ surge_tow_pilot.full_display_name }}</td>
-                                            </tr>
-                                            {% endif %}
-                                            {% if duty_officer %}
-                                            <tr>
-                                                <td style="padding: 4px 0; color: #718096; font-size: 14px;">{{ duty_officer_title }}:</td>
-                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ duty_officer.full_display_name }}</td>
-                                            </tr>
-                                            {% endif %}
-                                            {% if assistant_duty_officer %}
-                                            <tr>
-                                                <td style="padding: 4px 0; color: #718096; font-size: 14px;">{{ assistant_duty_officer_title }}:</td>
-                                                <td style="padding: 4px 0; color: #2d3748; font-size: 14px; font-weight: 500;">{{ assistant_duty_officer.full_display_name }}</td>
-                                            </tr>
-                                            {% endif %}
+                                            {% endfor %}
                                         </table>
                                     </td>
                                 </tr>
