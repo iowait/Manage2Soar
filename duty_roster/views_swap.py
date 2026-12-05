@@ -584,7 +584,7 @@ def _build_volunteer_opportunities(member, today):
         # Surge instructor: primary slot filled, surge slot empty, demand high
         if (
             assignment.member_id_for("instructor") is not None
-            and assignment.member_id_for("surge_instructor") is None
+            and assignment.surge_member_id("instructor") is None
             and instruction_counts[d] >= instruction_surge_threshold
             and member.has_role("instructor")
             and not assignment.holds(member, "instructor")
@@ -605,7 +605,7 @@ def _build_volunteer_opportunities(member, today):
         # Surge tow pilot: primary slot filled, surge slot empty, demand high
         if (
             assignment.member_id_for("towpilot") is not None
-            and assignment.member_id_for("surge_towpilot") is None
+            and assignment.surge_member_id("towpilot") is None
             and tow_counts[d] >= tow_surge_threshold
             and member.has_role("towpilot")
             and not assignment.holds(member, "towpilot")

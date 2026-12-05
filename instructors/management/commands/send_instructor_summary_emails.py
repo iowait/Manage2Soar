@@ -106,12 +106,8 @@ class Command(BaseCronJobCommand):
 
         for assignment in assignments:
             # Collect instructors for this assignment
-            # Avoid adding surge_instructor if same as primary instructor
-            instructors = []
-            for position in ("instructor", "surge_instructor"):
-                member = assignment.member_for(position)
-                if member and member not in instructors:
-                    instructors.append(member)
+            # The day's instructors, including the surge instructor.
+            instructors = assignment.members_for("instructor")
 
             if not instructors:
                 self.stdout.write(

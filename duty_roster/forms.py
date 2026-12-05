@@ -225,16 +225,15 @@ class DutyPreferenceForm(forms.ModelForm):
 class DutyAssignmentForm(forms.Form):
     """Roster editor for one duty day's crew.
 
-    Each field fills one roster position; saving writes the day's role rows
-    through ``DutyAssignment.assign``.
+    Each field fills one roster position's first place; saving writes the
+    day's role rows. Surge places (a second Instructor or Tow Pilot) are
+    filled by volunteering.
     """
 
     # form field -> (roster position, role whose holders can fill it)
     POSITIONS = {
         "instructor": ("instructor", "instructor"),
-        "surge_instructor": ("surge_instructor", "instructor"),
         "tow_pilot": ("towpilot", "towpilot"),
-        "surge_tow_pilot": ("surge_towpilot", "towpilot"),
         "commercial_pilot": ("commercial_pilot", "commercial_pilot"),
         "duty_officer": ("duty_officer", "duty_officer"),
         "assistant_duty_officer": ("assistant_duty_officer", "assistant_duty_officer"),
@@ -344,7 +343,7 @@ class InstructionRequestForm(forms.ModelForm):
         # Check if there's an instructor assigned
         if not self.assignment.member_for(
             "instructor"
-        ) and not self.assignment.member_for("surge_instructor"):
+        ) and not self.assignment.surge_member("instructor"):
             raise forms.ValidationError(
                 "No instructor is scheduled for this day. "
                 "Please check back later or choose another day."
@@ -379,7 +378,7 @@ class InstructionRequestForm(forms.ModelForm):
         # With both instructors assigned, total capacity doubles.
         has_surge = bool(
             self.assignment.member_for("instructor")
-            and self.assignment.member_for("surge_instructor")
+            and self.assignment.surge_member("instructor")
         )
         total_capacity = (
             max_students_per_instructor * 2
@@ -402,14 +401,14 @@ class InstructionRequestForm(forms.ModelForm):
         # When both instructors are present the slot is left unassigned (None) so
         # either instructor can accept it into their own queue (Issue #665).
         # With only one instructor, assign directly to that instructor.
-        if self.assignment.member_for("instructor") and self.assignment.member_for(
-            "surge_instructor"
+        if self.assignment.member_for("instructor") and self.assignment.surge_member(
+            "instructor"
         ):
             instance.instructor = None
         else:
             instance.instructor = self.assignment.member_for(
                 "instructor"
-            ) or self.assignment.member_for("surge_instructor")
+            ) or self.assignment.surge_member("instructor")
         instance.status = "pending"
         instance.instructor_response = "pending"
         if commit:

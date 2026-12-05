@@ -140,15 +140,15 @@
         </div>
         {% endif %}
 
-        {% if assignment.crew.surge_instructor or can_volunteer_surge_instructor %}
+        {% if assignment.surge_crew.instructor or can_volunteer_surge_instructor %}
         <div class="col-6">
           <div class="d-flex align-items-center">
             <span class="badge bg-success me-2"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.surge_instructor_title|default:'Surge Instructor' }}</small>
-              {% if assignment.crew.surge_instructor %}
-                <span class="fw-medium">{{ assignment.crew.surge_instructor.full_display_name }}</span>
-                {% if "surge_instructor" in user_positions and day >= today %}
+              {% if assignment.surge_crew.instructor %}
+                <span class="fw-medium">{{ assignment.surge_crew.instructor.full_display_name }}</span>
+                {% if user == assignment.surge_crew.instructor and day >= today %}
                 <a href="{% url 'duty_roster:retract_surge_instructor' assignment_id=assignment.id %}"
                    class="btn btn-outline-warning btn-sm mt-1 d-block" style="font-size:0.7rem;padding:2px 6px;">
                   ↩ Retract surge offer
@@ -165,15 +165,15 @@
         </div>
         {% endif %}
 
-        {% if assignment.crew.surge_towpilot or can_volunteer_surge_tow_pilot %}
+        {% if assignment.surge_crew.towpilot or can_volunteer_surge_tow_pilot %}
         <div class="col-6">
           <div class="d-flex align-items-center">
             <span class="badge bg-danger me-2"><i class="bi bi-airplane" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.surge_towpilot_title|default:'Surge Tow Pilot' }}</small>
-              {% if assignment.crew.surge_towpilot %}
-                <span class="fw-medium">{{ assignment.crew.surge_towpilot.full_display_name }}</span>
-                {% if "surge_towpilot" in user_positions and day >= today %}
+              {% if assignment.surge_crew.towpilot %}
+                <span class="fw-medium">{{ assignment.surge_crew.towpilot.full_display_name }}</span>
+                {% if user == assignment.surge_crew.towpilot and day >= today %}
                 <a href="{% url 'duty_roster:retract_surge_tow_pilot' assignment_id=assignment.id %}"
                    class="btn btn-outline-warning btn-sm mt-1 d-block" style="font-size:0.7rem;padding:2px 6px;">
                   ↩ Retract surge offer
@@ -483,7 +483,7 @@
       </ul>
       {# Show Review Requests button for instructors assigned to this day #}
       {% if user.is_authenticated and role_access.training_write %}
-        {% if "instructor" in user_positions or "surge_instructor" in user_positions %}
+        {% if "instructor" in user_positions or user == assignment.surge_crew.instructor %}
         <div class="mt-3">
           <a href="{% url 'duty_roster:instructor_requests' %}" class="btn btn-primary btn-sm w-100">
             <i class="bi bi-clipboard-check me-2" aria-hidden="true"></i>Review Student Requests

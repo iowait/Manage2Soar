@@ -1204,7 +1204,7 @@ class InstructionRequestEdgeCaseTests(TestCase):
         assignment = DutyAssignment.objects.create(
             date=future_date,
             location=self.airfield,
-            crew={"instructor": None, "surge_instructor": None},
+            crew={"instructor": [None, None]},
         )
 
         self.client.login(username="student", password="testpass123")
@@ -1249,7 +1249,7 @@ class InstructionRequestEdgeCaseTests(TestCase):
         assignment = DutyAssignment.objects.create(
             date=future_date,
             location=self.airfield,
-            crew={"instructor": None, "surge_instructor": surge_instructor},
+            crew={"instructor": [None, surge_instructor]},
         )
 
         self.client.login(username="student", password="testpass123")

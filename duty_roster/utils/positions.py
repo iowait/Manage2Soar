@@ -152,30 +152,33 @@ CREW_ORDER = (
     "duty_officer",
     "assistant_duty_officer",
     "instructor",
-    "surge_instructor",
     "towpilot",
-    "surge_towpilot",
     "commercial_pilot",
 )
 
+# Title for the surge place (second member) of a surge position.
+SURGE_TITLE_KEYS = {"instructor": "surge_instructor", "towpilot": "surge_towpilot"}
 
-# Logsheet crew field -> the roster position it is prefilled from.
+
+# Logsheet crew field -> (roster position, place): place 0 is the
+# position's first member, place 1 its surge place.
 LOGSHEET_CREW_POSITIONS = {
-    "duty_officer": "duty_officer",
-    "assistant_duty_officer": "assistant_duty_officer",
-    "duty_instructor": "instructor",
-    "surge_instructor": "surge_instructor",
-    "tow_pilot": "towpilot",
-    "surge_tow_pilot": "surge_towpilot",
+    "duty_officer": ("duty_officer", 0),
+    "assistant_duty_officer": ("assistant_duty_officer", 0),
+    "duty_instructor": ("instructor", 0),
+    "surge_instructor": ("instructor", 1),
+    "tow_pilot": ("towpilot", 0),
+    "surge_tow_pilot": ("towpilot", 1),
 }
 
 
 def logsheet_crew_initial(assignment):
     """``{logsheet crew field: member id or None}`` from a duty day's crew."""
-    return {
-        field: (assignment.member_id_for(key) if assignment else None)
-        for field, key in LOGSHEET_CREW_POSITIONS.items()
-    }
+    initial = {}
+    for field, (key, place) in LOGSHEET_CREW_POSITIONS.items():
+        members = assignment.members_for(key) if assignment else []
+        initial[field] = members[place].pk if len(members) > place else None
+    return initial
 
 
 def is_builtin_alias(legacy_key, role_key) -> bool:
@@ -190,12 +193,14 @@ def is_builtin_alias(legacy_key, role_key) -> bool:
 def position_titles(config=None):
     """``{position key: title}`` for every position a day's crew can fill.
 
-    Built-in and surge positions use the club's Site Configuration titles;
-    positions the club added use their display name.
+    Built-in positions (and the surge places, keyed ``surge_instructor`` and
+    ``surge_towpilot``) use the club's Site Configuration titles; positions
+    the club added use their display name.
     """
     from siteconfig.utils import get_role_title
 
     titles = {key: get_role_title(key) for key in CREW_ORDER}
+    titles.update({key: get_role_title(key) for key in SURGE_TITLE_KEYS.values()})
     for position in active_positions(config):
         key = position.legacy_role_key or position.key
         if key not in titles:
@@ -206,19 +211,27 @@ def position_titles(config=None):
 def ordered_crew(assignment, titles=None, order=CREW_ORDER):
     """``[(position key, title, member)]`` for a day's filled places.
 
-    A position with several members appears once per member.
+    A position with several members appears once per member; the surge
+    place (second member) of Instructor and Tow Pilot carries the surge
+    title.
 
     Listed in ``order``, then the club's other positions in roster order.
     """
     titles = titles if titles is not None else position_titles()
     crew = assignment.crew_lists()
-    order = list(order) + [key for key in titles if key not in order]
-    order += sorted(key for key in crew if key not in order)
-    return [
-        (key, titles.get(key) or key.replace("_", " ").title(), member)
-        for key in order
-        for member in crew.get(key, ())
+    order = list(order) + [
+        key
+        for key in titles
+        if key not in order and key not in SURGE_TITLE_KEYS.values()
     ]
+    order += sorted(key for key in crew if key not in order)
+    listed = []
+    for key in order:
+        for place, member in enumerate(crew.get(key, ())):
+            title_key = SURGE_TITLE_KEYS.get(key) if place == 1 else key
+            title = titles.get(title_key) or titles.get(key)
+            listed.append((key, title or key.replace("_", " ").title(), member))
+    return listed
 
 
 def required_position_titles(config=None):

@@ -316,6 +316,12 @@ filled roster position — built-in (`instructor`, `towpilot`, `duty_officer`,
 says how many people can fill it on one day. Holes stay open while
 `has_open_place()` is true; a required position counts as filled once one
 place is taken. The roster generator still schedules one member per position.
+
+**Surge:** a surge is the second place of Instructor or Tow Pilot, not a
+position of its own: `surge_member(key)`, `surge_crew()` and
+`assign_surge(key, member)`. The surge thresholds call it up (alerts and
+badges), and the surge volunteer pages claim it. It carries the club's
+Surge Instructor / Surge Tow Pilot title in emails and calendars.
 - `DutyAssignment.objects.create(date=..., crew={"towpilot": member})`.
 
 In templates, `assignment.crew.towpilot`.

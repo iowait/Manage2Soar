@@ -92,7 +92,7 @@ def duty_assignment(db, instructor, surge_instructor, tomorrow):
     return DutyAssignment.objects.create(
         date=tomorrow,
         is_scheduled=True,
-        crew={"instructor": instructor, "surge_instructor": surge_instructor},
+        crew={"instructor": [instructor, surge_instructor]},
     )
 
 

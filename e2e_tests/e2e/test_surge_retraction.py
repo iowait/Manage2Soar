@@ -31,7 +31,7 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
 
         target_day = date.today() + timedelta(days=10)
         assignment = DutyAssignment.objects.create(
-            date=target_day, crew={"instructor": primary, "surge_instructor": surge}
+            date=target_day, crew={"instructor": [primary, surge]}
         )
 
         self.login(username="surge_volunteer")
@@ -62,7 +62,7 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
         self.page.wait_for_selector("text=retracted your surge instructor offer")
 
         assignment.refresh_from_db()
-        assert assignment.member_for("surge_instructor") is None
+        assert assignment.surge_member("instructor") is None
 
     def test_modal_allows_surge_tow_pilot_to_retract_offer(self):
         primary = self.create_test_member(
@@ -78,7 +78,7 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
 
         target_day = date.today() + timedelta(days=11)
         assignment = DutyAssignment.objects.create(
-            date=target_day, crew={"towpilot": primary, "surge_towpilot": surge}
+            date=target_day, crew={"towpilot": [primary, surge]}
         )
 
         self.login(username="surge_tow_volunteer")
@@ -109,4 +109,4 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
         self.page.wait_for_selector("text=retracted your surge tow pilot offer")
 
         assignment.refresh_from_db()
-        assert assignment.member_for("surge_towpilot") is None
+        assert assignment.surge_member("towpilot") is None
