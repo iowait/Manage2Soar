@@ -43,7 +43,12 @@ from .models import (
 )
 from .permissions import has_all_swap_requests_access
 from .utils.ics import generate_swap_ics
-from .utils.positions import SWAP_CODE_TO_KEY, is_builtin_alias
+from .utils.positions import (
+    SWAP_CODE_TO_KEY,
+    has_open_place,
+    is_builtin_alias,
+    position_capacities,
+)
 from .utils.role_resolution import RoleResolutionService
 from .utils.roles import commercial_duty_enabled, member_is_commercial_pilot
 
@@ -414,6 +419,14 @@ def _build_volunteer_opportunities(member, today):
     tow_surge_threshold = getattr(config, "tow_surge_threshold", 6)
     instruction_surge_threshold = getattr(config, "instruction_surge_threshold", 4)
 
+    capacities = position_capacities(config)
+
+    def open_place(assignment, key):
+        """A place is free in ``key`` and the member does not hold it yet."""
+        return has_open_place(
+            assignment, key, capacities=capacities
+        ) and not assignment.holds(member, key)
+
     # All assignments in the window (scheduled + ad-hoc), with their crew loaded
     window_assignments = (
         DutyAssignment.objects.filter(date__range=(today, window_end))
@@ -466,10 +479,10 @@ def _build_volunteer_opportunities(member, today):
         # --- Primary hole opportunities (volunteer_fill_role) ---------------
         if assignment.is_scheduled:
             if (
-                not assignment.member_for("instructor")
+                open_place(assignment, "instructor")
                 and member.has_role("instructor")
                 # Prevent double-booking: instructors can't also tow the same day
-                and member.id != assignment.member_id_for("towpilot")
+                and not assignment.holds(member, "towpilot")
             ):
                 opportunities.append(
                     {
@@ -487,10 +500,10 @@ def _build_volunteer_opportunities(member, today):
                     }
                 )
             if (
-                not assignment.member_for("towpilot")
+                open_place(assignment, "towpilot")
                 and member.has_role("towpilot")
                 # Prevent double-booking: tow pilots can't also instruct the same day
-                and member.id != assignment.member_id_for("instructor")
+                and not assignment.holds(member, "instructor")
             ):
                 opportunities.append(
                     {
@@ -507,7 +520,7 @@ def _build_volunteer_opportunities(member, today):
                         "assignment": assignment,
                     }
                 )
-            if not assignment.member_for("duty_officer") and member.has_role(
+            if open_place(assignment, "duty_officer") and member.has_role(
                 "duty_officer"
             ):
                 opportunities.append(
@@ -525,7 +538,7 @@ def _build_volunteer_opportunities(member, today):
                         "assignment": assignment,
                     }
                 )
-            if not assignment.member_for("assistant_duty_officer") and member.has_role(
+            if open_place(assignment, "assistant_duty_officer") and member.has_role(
                 "assistant_duty_officer"
             ):
                 opportunities.append(
@@ -547,7 +560,7 @@ def _build_volunteer_opportunities(member, today):
             # both enable commercial rides and schedule commercial pilots
             # (PR #1121 un-gated this while fixing #1120).
             if (
-                not assignment.member_for("commercial_pilot")
+                open_place(assignment, "commercial_pilot")
                 and member_is_commercial_pilot(member)
                 and commercial_duty_enabled(config)
             ):
@@ -574,7 +587,7 @@ def _build_volunteer_opportunities(member, today):
             and assignment.member_id_for("surge_instructor") is None
             and instruction_counts[d] >= instruction_surge_threshold
             and member.has_role("instructor")
-            and member.id != assignment.member_id_for("instructor")
+            and not assignment.holds(member, "instructor")
         ):
             opportunities.append(
                 {
@@ -595,7 +608,7 @@ def _build_volunteer_opportunities(member, today):
             and assignment.member_id_for("surge_towpilot") is None
             and tow_counts[d] >= tow_surge_threshold
             and member.has_role("towpilot")
-            and member.id != assignment.member_id_for("towpilot")
+            and not assignment.holds(member, "towpilot")
         ):
             opportunities.append(
                 {
@@ -1018,10 +1031,15 @@ def update_duty_assignments(swap_request, offer):
         )
         resolved_shift_code = role_definition.shift_code if role_definition else ""
 
-        original_row = DutyAssignmentRole.objects.filter(
+        # The requester's own place (a position can have several places).
+        original_rows = DutyAssignmentRole.objects.filter(
             assignment=original_assignment,
             role_key=swap_request.dynamic_role_key,
-        ).first()
+        )
+        original_row = (
+            original_rows.filter(member=swap_request.requester).first()
+            or original_rows.filter(member__isnull=True).first()
+        )
 
         if not original_row:
             original_row = DutyAssignmentRole.objects.create(
@@ -1049,22 +1067,32 @@ def update_duty_assignments(swap_request, offer):
         # A club position that stands in for a built-in one (its legacy key)
         # also fills that built-in position.
         if is_builtin_alias(original_legacy_role_key, original_row.role_key):
-            original_assignment.assign(original_legacy_role_key, offer.offered_by)
+            original_assignment.replace(
+                original_legacy_role_key, swap_request.requester, offer.offered_by
+            )
 
         if offer.offer_type == "swap" and offer.proposed_swap_date:
             swap_assignment, _created = DutyAssignment.objects.get_or_create(
                 date=offer.proposed_swap_date
             )
-            swap_row, _ = DutyAssignmentRole.objects.get_or_create(
+            # The offerer's place on the swap date, if they have one.
+            swap_rows = DutyAssignmentRole.objects.filter(
                 assignment=swap_assignment,
                 role_key=swap_request.dynamic_role_key,
-                defaults={
-                    "member": swap_request.requester,
-                    "legacy_role_key": original_legacy_role_key,
-                    "shift_code": original_row.shift_code or resolved_shift_code,
-                    "role_definition": original_row.role_definition or role_definition,
-                },
             )
+            swap_row = (
+                swap_rows.filter(member=offer.offered_by).first()
+                or swap_rows.filter(member__isnull=True).first()
+            )
+            if swap_row is None:
+                swap_row = DutyAssignmentRole.objects.create(
+                    assignment=swap_assignment,
+                    role_key=swap_request.dynamic_role_key,
+                    member=swap_request.requester,
+                    legacy_role_key=original_legacy_role_key,
+                    shift_code=original_row.shift_code or resolved_shift_code,
+                    role_definition=original_row.role_definition or role_definition,
+                )
             swap_row_fields_to_update = []
             if swap_row.member_id != swap_request.requester.id:
                 swap_row.member = swap_request.requester
@@ -1091,7 +1119,9 @@ def update_duty_assignments(swap_request, offer):
                 swap_row.save(update_fields=swap_row_fields_to_update)
 
             if is_builtin_alias(swap_row.legacy_role_key, swap_row.role_key):
-                swap_assignment.assign(swap_row.legacy_role_key, swap_request.requester)
+                swap_assignment.replace(
+                    swap_row.legacy_role_key, offer.offered_by, swap_request.requester
+                )
 
         return
 
@@ -1106,7 +1136,9 @@ def update_duty_assignments(swap_request, offer):
         date=swap_request.original_date
     ).first()
     if original_assignment:
-        original_assignment.assign(position_key, offer.offered_by)
+        original_assignment.replace(
+            position_key, swap_request.requester, offer.offered_by
+        )
         logger.info(
             f"Updated {swap_request.original_date}: {position_key} = {offer.offered_by}"
         )
@@ -1116,7 +1148,7 @@ def update_duty_assignments(swap_request, offer):
         swap_assignment, created = DutyAssignment.objects.get_or_create(
             date=offer.proposed_swap_date
         )
-        swap_assignment.assign(position_key, swap_request.requester)
+        swap_assignment.replace(position_key, offer.offered_by, swap_request.requester)
         logger.info(
             f"Updated {offer.proposed_swap_date}: {position_key} = {swap_request.requester}"
         )

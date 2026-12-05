@@ -311,6 +311,14 @@ class DutyRoleDefinition(models.Model):
             "filled; swap requests for it are treated as critical."
         ),
     )
+    capacity = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1)],
+        help_text=(
+            "How many people can fill this position on one day. With more "
+            "than 1, volunteers can sign up until every place is taken."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -450,23 +458,39 @@ class DutyAssignment(models.Model):
             cache["role_rows"] = rows
         return [row for row in cache["role_rows"] if row.member_id]
 
+    def members_for(self, role_key: str):
+        """Every member in position ``role_key``, first sign-up first."""
+        return [row.member for row in self._crew_rows() if row.role_key == role_key]
+
     def member_for(self, role_key: str):
-        """The member in position ``role_key`` (e.g. ``"towpilot"``), or None."""
-        for row in self._crew_rows():
-            if row.role_key == role_key:
-                return row.member
-        return None
+        """The (first) member in position ``role_key`` (e.g. ``"towpilot"``)."""
+        members = self.members_for(role_key)
+        return members[0] if members else None
 
     def member_id_for(self, role_key: str):
-        """Primary key of the member in position ``role_key``, or None."""
+        """Primary key of the (first) member in position ``role_key``, or None."""
         for row in self._crew_rows():
             if row.role_key == role_key:
                 return row.member_id
         return None
 
     def crew(self):
-        """``{position key: member}`` for every filled position of the day."""
-        return {row.role_key: row.member for row in self._crew_rows()}
+        """``{position key: first member}`` for every filled position."""
+        crew = {}
+        for row in self._crew_rows():
+            crew.setdefault(row.role_key, row.member)
+        return crew
+
+    def crew_lists(self):
+        """``{position key: [members]}`` for every filled position."""
+        crew = {}
+        for row in self._crew_rows():
+            crew.setdefault(row.role_key, []).append(row.member)
+        return crew
+
+    def filled_count(self, role_key: str) -> int:
+        """How many places of position ``role_key`` are taken."""
+        return sum(1 for row in self._crew_rows() if row.role_key == role_key)
 
     def holds(self, member, role_key=None) -> bool:
         """Whether ``member`` fills ``role_key`` (any position when None)."""
@@ -480,58 +504,91 @@ class DutyAssignment(models.Model):
     def _drop_prefetched_rows(self):
         getattr(self, "_prefetched_objects_cache", {}).pop("role_rows", None)
 
+    def _row_defaults(self, role_key):
+        return {
+            "legacy_role_key": role_key if role_key in self.BUILTIN_POSITIONS else ""
+        }
+
     def assign(self, role_key: str, member):
-        """Put ``member`` in position ``role_key``; ``None`` empties it."""
+        """Make ``member`` the only member in position ``role_key``.
+
+        ``None`` empties the position.
+        """
+        rows = self.role_rows.filter(role_key=role_key)
         if member is None:
-            self.role_rows.filter(role_key=role_key).delete()
+            rows.delete()
         else:
-            DutyAssignmentRole.objects.update_or_create(
+            rows.exclude(member=member).delete()
+            DutyAssignmentRole.objects.get_or_create(
                 assignment=self,
                 role_key=role_key,
-                defaults={
-                    "member": member,
-                    "legacy_role_key": (
-                        role_key if role_key in self.BUILTIN_POSITIONS else ""
-                    ),
-                },
+                member=member,
+                defaults=self._row_defaults(role_key),
             )
         self._drop_prefetched_rows()
 
-    def claim(self, role_key: str, member, *, unless_holding=()) -> bool:
-        """Fill position ``role_key`` with ``member`` only if it is empty.
+    def replace(self, role_key: str, old, new):
+        """Swap ``old`` for ``new`` in position ``role_key``.
 
-        Safe when several members volunteer at once: exactly one claim wins.
+        Other members in the position are untouched. ``new=None`` removes
+        ``old``; when ``old`` is not in the position, ``new`` is added.
+        """
+        rows = self.role_rows.filter(role_key=role_key)
+        old_row = rows.filter(member=old).first() if old is not None else None
+        if new is None:
+            if old_row:
+                old_row.delete()
+        elif rows.filter(member=new).exists():
+            if old_row and old_row.member_id != getattr(new, "pk", new):
+                old_row.delete()
+        elif old_row:
+            old_row.member = new
+            old_row.save(update_fields=["member"])
+        else:
+            DutyAssignmentRole.objects.create(
+                assignment=self,
+                role_key=role_key,
+                member=new,
+                **self._row_defaults(role_key),
+            )
+        self._drop_prefetched_rows()
+
+    def unassign(self, role_key: str, member):
+        """Take ``member`` out of position ``role_key``."""
+        self.replace(role_key, member, None)
+
+    def claim(self, role_key: str, member, *, capacity=1, unless_holding=()) -> bool:
+        """Give ``member`` a place in position ``role_key`` if one is free.
+
+        The position has ``capacity`` places (the roster position's
+        Capacity). Safe when several members volunteer at once: the day is
+        locked while places are counted, so the position is never overfilled.
         ``unless_holding`` lists positions the member must not already hold
         on this day (e.g. an instructor cannot also tow). Returns whether
         the claim succeeded.
         """
-        from django.db import IntegrityError, transaction
+        from django.db import transaction
 
-        if (
-            unless_holding
-            and self.role_rows.filter(
-                role_key__in=unless_holding, member=member
-            ).exists()
-        ):
-            return False
-        try:
-            with transaction.atomic():
-                row, _ = DutyAssignmentRole.objects.get_or_create(
-                    assignment=self,
-                    role_key=role_key,
-                    defaults={
-                        "legacy_role_key": (
-                            role_key if role_key in self.BUILTIN_POSITIONS else ""
-                        )
-                    },
+        with transaction.atomic():
+            DutyAssignment.objects.select_for_update().filter(pk=self.pk).first()
+            rows = DutyAssignmentRole.objects.filter(assignment=self)
+            if (
+                unless_holding
+                and rows.filter(role_key__in=unless_holding, member=member).exists()
+            ):
+                won = False
+            else:
+                taken = rows.filter(role_key=role_key, member__isnull=False)
+                won = not taken.filter(member=member).exists() and taken.count() < max(
+                    capacity, 1
                 )
-        except IntegrityError:
-            row = DutyAssignmentRole.objects.get(assignment=self, role_key=role_key)
-        won = bool(
-            DutyAssignmentRole.objects.filter(pk=row.pk, member__isnull=True).update(
-                member=member
-            )
-        )
+                if won:
+                    DutyAssignmentRole.objects.create(
+                        assignment=self,
+                        role_key=role_key,
+                        member=member,
+                        **self._row_defaults(role_key),
+                    )
         self._drop_prefetched_rows()
         return won
 
@@ -572,8 +629,10 @@ class DutyAssignmentRole(models.Model):
     )
 
     class Meta:
-        ordering = ["assignment__date", "role_key"]
-        unique_together = ("assignment", "role_key")
+        ordering = ["assignment__date", "role_key", "pk"]
+        # A position can have several places (its capacity), but a member
+        # holds a position at most once on a day.
+        unique_together = ("assignment", "role_key", "member")
 
     def __str__(self):
         member_name = self.member.full_display_name if self.member else "Unassigned"

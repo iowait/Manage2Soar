@@ -190,6 +190,19 @@
         </div>
         {% endif %}
 
+        {# Further members of positions with more than one place (capacity). #}
+        {% for extra in extra_crew %}
+        <div class="col-6">
+          <div class="d-flex align-items-center">
+            <span class="badge bg-secondary me-2"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
+            <div>
+              <small class="text-muted d-block">{{ extra.title }}</small>
+              <span class="fw-medium">{{ extra.member.full_display_name }}</span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+
         {% for dynamic_role in dynamic_role_assignments %}
         <div class="col-6">
           <div class="d-flex align-items-start">

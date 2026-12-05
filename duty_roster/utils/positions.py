@@ -108,6 +108,27 @@ def hole_builtin_roles(config=None):
     return _builtin_flags("shown_as_hole", config)
 
 
+def position_capacities(config=None):
+    """``{position key: capacity}`` for the active positions (default 1)."""
+    capacities = {}
+    for position in active_positions(config):
+        key = position.legacy_role_key or position.key
+        capacities.setdefault(key, position.capacity or 1)
+        capacities.setdefault(position.key, position.capacity or 1)
+    return capacities
+
+
+def position_capacity(key, config=None) -> int:
+    """How many people can fill position ``key`` on one day."""
+    return position_capacities(config).get(key, 1)
+
+
+def has_open_place(assignment, key, config=None, capacities=None) -> bool:
+    """Whether position ``key`` on ``assignment`` has a place left."""
+    capacities = capacities if capacities is not None else position_capacities(config)
+    return assignment.filled_count(key) < capacities.get(key, 1)
+
+
 def is_position_scheduled(key, config=None):
     return scheduled_builtin_roles(config).get(key, False)
 
@@ -183,18 +204,20 @@ def position_titles(config=None):
 
 
 def ordered_crew(assignment, titles=None, order=CREW_ORDER):
-    """``[(position key, title, member)]`` for a day's filled positions.
+    """``[(position key, title, member)]`` for a day's filled places.
+
+    A position with several members appears once per member.
 
     Listed in ``order``, then the club's other positions in roster order.
     """
     titles = titles if titles is not None else position_titles()
-    crew = assignment.crew()
+    crew = assignment.crew_lists()
     order = list(order) + [key for key in titles if key not in order]
     order += sorted(key for key in crew if key not in order)
     return [
-        (key, titles.get(key) or key.replace("_", " ").title(), crew[key])
+        (key, titles.get(key) or key.replace("_", " ").title(), member)
         for key in order
-        if key in crew
+        for member in crew.get(key, ())
     ]
 
 

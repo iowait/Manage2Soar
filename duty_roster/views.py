@@ -83,9 +83,13 @@ from .roster_generator import (
 )
 from .utils.positions import (
     SWAP_CODE_TO_KEY,
+    has_open_place,
     hole_builtin_roles,
     is_builtin_alias,
     minimum_crew_present,
+    ordered_crew,
+    position_capacities,
+    position_capacity,
     roster_positions_enabled,
     scheduled_builtin_roles,
 )
@@ -1584,12 +1588,22 @@ def calendar_day_detail(request, year, month, day):
         if request.htmx
         else "duty_roster/calendar_day_page.html"
     )
+    # Everyone after the first member of a multi-place position.
+    extra_crew = []
+    if assignment:
+        seen = set()
+        for key, title, member in ordered_crew(assignment):
+            if key in seen:
+                extra_crew.append({"key": key, "title": title, "member": member})
+            seen.add(key)
+
     return render(
         request,
         template,
         {
             "day": day_date,
             "assignment": assignment,
+            "extra_crew": extra_crew,
             "scheduled_positions": scheduled_builtin_roles(site_config),
             "intent_exists": intent_exists,
             "intent_blocked_reason": intent_blocked_reason,
@@ -2145,7 +2159,9 @@ def calendar_tow_signup(request, year, month, day):
                 )
 
         # Assign as tow pilot if none already assigned
-        assignment_changed = assignment.claim("towpilot", member)
+        assignment_changed = assignment.claim(
+            "towpilot", member, capacity=position_capacity("towpilot")
+        )
 
     # Notify after transaction completes to avoid holding row lock during email sends
     # Only notify if assignment was actually changed
@@ -2169,7 +2185,9 @@ def calendar_dutyofficer_signup(request, year, month, day):
         title = get_role_title("duty_officer") or "Duty Officer"
         return HttpResponseForbidden(f"You are not a {title.lower()}.")
 
-    if assignment.claim("duty_officer", member):
+    if assignment.claim(
+        "duty_officer", member, capacity=position_capacity("duty_officer")
+    ):
         notify_ops_status(assignment)
 
     # Return HTMX response to refresh calendar body with specific month context
@@ -2204,7 +2222,9 @@ def calendar_instructor_signup(request, year, month, day):
                     "Please rescind that signup first if you want to instruct instead."
                 )
 
-        assignment_changed = assignment.claim("instructor", member)
+        assignment_changed = assignment.claim(
+            "instructor", member, capacity=position_capacity("instructor")
+        )
 
     # Notify after transaction completes to avoid holding row lock during email sends
     # Only notify if assignment was actually changed
@@ -2228,7 +2248,11 @@ def calendar_ado_signup(request, year, month, day):
         title = get_role_title("assistant_duty_officer") or "Assistant Duty Officer"
         return HttpResponseForbidden(f"You are not an {title.lower()}.")
 
-    if assignment.claim("assistant_duty_officer", member):
+    if assignment.claim(
+        "assistant_duty_officer",
+        member,
+        capacity=position_capacity("assistant_duty_officer"),
+    ):
         notify_ops_status(assignment)
 
     # Return HTMX response to refresh calendar body with specific month context
@@ -2261,7 +2285,7 @@ def calendar_tow_rescind(request, year, month, day):
 
         # Remove the signup and recalculate confirmation state: ad-hoc ops
         # are confirmed only while every required position is filled.
-        assignment.assign("towpilot", None)
+        assignment.unassign("towpilot", member)
         assignment.is_confirmed = minimum_crew_present(assignment)
         assignment.save(update_fields=["is_confirmed"])
 
@@ -2296,7 +2320,7 @@ def calendar_instructor_rescind(request, year, month, day):
             return HttpResponseForbidden("You are not the instructor for this day.")
 
         # Remove the signup and recalculate confirmation state.
-        assignment.assign("instructor", None)
+        assignment.unassign("instructor", member)
         assignment.is_confirmed = minimum_crew_present(assignment)
         assignment.save(update_fields=["is_confirmed"])
 
@@ -2331,7 +2355,7 @@ def calendar_dutyofficer_rescind(request, year, month, day):
             return HttpResponseForbidden("You are not the duty officer for this day.")
 
         # Remove the signup and recalculate confirmation state.
-        assignment.assign("duty_officer", None)
+        assignment.unassign("duty_officer", member)
         assignment.is_confirmed = minimum_crew_present(assignment)
         assignment.save(update_fields=["is_confirmed"])
 
@@ -2369,7 +2393,7 @@ def calendar_ado_rescind(request, year, month, day):
             )
 
         # Remove the signup and recalculate confirmation state.
-        assignment.assign("assistant_duty_officer", None)
+        assignment.unassign("assistant_duty_officer", member)
         assignment.is_confirmed = minimum_crew_present(assignment)
         assignment.save(update_fields=["is_confirmed"])
 
@@ -4706,7 +4730,7 @@ def retract_surge_instructor(request, assignment_id):
                     "Only the assigned surge instructor can retract this offer."
                 )
 
-            locked.assign("surge_instructor", None)
+            locked.unassign("surge_instructor", member)
 
         notified = _notify_primary_instructor_surge_withdrawn(
             locked, withdrawn_instructor
@@ -4783,7 +4807,7 @@ def retract_surge_tow_pilot(request, assignment_id):
                     "Only the assigned surge tow pilot can retract this offer."
                 )
 
-            locked.assign("surge_towpilot", None)
+            locked.unassign("surge_towpilot", member)
 
         notified = _notify_primary_tow_pilot_surge_withdrawn(
             locked, withdrawn_tow_pilot
@@ -5573,10 +5597,12 @@ def _open_hole_roles(assignment, site_config):
     commercial-ride duty (Issue #1129).
     """
     holes = hole_builtin_roles(site_config)
-    crew = assignment.crew()
+    capacities = position_capacities(site_config)
     open_roles = []
     for slug, (_qual, _column, _title, _default, key) in _HOLE_FILL_ROLE_MAP.items():
-        if not holes.get(key) or key in crew:
+        if not holes.get(key) or not has_open_place(
+            assignment, key, capacities=capacities
+        ):
             continue
         if key == "commercial_pilot" and not commercial_duty_enabled(site_config):
             continue
@@ -5683,7 +5709,10 @@ def volunteer_fill_role(request, assignment_id, role):
         # Claim the position only if it is still empty, so concurrent
         # volunteers cannot both succeed (exactly one claim wins).
         claimed = assignment.claim(
-            position_key, member, unless_holding=exclusive_positions
+            position_key,
+            member,
+            capacity=position_capacity(position_key, config),
+            unless_holding=exclusive_positions,
         )
         if not claimed:
             if conflict_role:
@@ -5725,7 +5754,7 @@ def volunteer_fill_role(request, assignment_id, role):
 
     # GET – stale-navigation guard: if the slot was already filled before the
     # user loaded this page, give a friendly message rather than a blank confirm.
-    if assignment.member_for(position_key) is not None:
+    if not has_open_place(assignment, position_key, config):
         messages.info(
             request,
             f"The {role_label} slot for {assignment.date.strftime('%B %d, %Y')} "
