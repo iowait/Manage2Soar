@@ -489,6 +489,14 @@ def _self_service_context(request, member, is_self, kiosk_session):
     context["profile_roles_pending"] = sum(
         1 for row in context["profile_roles"] if row["pending"]
     )
+    # Tiles are grouped: roles the member holds or has asked for, then the
+    # roles they could take on or ask for.
+    context["profile_roles_mine"] = [
+        row for row in context["profile_roles"] if row["held"] or row["pending"]
+    ]
+    context["profile_roles_other"] = [
+        row for row in context["profile_roles"] if not (row["held"] or row["pending"])
+    ]
     if page:
         managed = [
             role
