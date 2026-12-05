@@ -200,6 +200,17 @@ def position_filled(assignment, key):
     return assignment.member_for(key) is not None
 
 
+def minimum_crew_present(assignment, config=None) -> bool:
+    """Whether every position required for operations is filled.
+
+    False when no position is required: such a day is never confirmed
+    automatically.
+    """
+    required = required_position_keys(config)
+    crew = assignment.crew()
+    return bool(required) and all(key in crew for key in required)
+
+
 def ensure_builtin_positions(config):
     """Create any missing built-in position for ``config`` with defaults.
 

@@ -19,14 +19,14 @@
     </div>
     <div class="card-body p-3">
       <div class="row g-2">
-        {% if assignment.instructor or scheduled_holes.instructor %}
+        {% if assignment.crew.instructor or scheduled_holes.instructor %}
         <div class="col-6">
           <div class="d-flex align-items-start">
             <span class="badge bg-success me-2 mt-1"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.instructor_title|default:'Instructor' }}</small>
-              {% if assignment.instructor %}
-                <span class="fw-medium">{{ assignment.instructor.full_display_name }}</span>
+              {% if assignment.crew.instructor %}
+                <span class="fw-medium">{{ assignment.crew.instructor.full_display_name }}</span>
               {% elif scheduled_holes.instructor %}
                 <span class="fw-medium text-warning small">🕳️ Unfilled</span>
                 {% if volunteerable_holes.instructor %}
@@ -43,14 +43,14 @@
         </div>
         {% endif %}
 
-        {% if assignment.tow_pilot or scheduled_holes.tow_pilot %}
+        {% if assignment.crew.towpilot or scheduled_holes.tow_pilot %}
         <div class="col-6">
           <div class="d-flex align-items-start">
             <span class="badge bg-danger me-2 mt-1"><i class="bi bi-airplane" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.towpilot_title|default:'Tow Pilot' }}</small>
-              {% if assignment.tow_pilot %}
-                <span class="fw-medium">{{ assignment.tow_pilot.full_display_name }}</span>
+              {% if assignment.crew.towpilot %}
+                <span class="fw-medium">{{ assignment.crew.towpilot.full_display_name }}</span>
               {% elif scheduled_holes.tow_pilot %}
                 <span class="fw-medium text-warning small">🕳️ Unfilled</span>
                 {% if volunteerable_holes.tow_pilot %}
@@ -67,14 +67,14 @@
         </div>
         {% endif %}
 
-        {% if assignment.duty_officer or scheduled_holes.duty_officer %}
+        {% if assignment.crew.duty_officer or scheduled_holes.duty_officer %}
         <div class="col-6">
           <div class="d-flex align-items-start">
             <span class="badge duty-badge badge-duty-officer me-2 mt-1"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.duty_officer_title|default:'Duty Officer' }}</small>
-              {% if assignment.duty_officer %}
-                <span class="fw-medium">{{ assignment.duty_officer.full_display_name }}</span>
+              {% if assignment.crew.duty_officer %}
+                <span class="fw-medium">{{ assignment.crew.duty_officer.full_display_name }}</span>
               {% elif scheduled_holes.duty_officer %}
                 <span class="fw-medium text-warning small">🕳️ Unfilled</span>
                 {% if volunteerable_holes.duty_officer %}
@@ -91,14 +91,14 @@
         </div>
         {% endif %}
 
-        {% if assignment.assistant_duty_officer or scheduled_holes.assistant_duty_officer %}
+        {% if assignment.crew.assistant_duty_officer or scheduled_holes.assistant_duty_officer %}
         <div class="col-6">
           <div class="d-flex align-items-start">
             <span class="badge bg-secondary me-2 mt-1"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.assistant_duty_officer_title|default:'Assistant DO' }}</small>
-              {% if assignment.assistant_duty_officer %}
-                <span class="fw-medium">{{ assignment.assistant_duty_officer.full_display_name }}</span>
+              {% if assignment.crew.assistant_duty_officer %}
+                <span class="fw-medium">{{ assignment.crew.assistant_duty_officer.full_display_name }}</span>
               {% elif scheduled_holes.assistant_duty_officer %}
                 <span class="fw-medium text-warning small">🕳️ Unfilled</span>
                 {% if volunteerable_holes.assistant_duty_officer %}
@@ -115,15 +115,15 @@
         </div>
         {% endif %}
 
-        {# Issue #1129: the commercial-pilot card only renders on clubs that run commercial-ride duty. The view gates scheduled_holes.commercial_pilot on both flags; on a non-commercial club assignment.commercial_pilot is always NULL, so this condition is sufficient. #}
-        {% if assignment.commercial_pilot or scheduled_holes.commercial_pilot %}
+        {# Issue #1129: the commercial-pilot card only renders on clubs that run commercial-ride duty. The view gates scheduled_holes.commercial_pilot on both flags; on a non-commercial club assignment.crew.commercial_pilot is always NULL, so this condition is sufficient. #}
+        {% if assignment.crew.commercial_pilot or scheduled_holes.commercial_pilot %}
         <div class="col-6">
           <div class="d-flex align-items-start">
             <span class="badge bg-primary me-2 mt-1"><i class="bi bi-briefcase" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.commercial_pilot_title|default:'Commercial Pilot' }}</small>
-              {% if assignment.commercial_pilot %}
-                <span class="fw-medium">{{ assignment.commercial_pilot.full_display_name }}</span>
+              {% if assignment.crew.commercial_pilot %}
+                <span class="fw-medium">{{ assignment.crew.commercial_pilot.full_display_name }}</span>
               {% elif scheduled_holes.commercial_pilot %}
                 <span class="fw-medium text-warning small">🕳️ Unfilled</span>
                 {% if volunteerable_holes.commercial_pilot %}
@@ -140,15 +140,15 @@
         </div>
         {% endif %}
 
-        {% if assignment.surge_instructor or can_volunteer_surge_instructor %}
+        {% if assignment.crew.surge_instructor or can_volunteer_surge_instructor %}
         <div class="col-6">
           <div class="d-flex align-items-center">
             <span class="badge bg-success me-2"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.surge_instructor_title|default:'Surge Instructor' }}</small>
-              {% if assignment.surge_instructor %}
-                <span class="fw-medium">{{ assignment.surge_instructor.full_display_name }}</span>
-                {% if user == assignment.surge_instructor and day >= today %}
+              {% if assignment.crew.surge_instructor %}
+                <span class="fw-medium">{{ assignment.crew.surge_instructor.full_display_name }}</span>
+                {% if user == assignment.crew.surge_instructor and day >= today %}
                 <a href="{% url 'duty_roster:retract_surge_instructor' assignment_id=assignment.id %}"
                    class="btn btn-outline-warning btn-sm mt-1 d-block" style="font-size:0.7rem;padding:2px 6px;">
                   ↩ Retract surge offer
@@ -165,15 +165,15 @@
         </div>
         {% endif %}
 
-        {% if assignment.surge_tow_pilot or can_volunteer_surge_tow_pilot %}
+        {% if assignment.crew.surge_towpilot or can_volunteer_surge_tow_pilot %}
         <div class="col-6">
           <div class="d-flex align-items-center">
             <span class="badge bg-danger me-2"><i class="bi bi-airplane" aria-hidden="true"></i></span>
             <div>
               <small class="text-muted d-block">{{ config.surge_towpilot_title|default:'Surge Tow Pilot' }}</small>
-              {% if assignment.surge_tow_pilot %}
-                <span class="fw-medium">{{ assignment.surge_tow_pilot.full_display_name }}</span>
-                {% if user == assignment.surge_tow_pilot and day >= today %}
+              {% if assignment.crew.surge_towpilot %}
+                <span class="fw-medium">{{ assignment.crew.surge_towpilot.full_display_name }}</span>
+                {% if user == assignment.crew.surge_towpilot and day >= today %}
                 <a href="{% url 'duty_roster:retract_surge_tow_pilot' assignment_id=assignment.id %}"
                    class="btn btn-outline-warning btn-sm mt-1 d-block" style="font-size:0.7rem;padding:2px 6px;">
                   ↩ Retract surge offer
@@ -267,7 +267,7 @@
 
   {# Crew-specific controls #}
   {% if user.is_authenticated and day >= today %}
-    {% if user == assignment.instructor or user == assignment.tow_pilot or user == assignment.duty_officer or user == assignment.assistant_duty_officer %}
+    {% if user == assignment.crew.instructor or user == assignment.crew.towpilot or user == assignment.crew.duty_officer or user == assignment.crew.assistant_duty_officer %}
     <div class="card border-0 shadow-sm mb-3">
       <div class="card-header bg-light text-dark py-2 border-bottom">
         <h6 class="mb-0 fw-semibold">
@@ -277,25 +277,25 @@
       <div class="card-body p-3">
         <p class="text-muted small mb-2">Need coverage for your assigned role?</p>
         <div class="d-grid gap-2">
-          {% if scheduled_positions.instructor and user == assignment.instructor %}
+          {% if scheduled_positions.instructor and user == assignment.crew.instructor %}
           <a href="{% url 'duty_roster:create_swap_request' year=day.year month=day.month day=day.day role='INSTRUCTOR' %}"
              class="btn btn-outline-primary btn-sm">
             <i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Request {{ config.instructor_title|default:'Instructor' }} Swap
           </a>
           {% endif %}
-          {% if scheduled_positions.towpilot and user == assignment.tow_pilot %}
+          {% if scheduled_positions.towpilot and user == assignment.crew.towpilot %}
           <a href="{% url 'duty_roster:create_swap_request' year=day.year month=day.month day=day.day role='TOW' %}"
              class="btn btn-outline-primary btn-sm">
             <i class="bi bi-airplane me-2" aria-hidden="true"></i>Request {{ config.towpilot_title|default:'Tow Pilot' }} Swap
           </a>
           {% endif %}
-          {% if scheduled_positions.duty_officer and user == assignment.duty_officer %}
+          {% if scheduled_positions.duty_officer and user == assignment.crew.duty_officer %}
           <a href="{% url 'duty_roster:create_swap_request' year=day.year month=day.month day=day.day role='DO' %}"
              class="btn btn-outline-primary btn-sm">
             <i class="bi bi-clipboard-check me-2" aria-hidden="true"></i>Request {{ config.duty_officer_title|default:'Duty Officer' }} Swap
           </a>
           {% endif %}
-          {% if scheduled_positions.assistant_duty_officer and user == assignment.assistant_duty_officer %}
+          {% if scheduled_positions.assistant_duty_officer and user == assignment.crew.assistant_duty_officer %}
           <a href="{% url 'duty_roster:create_swap_request' year=day.year month=day.month day=day.day role='ADO' %}"
              class="btn btn-outline-primary btn-sm">
             <i class="bi bi-person-badge me-2" aria-hidden="true"></i>Request {{ config.assistant_duty_officer_title|default:'Assistant DO' }} Swap
@@ -303,12 +303,12 @@
           {% endif %}
 
           {% if assignment and not assignment.is_scheduled %}
-            {% if assignment.tow_pilot == user or assignment.instructor == user or assignment.duty_officer == user or assignment.assistant_duty_officer == user %}
+            {% if assignment.crew.towpilot == user or assignment.crew.instructor == user or assignment.crew.duty_officer == user or assignment.crew.assistant_duty_officer == user %}
             <hr class="my-2">
             <p class="text-muted small mb-2">Ad-hoc signup controls</p>
 
             {# Tow Pilot rescind #}
-            {% if assignment.tow_pilot == user %}
+            {% if assignment.crew.towpilot == user %}
             <form method="post"
                   hx-post="{% url 'duty_roster:calendar_tow_rescind' year=assignment.date.year month=assignment.date.month day=assignment.date.day %}">
               {% csrf_token %}
@@ -320,7 +320,7 @@
             {% endif %}
 
             {# Duty Officer rescind #}
-            {% if assignment.duty_officer == user %}
+            {% if assignment.crew.duty_officer == user %}
             <form method="post"
                   hx-post="{% url 'duty_roster:calendar_dutyofficer_rescind' year=assignment.date.year month=assignment.date.month day=assignment.date.day %}">
               {% csrf_token %}
@@ -332,7 +332,7 @@
             {% endif %}
 
             {# Instructor rescind #}
-            {% if assignment.instructor == user %}
+            {% if assignment.crew.instructor == user %}
             <form method="post"
                   hx-post="{% url 'duty_roster:calendar_instructor_rescind' year=assignment.date.year month=assignment.date.month day=assignment.date.day %}">
               {% csrf_token %}
@@ -344,7 +344,7 @@
             {% endif %}
 
             {# ADO rescind (supports ad-hoc ADO signup via shovel button, issue #614) #}
-            {% if assignment.assistant_duty_officer == user %}
+            {% if assignment.crew.assistant_duty_officer == user %}
             <form method="post"
                   hx-post="{% url 'duty_roster:calendar_ado_rescind' year=assignment.date.year month=assignment.date.month day=assignment.date.day %}">
               {% csrf_token %}
@@ -432,7 +432,7 @@
       </ul>
       {# Show Review Requests button for instructors assigned to this day #}
       {% if user.is_authenticated and role_access.training_write %}
-        {% if user == assignment.instructor or user == assignment.surge_instructor %}
+        {% if user == assignment.crew.instructor or user == assignment.crew.surge_instructor %}
         <div class="mt-3">
           <a href="{% url 'duty_roster:instructor_requests' %}" class="btn btn-primary btn-sm w-100">
             <i class="bi bi-clipboard-check me-2" aria-hidden="true"></i>Review Student Requests

@@ -28,10 +28,10 @@
             </div>
           </div>
 
-          {% if assignment.tow_pilot %}
+          {% if assignment.crew.towpilot %}
           <p class="text-muted mb-4">
             The primary tow pilot is
-            <strong>{{ assignment.tow_pilot.get_full_name|default:assignment.tow_pilot.username }}</strong>.
+            <strong>{{ assignment.crew.towpilot.get_full_name|default:assignment.crew.towpilot.username }}</strong>.
             They will be notified after you confirm.
           </p>
           {% endif %}

@@ -238,12 +238,12 @@
 
                 {% if slots|length >= instruction_surge_threshold %}
                   {% with assignment=slots.0.assignment %}
-                    {% if assignment.surge_instructor %}
+                    {% if assignment.crew.surge_instructor %}
                       <div class="alert alert-success mt-2 mb-0 py-2">
                         <i class="fas fa-check-circle me-1"></i>
-                        <small>Surge instructor assigned: <strong>{{ assignment.surge_instructor.full_display_name }}</strong></small>
+                        <small>Surge instructor assigned: <strong>{{ assignment.crew.surge_instructor.full_display_name }}</strong></small>
                       </div>
-                    {% elif assignment.instructor == request.user %}
+                    {% elif assignment.crew.instructor == request.user %}
                       <div class="alert alert-warning mt-2 mb-0 py-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <span>
                           <i class="fas fa-exclamation-triangle me-1"></i>

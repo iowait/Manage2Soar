@@ -420,18 +420,10 @@ def _build_volunteer_opportunities(member, today):
     tow_surge_threshold = getattr(config, "tow_surge_threshold", 6)
     instruction_surge_threshold = getattr(config, "instruction_surge_threshold", 4)
 
-    # All assignments in the window (scheduled + ad-hoc), with crew fields loaded
+    # All assignments in the window (scheduled + ad-hoc), with their crew loaded
     window_assignments = (
         DutyAssignment.objects.filter(date__range=(today, window_end))
-        .select_related(
-            "instructor",
-            "tow_pilot",
-            "duty_officer",
-            "assistant_duty_officer",
-            "surge_instructor",
-            "surge_tow_pilot",
-            "commercial_pilot",
-        )
+        .prefetch_related("role_rows__member")
         .order_by("date")
     )
 
@@ -480,10 +472,10 @@ def _build_volunteer_opportunities(member, today):
         # --- Primary hole opportunities (volunteer_fill_role) ---------------
         if assignment.is_scheduled:
             if (
-                not assignment.instructor
+                not assignment.member_for("instructor")
                 and member.has_role("instructor")
                 # Prevent double-booking: instructors can't also tow the same day
-                and member.id != assignment.tow_pilot_id
+                and member.id != assignment.member_id_for("towpilot")
             ):
                 opportunities.append(
                     {
@@ -501,10 +493,10 @@ def _build_volunteer_opportunities(member, today):
                     }
                 )
             if (
-                not assignment.tow_pilot
+                not assignment.member_for("towpilot")
                 and member.has_role("towpilot")
                 # Prevent double-booking: tow pilots can't also instruct the same day
-                and member.id != assignment.instructor_id
+                and member.id != assignment.member_id_for("instructor")
             ):
                 opportunities.append(
                     {
@@ -521,7 +513,9 @@ def _build_volunteer_opportunities(member, today):
                         "assignment": assignment,
                     }
                 )
-            if not assignment.duty_officer and member.has_role("duty_officer"):
+            if not assignment.member_for("duty_officer") and member.has_role(
+                "duty_officer"
+            ):
                 opportunities.append(
                     {
                         "date": d,
@@ -537,7 +531,7 @@ def _build_volunteer_opportunities(member, today):
                         "assignment": assignment,
                     }
                 )
-            if not assignment.assistant_duty_officer and member.has_role(
+            if not assignment.member_for("assistant_duty_officer") and member.has_role(
                 "assistant_duty_officer"
             ):
                 opportunities.append(
@@ -559,7 +553,7 @@ def _build_volunteer_opportunities(member, today):
             # both enable commercial rides and schedule commercial pilots
             # (PR #1121 un-gated this while fixing #1120).
             if (
-                not assignment.commercial_pilot
+                not assignment.member_for("commercial_pilot")
                 and member_is_commercial_pilot(member)
                 and commercial_duty_enabled(config)
             ):
@@ -582,11 +576,11 @@ def _build_volunteer_opportunities(member, today):
         # --- Surge opportunities ---------------------------------------------
         # Surge instructor: primary slot filled, surge slot empty, demand high
         if (
-            assignment.instructor_id is not None
-            and assignment.surge_instructor_id is None
+            assignment.member_id_for("instructor") is not None
+            and assignment.member_id_for("surge_instructor") is None
             and instruction_counts[d] >= instruction_surge_threshold
             and member.has_role("instructor")
-            and member.id != assignment.instructor_id
+            and member.id != assignment.member_id_for("instructor")
         ):
             opportunities.append(
                 {
@@ -603,11 +597,11 @@ def _build_volunteer_opportunities(member, today):
 
         # Surge tow pilot: primary slot filled, surge slot empty, demand high
         if (
-            assignment.tow_pilot_id is not None
-            and assignment.surge_tow_pilot_id is None
+            assignment.member_id_for("towpilot") is not None
+            and assignment.member_id_for("surge_towpilot") is None
             and tow_counts[d] >= tow_surge_threshold
             and member.has_role("towpilot")
-            and member.id != assignment.tow_pilot_id
+            and member.id != assignment.member_id_for("towpilot")
         ):
             opportunities.append(
                 {
