@@ -26,12 +26,9 @@ def siteconfig(db):
             "club_name": "Test Club",
             "domain_name": "test.org",
             "club_abbreviation": "TC",
-            "duty_roster_announcement": "",
         }
     )
     # Always reset announcement to blank for test isolation
-    config.duty_roster_announcement = ""
-    config.save()
     return config
 
 
@@ -50,43 +47,10 @@ def active_member(db, membership_statuses, siteconfig):
 
 
 @pytest.mark.django_db
-class TestDutyRosterAnnouncement:
-    """Tests for duty roster announcement model field."""
-
-    def test_announcement_field_exists(self, siteconfig):
-        """Test that duty_roster_announcement field exists on SiteConfiguration."""
-        assert hasattr(siteconfig, "duty_roster_announcement")
-        assert siteconfig.duty_roster_announcement == ""
-
-    def test_announcement_can_be_saved(self, siteconfig):
-        """Test that announcement can be saved and retrieved."""
-        siteconfig.duty_roster_announcement = "Test announcement message"
-        siteconfig.save()
-        siteconfig.refresh_from_db()
-        assert siteconfig.duty_roster_announcement == "Test announcement message"
-
-    def test_announcement_allows_blank(self, siteconfig):
-        """Test that announcement field can be blank."""
-        siteconfig.duty_roster_announcement = ""
-        siteconfig.full_clean()  # Should not raise
-        siteconfig.save()
-        assert siteconfig.duty_roster_announcement == ""
-
-    def test_announcement_supports_multiline(self, siteconfig):
-        """Test that announcement supports multiline text."""
-        multiline = "Line 1\nLine 2\nLine 3"
-        siteconfig.duty_roster_announcement = multiline
-        siteconfig.save()
-        siteconfig.refresh_from_db()
-        assert siteconfig.duty_roster_announcement == multiline
-
-
-@pytest.mark.django_db
 class TestDutyRosterCalendarWithAnnouncement:
     """Tests for duty roster calendar view with announcements.
 
-    Note: As of Issue #551, the calendar uses DutyRosterMessage model
-    instead of the deprecated siteconfig.duty_roster_announcement field.
+    The calendar shows the DutyRosterMessage (Issue #551).
     """
 
     def test_calendar_loads_without_announcement(

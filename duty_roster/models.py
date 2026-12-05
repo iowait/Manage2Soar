@@ -60,8 +60,8 @@ class DutyRosterMessage(models.Model):
     """
     Singleton model for the Rostermeister's message displayed at the top of the duty calendar.
 
-    This replaces the plain-text `duty_roster_announcement` field in SiteConfiguration,
-    providing rich HTML content editable through TinyMCE.
+    Rich HTML content editable through TinyMCE. (It replaced a plain-text
+    announcement field on SiteConfiguration, removed in siteconfig 0065.)
 
     Only one instance of this model should exist at a time.
     """
