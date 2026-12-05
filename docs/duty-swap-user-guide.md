@@ -140,13 +140,10 @@ If no coverage is found:
 
 **IMPORTANT**: Swap requests are only available for roles that are **scheduled ahead of time**.
 
-Check your Site Configuration settings:
-- `schedule_instructors` - Must be True to swap instructor duties
-- `schedule_tow_pilots` - Must be True to swap tow pilot duties
-- `schedule_duty_officers` - Must be True to swap DO duties
-- `schedule_assistant_duty_officers` - Must be True to swap ADO duties
+Check the Roster positions on the Site Configuration page: a role can be swapped
+only when its roster position has **Scheduled** ticked.
 
-If a role is NOT scheduled (flag=False), the "Request Swap" button won't appear for that role because there's no scheduled assignment to swap.
+If a role is NOT scheduled, the "Request Swap" button won't appear for that role because there's no scheduled assignment to swap.
 
 ---
 

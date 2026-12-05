@@ -117,4 +117,4 @@ def test_siteconfig_admin_shows_dynamic_duty_roles_inline(client, django_user_mo
     resp = client.get(url)
 
     assert resp.status_code == 200
-    assert "Dynamic Duty Roles (Prototype)" in resp.content.decode("utf-8")
+    assert "Roster positions" in resp.content.decode("utf-8")

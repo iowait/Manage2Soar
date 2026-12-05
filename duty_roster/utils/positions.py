@@ -1,29 +1,182 @@
-"""Whether a club's roster uses its configured roster positions.
+"""Roster positions: the duty-day line-up a club configures.
 
-A club that has active roster positions (DutyRoleDefinition rows) schedules
-those positions, each filled from its role's eligible holders. A club with
-none schedules the built-in positions chosen by the ``schedule_*`` switches
-in Site Configuration. Either way, eligibility comes from roles; there is no
-separate switch.
+Each roster position (DutyRoleDefinition) is filled from a role's eligible
+holders and says three things about a duty day:
+
+- ``is_scheduled``: the roster generator fills it ahead of time;
+- ``shown_as_hole``: when empty, eligible members can volunteer for it;
+- ``required_for_operations``: an ad-hoc day is confirmed only when every
+  required position is filled, and swaps for it are critical.
+
+Every club has a position for each built-in role (created by migration, and
+for new installs when the Site Configuration is created), so the line-up is
+read from one table. The defaults reproduce the behaviour that used to be
+fixed in code: instructor, tow pilot, duty officer and assistant duty officer
+are shown as holes; tow pilot and duty officer are required.
 """
+
+# key, default name, Site Configuration title field, shown as hole, required
+BUILTIN_POSITIONS = (
+    ("instructor", "Instructor", "instructor_title", True, False),
+    ("towpilot", "Tow Pilot", "towpilot_title", True, True),
+    ("duty_officer", "Duty Officer", "duty_officer_title", True, True),
+    (
+        "assistant_duty_officer",
+        "Assistant Duty Officer",
+        "assistant_duty_officer_title",
+        True,
+        False,
+    ),
+    # Its hole is offered only while the club runs commercial-ride duty
+    # (commercial_duty_enabled), as before.
+    ("commercial_pilot", "Commercial Pilot", "commercial_pilot_title", True, False),
+)
+BUILTIN_KEYS = tuple(row[0] for row in BUILTIN_POSITIONS)
+
+# Swap request role codes and the built-in position each one names.
+SWAP_CODE_TO_KEY = {
+    "INSTRUCTOR": "instructor",
+    "TOW": "towpilot",
+    "DO": "duty_officer",
+    "ADO": "assistant_duty_officer",
+}
+
+
+def _config(config=None):
+    if config is not None:
+        return config
+    from siteconfig.models import SiteConfiguration
+
+    return SiteConfiguration.objects.first()
 
 
 def roster_positions_enabled(config) -> bool:
     """Return True when ``config`` has at least one active roster position."""
     if not config or not getattr(config, "pk", None):
         return False
-    cached = getattr(config, "_roster_positions_enabled", None)
-    if cached is not None:
-        return cached
     from duty_roster.models import DutyRoleDefinition
 
-    enabled = DutyRoleDefinition.objects.filter(
+    return DutyRoleDefinition.objects.filter(
         site_configuration_id=config.pk, is_active=True
     ).exists()
-    config._roster_positions_enabled = enabled
-    return enabled
 
 
 def clear_roster_positions_cache(config) -> None:
-    if config is not None:
-        config.__dict__.pop("_roster_positions_enabled", None)
+    """Kept for callers; positions are no longer cached on the config."""
+
+
+def active_positions(config=None):
+    """Active roster positions of ``config`` (or the site), in roster order."""
+    from duty_roster.models import DutyRoleDefinition
+
+    config = _config(config)
+    if config is None or not config.pk:
+        return DutyRoleDefinition.objects.none()
+    return DutyRoleDefinition.objects.filter(
+        site_configuration_id=config.pk, is_active=True
+    ).order_by("sort_order", "display_name", "key")
+
+
+def builtin_position(key, config=None):
+    """The active position for built-in ``key`` (its own key or legacy key)."""
+    from django.db.models import Q
+
+    return (
+        active_positions(config)
+        .filter(Q(key=key) | Q(legacy_role_key=key))
+        .order_by("sort_order", "pk")
+        .first()
+    )
+
+
+def _builtin_flags(field, config=None):
+    flags = dict.fromkeys(BUILTIN_KEYS, False)
+    for position in active_positions(config).filter(**{field: True}):
+        key = position.legacy_role_key or position.key
+        if key in flags:
+            flags[key] = True
+    return flags
+
+
+def scheduled_builtin_roles(config=None):
+    """``{built-in key: scheduled?}`` for the five built-in positions."""
+    return _builtin_flags("is_scheduled", config)
+
+
+def hole_builtin_roles(config=None):
+    """``{built-in key: shown as a hole?}`` for the five built-in positions."""
+    return _builtin_flags("shown_as_hole", config)
+
+
+def is_position_scheduled(key, config=None):
+    return scheduled_builtin_roles(config).get(key, False)
+
+
+def required_position_keys(config=None):
+    """Keys (legacy key for built-ins) of the positions required for ops.
+
+    Without a Site Configuration, the built-in defaults apply.
+    """
+    if _config(config) is None:
+        return [row[0] for row in BUILTIN_POSITIONS if row[4]]
+    return [
+        position.legacy_role_key or position.key
+        for position in active_positions(config).filter(required_for_operations=True)
+    ]
+
+
+def is_position_required(key, config=None):
+    return key in required_position_keys(config)
+
+
+def position_filled(assignment, key):
+    """Whether ``assignment`` has someone in position ``key``."""
+    field = assignment.LEGACY_ROLE_TO_FIELD.get(key)
+    if field:
+        return bool(getattr(assignment, f"{field}_id", None))
+    return assignment.role_rows.filter(role_key=key, member__isnull=False).exists()
+
+
+def ensure_builtin_positions(config):
+    """Create any missing built-in position for ``config`` with defaults.
+
+    New positions are not scheduled; the club chooses what to schedule.
+    """
+    from django.db.models import Q
+
+    from duty_roster.models import DutyRoleDefinition
+    from members.roles import builtin_role
+
+    if config is None or not config.pk:
+        return
+    for order, (key, name, title_field, hole, required) in enumerate(
+        BUILTIN_POSITIONS, start=1
+    ):
+        exists = DutyRoleDefinition.objects.filter(
+            Q(key=key) | Q(legacy_role_key=key), site_configuration=config
+        ).exists()
+        if exists:
+            continue
+        DutyRoleDefinition.objects.create(
+            site_configuration=config,
+            key=key,
+            display_name=getattr(config, title_field, "") or name,
+            role=builtin_role(key),
+            legacy_role_key=key,
+            sort_order=order * 10,
+            is_active=True,
+            is_scheduled=False,
+            shown_as_hole=hole,
+            required_for_operations=required,
+        )
+
+
+def set_scheduled(config, **scheduled):
+    """Set which built-in positions are scheduled, e.g. ``towpilot=True``."""
+    for key, value in scheduled.items():
+        position = builtin_position(key, config)
+        if position is None:
+            raise ValueError(f"No active roster position for {key!r}.")
+        if position.is_scheduled != bool(value):
+            position.is_scheduled = bool(value)
+            position.save(update_fields=["is_scheduled", "updated_at"])

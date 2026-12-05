@@ -60,10 +60,12 @@ def site_config(db):
         club_nickname="Test Club",
         domain_name="test.manage2soar.com",
         club_abbreviation="TSC",
-        schedule_tow_pilots=True,
-        schedule_duty_officers=True,
-        schedule_instructors=True,
-        schedule_assistant_duty_officers=True,
+        scheduled_positions={
+            "towpilot": True,
+            "duty_officer": True,
+            "instructor": True,
+            "assistant_duty_officer": True,
+        },
     )
 
 

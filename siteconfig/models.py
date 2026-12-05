@@ -618,7 +618,23 @@ class EmailAlias(models.Model):
             )
 
 
+class SiteConfigurationQuerySet(models.QuerySet):
+    def create(self, **kwargs):
+        """Create a configuration; ``scheduled_positions`` sets which
+        built-in roster positions are scheduled, e.g. ``{"towpilot": True}``.
+        """
+        scheduled = kwargs.pop("scheduled_positions", None)
+        config = super().create(**kwargs)
+        if scheduled:
+            from duty_roster.utils.positions import set_scheduled
+
+            set_scheduled(config, **scheduled)
+        return config
+
+
 class SiteConfiguration(models.Model):
+    objects = SiteConfigurationQuerySet.as_manager()
+
     club_name = models.CharField(max_length=200)
     domain_name = models.CharField(
         max_length=200, help_text="Primary domain name (e.g. example.org)"
@@ -742,23 +758,6 @@ class SiteConfiguration(models.Model):
         help_text="Information about club operations schedule",
     )
 
-    # Scheduling options
-    schedule_instructors = models.BooleanField(
-        default=False, help_text="We schedule Instructors ahead of time"
-    )
-    schedule_tow_pilots = models.BooleanField(
-        default=False, help_text="We schedule tow pilots ahead of time"
-    )
-    schedule_duty_officers = models.BooleanField(
-        default=False, help_text="We schedule Duty Officers ahead of time"
-    )
-    schedule_assistant_duty_officers = models.BooleanField(
-        default=False, help_text="We schedule Assistant Duty Officers ahead of time"
-    )
-    schedule_commercial_pilots = models.BooleanField(
-        default=False,
-        help_text="We schedule Commercial Pilots ahead of time",
-    )
     commercial_rides_enabled = models.BooleanField(
         default=False,
         help_text="Enable commercial ride ticketing and logsheet workflows",

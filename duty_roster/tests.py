@@ -11,6 +11,7 @@ from duty_roster.models import (
     DutyRoleDefinition,
     MemberBlackout,
 )
+from duty_roster.utils.positions import set_scheduled
 from duty_roster.views import (
     BLACKOUT_CALENDAR_MONTHS,
     _calculate_membership_duration,
@@ -171,11 +172,13 @@ class DutyDelinquentsDetailViewTests(TestCase):
             club_name="Test Club",
             domain_name="test.org",
             club_abbreviation="TC",
-            schedule_instructors=False,
-            schedule_tow_pilots=False,
-            schedule_duty_officers=False,
-            schedule_assistant_duty_officers=False,
-            schedule_commercial_pilots=False,
+            scheduled_positions={
+                "instructor": False,
+                "towpilot": False,
+                "duty_officer": False,
+                "assistant_duty_officer": False,
+                "commercial_pilot": False,
+            },
         )
         site_config = SiteConfiguration.objects.first()
         assert site_config is not None
@@ -212,11 +215,13 @@ class DutyDelinquentsDetailViewTests(TestCase):
             club_name="Test Club",
             domain_name="test.org",
             club_abbreviation="TC",
-            schedule_instructors=True,
-            schedule_tow_pilots=False,
-            schedule_duty_officers=False,
-            schedule_assistant_duty_officers=False,
-            schedule_commercial_pilots=True,
+            scheduled_positions={
+                "instructor": True,
+                "towpilot": False,
+                "duty_officer": False,
+                "assistant_duty_officer": False,
+                "commercial_pilot": True,
+            },
         )
         site_config = SiteConfiguration.objects.first()
         assert site_config is not None
@@ -1687,11 +1692,13 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
             club_name="Test Club",
             domain_name="test.org",
             club_abbreviation="TC",
-            schedule_instructors=True,
-            schedule_tow_pilots=True,
-            schedule_duty_officers=True,
-            schedule_assistant_duty_officers=True,
-            schedule_commercial_pilots=True,
+            scheduled_positions={
+                "instructor": True,
+                "towpilot": True,
+                "duty_officer": True,
+                "assistant_duty_officer": True,
+                "commercial_pilot": True,
+            },
         )
 
     def _get_role_keys(self):
@@ -1708,28 +1715,28 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.assertEqual(len(response.context["months"]), BLACKOUT_CALENDAR_MONTHS)
 
     def test_hides_all_role_choices_when_all_schedule_flags_false(self):
-        self.config.schedule_instructors = False
-        self.config.schedule_tow_pilots = False
-        self.config.schedule_duty_officers = False
-        self.config.schedule_assistant_duty_officers = False
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, instructor=False)
+        set_scheduled(self.config, towpilot=False)
+        set_scheduled(self.config, duty_officer=False)
+        set_scheduled(self.config, assistant_duty_officer=False)
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         self.assertEqual(self._get_role_keys(), set())
 
     def test_shows_only_enabled_role_choices_for_qualified_member(self):
-        self.config.schedule_instructors = True
-        self.config.schedule_tow_pilots = False
-        self.config.schedule_duty_officers = True
-        self.config.schedule_assistant_duty_officers = False
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, instructor=True)
+        set_scheduled(self.config, towpilot=False)
+        set_scheduled(self.config, duty_officer=True)
+        set_scheduled(self.config, assistant_duty_officer=False)
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         role_keys = self._get_role_keys()
         self.assertEqual(role_keys, {"instructor", "duty_officer"})
 
     def test_hides_commercial_role_when_commercial_scheduling_disabled(self):
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         role_keys = self._get_role_keys()
@@ -1737,11 +1744,11 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.assertIn("instructor", role_keys)
 
     def test_post_saves_preferences_when_some_qualified_roles_are_hidden(self):
-        self.config.schedule_instructors = True
-        self.config.schedule_tow_pilots = False
-        self.config.schedule_duty_officers = False
-        self.config.schedule_assistant_duty_officers = False
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, instructor=True)
+        set_scheduled(self.config, towpilot=False)
+        set_scheduled(self.config, duty_officer=False)
+        set_scheduled(self.config, assistant_duty_officer=False)
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         self.client.force_login(self.member)
@@ -1777,11 +1784,11 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
             glider_rating="commercial",
         )
 
-        self.config.schedule_instructors = False
-        self.config.schedule_tow_pilots = False
-        self.config.schedule_duty_officers = False
-        self.config.schedule_assistant_duty_officers = False
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, instructor=False)
+        set_scheduled(self.config, towpilot=False)
+        set_scheduled(self.config, duty_officer=False)
+        set_scheduled(self.config, assistant_duty_officer=False)
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         self.client.force_login(commercial_only_member)
@@ -1806,11 +1813,11 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.assertContains(response, "Duty preferences saved successfully")
 
     def test_post_crafted_hidden_role_percent_is_forced_to_zero(self):
-        self.config.schedule_instructors = True
-        self.config.schedule_tow_pilots = False
-        self.config.schedule_duty_officers = True
-        self.config.schedule_assistant_duty_officers = False
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, instructor=True)
+        set_scheduled(self.config, towpilot=False)
+        set_scheduled(self.config, duty_officer=True)
+        set_scheduled(self.config, assistant_duty_officer=False)
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         self.client.force_login(self.member)
@@ -1849,11 +1856,11 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
             glider_rating="none",
         )
 
-        self.config.schedule_instructors = True
-        self.config.schedule_tow_pilots = True
-        self.config.schedule_duty_officers = True
-        self.config.schedule_assistant_duty_officers = True
-        self.config.schedule_commercial_pilots = True
+        set_scheduled(self.config, instructor=True)
+        set_scheduled(self.config, towpilot=True)
+        set_scheduled(self.config, duty_officer=True)
+        set_scheduled(self.config, assistant_duty_officer=True)
+        set_scheduled(self.config, commercial_pilot=True)
         self.config.save()
 
         self.client.force_login(instructor_only_member)
@@ -1884,11 +1891,11 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
     def test_dynamic_roles_enable_choices_even_when_legacy_schedule_flags_disabled(
         self,
     ):
-        self.config.schedule_instructors = False
-        self.config.schedule_tow_pilots = False
-        self.config.schedule_duty_officers = False
-        self.config.schedule_assistant_duty_officers = False
-        self.config.schedule_commercial_pilots = False
+        set_scheduled(self.config, instructor=False)
+        set_scheduled(self.config, towpilot=False)
+        set_scheduled(self.config, duty_officer=False)
+        set_scheduled(self.config, assistant_duty_officer=False)
+        set_scheduled(self.config, commercial_pilot=False)
         self.config.save()
 
         DutyRoleDefinition.objects.create(
@@ -1928,8 +1935,8 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.assertIn("AM Instructor", role_choices["instructor"])
 
     def test_dynamic_mode_hides_commercial_when_not_configured(self):
-        self.config.schedule_commercial_pilots = True
-        self.config.schedule_instructors = True
+        set_scheduled(self.config, commercial_pilot=True)
+        set_scheduled(self.config, instructor=True)
         self.config.save()
 
         DutyRoleDefinition.objects.create(
@@ -1950,7 +1957,7 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.assertNotIn("commercial_pilot", role_keys)
 
     def test_dynamic_role_variant_labels_follow_sort_order(self):
-        self.config.schedule_tow_pilots = False
+        set_scheduled(self.config, towpilot=False)
         self.config.save()
 
         DutyRoleDefinition.objects.create(

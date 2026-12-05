@@ -25,10 +25,12 @@ class TestORToolsSchedulerIntegration(DjangoPlaywrightTestCase):
             club_name="Test Club",
             domain_name="test.org",
             club_abbreviation="TC",
-            schedule_instructors=True,
-            schedule_tow_pilots=True,
-            schedule_duty_officers=True,
-            schedule_assistant_duty_officers=True,
+            scheduled_positions={
+                "instructor": True,
+                "towpilot": True,
+                "duty_officer": True,
+                "assistant_duty_officer": True,
+            },
             use_ortools_scheduler=False,  # Start with legacy
             operations_start_period="First weekend of March",
             operations_end_period="Last weekend of November",

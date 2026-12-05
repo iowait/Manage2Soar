@@ -5,7 +5,7 @@ Verifies the new ``roster_home`` landing page and the un-gated volunteer-fill
 flow work end-to-end in a real browser:
 
 * Anonymous users see the inviting empty state with a sign-in call-to-action.
-* A logged-in qualified instructor (with ``schedule_instructors=False``) sees
+* A logged-in qualified instructor (with Instructor position not scheduled) sees
   the open instructor slot in the table, clicks "Volunteer", confirms, and
   the assignment is filled.
 * The calendar-day modal "Volunteer to fill" button is also visible and works
@@ -15,6 +15,7 @@ flow work end-to-end in a real browser:
 from datetime import date, timedelta
 
 from duty_roster.models import DutyAssignment
+from duty_roster.utils.positions import set_scheduled
 from e2e_tests.e2e.conftest import DjangoPlaywrightTestCase
 from siteconfig.models import SiteConfiguration
 
@@ -31,9 +32,8 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
                 "domain_name": "test.org",
             }
         )
-        config.schedule_instructors = False
-        config.schedule_tow_pilots = False
-        config.save(update_fields=["schedule_instructors", "schedule_tow_pilots"])
+        set_scheduled(config, instructor=False)
+        set_scheduled(config, towpilot=False)
 
     def test_anonymous_sees_empty_state(self):
         """Anonymous visitor to roster_home sees the inviting empty state."""
@@ -60,7 +60,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
     def test_member_lists_qualified_instructor_when_flag_off(self):
         """
         Issue #1120 core: a qualified instructor sees the open instructor slot
-        in roster_home even when schedule_instructors is OFF.
+        in roster_home even when Instructor position's Scheduled setting is OFF.
         """
         self.create_test_member(
             username="instr_vol",
@@ -97,7 +97,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
     def test_modal_volunteer_button_visible_when_flag_off(self):
         """
         Issue #1120 core: the calendar day modal also shows "Volunteer to fill"
-        for a qualified member when schedule_instructors is OFF.
+        for a qualified member when Instructor position's Scheduled setting is OFF.
         """
         self.create_test_member(
             username="instr_modal",
@@ -124,7 +124,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
         self.page.wait_for_selector("#modal-body")
 
         # The "Volunteer to fill" button for instructor should be visible,
-        # even though schedule_instructors is OFF.
+        # even though Instructor position's Scheduled setting is OFF.
         # Wait for the actual button to appear (HTMX async response).
         volunteer_link = self.page.locator("a:has-text('Volunteer to fill')")
         volunteer_link.first.wait_for(state="visible")
@@ -149,9 +149,8 @@ class TestRosterHomeUnqualified(DjangoPlaywrightTestCase):
                 "domain_name": "test.org",
             }
         )
-        config.schedule_instructors = True
-        config.schedule_tow_pilots = True
-        config.save(update_fields=["schedule_instructors", "schedule_tow_pilots"])
+        set_scheduled(config, instructor=True)
+        set_scheduled(config, towpilot=True)
 
     def test_unqualified_member_sees_empty_state(self):
         """Member without any qualifications sees the empty state."""
@@ -196,18 +195,11 @@ class TestCommercialPilotHoleGate(DjangoPlaywrightTestCase):
         )
         # Start with both commercial flags OFF (the ssc case). Individual tests
         # override this to exercise the positive path.
-        config.schedule_instructors = True
-        config.schedule_tow_pilots = True
+        set_scheduled(config, instructor=True)
+        set_scheduled(config, towpilot=True)
         config.commercial_rides_enabled = False
-        config.schedule_commercial_pilots = False
-        config.save(
-            update_fields=[
-                "schedule_instructors",
-                "schedule_tow_pilots",
-                "commercial_rides_enabled",
-                "schedule_commercial_pilots",
-            ]
-        )
+        set_scheduled(config, commercial_pilot=False)
+        config.save(update_fields=["commercial_rides_enabled"])
 
     def test_modal_hides_commercial_when_flags_off(self):
         """Calendar day modal does NOT render the Commercial Pilot card when
@@ -252,10 +244,8 @@ class TestCommercialPilotHoleGate(DjangoPlaywrightTestCase):
         "Volunteer to fill" button when both flags are ON. Issue #1129."""
         config = SiteConfiguration.objects.first()
         config.commercial_rides_enabled = True
-        config.schedule_commercial_pilots = True
-        config.save(
-            update_fields=["commercial_rides_enabled", "schedule_commercial_pilots"]
-        )
+        set_scheduled(config, commercial_pilot=True)
+        config.save(update_fields=["commercial_rides_enabled"])
 
         self.create_test_member(
             username="cp_on",

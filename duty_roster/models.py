@@ -230,7 +230,12 @@ class DutyPreference(models.Model):
 
 
 class DutyRoleDefinition(models.Model):
-    """Configurable duty role definition for a club/site configuration."""
+    """A roster position: one place in a club's duty-day line-up.
+
+    Filled from its role's eligible holders. ``is_scheduled``,
+    ``shown_as_hole`` and ``required_for_operations`` say how the position
+    takes part in a duty day (see duty_roster.utils.positions).
+    """
 
     LEGACY_ROLE_CHOICES = [
         ("instructor", "Instructor"),
@@ -285,15 +290,54 @@ class DutyRoleDefinition(models.Model):
         default="",
         help_text="Optional shift identifier (e.g. am, pm) for role/slot segmentation.",
     )
+    is_scheduled = models.BooleanField(
+        "Scheduled",
+        default=True,
+        help_text="The roster generator fills this position ahead of time.",
+    )
+    shown_as_hole = models.BooleanField(
+        "Shown as a hole",
+        default=False,
+        help_text=(
+            "When empty on a duty day, eligible members can volunteer for it "
+            "from the calendar. Built-in positions only for now."
+        ),
+    )
+    required_for_operations = models.BooleanField(
+        "Required for operations",
+        default=False,
+        help_text=(
+            "An ad-hoc day is confirmed only when every required position is "
+            "filled; swap requests for it are treated as critical."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["sort_order", "display_name"]
         unique_together = ("site_configuration", "key")
+        verbose_name = "Roster position"
+        verbose_name_plural = "Roster positions"
 
     def __str__(self):
         return f"{self.display_name} ({self.key})"
+
+    def clean(self):
+        super().clean()
+        from duty_roster.utils.positions import BUILTIN_KEYS
+
+        if (
+            self.shown_as_hole
+            and (self.legacy_role_key or self.key) not in BUILTIN_KEYS
+        ):
+            raise ValidationError(
+                {
+                    "shown_as_hole": (
+                        "Only built-in positions can be shown as holes for now."
+                    )
+                }
+            )
 
 
 class DutyPairing(models.Model):
@@ -787,8 +831,11 @@ class DutySwapRequest(models.Model):
         return get_role_title(role_map.get(self.role, self.role))
 
     def is_critical_role(self):
-        """Returns True if this role is critical for operations (Tow Pilot or DO)."""
-        return self.role in ("DO", "TOW")
+        """Whether the swapped position is required for operations."""
+        from duty_roster.utils.positions import SWAP_CODE_TO_KEY, is_position_required
+
+        key = SWAP_CODE_TO_KEY.get(self.role) or self.dynamic_role_key
+        return bool(key) and is_position_required(key)
 
     def days_until_duty(self):
         """Returns the number of days until the duty date."""

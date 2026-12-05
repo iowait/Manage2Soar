@@ -13,6 +13,7 @@ import pytest
 from django.urls import reverse
 
 from duty_roster.models import DutyAssignment
+from duty_roster.utils.positions import set_scheduled
 from siteconfig.models import SiteConfiguration
 
 # ---------------------------------------------------------------------------
@@ -20,31 +21,40 @@ from siteconfig.models import SiteConfiguration
 # ---------------------------------------------------------------------------
 
 
-def _make_config(**kwargs):
+def _make_config(scheduled_positions=None, **kwargs):
+    # Which built-in roster positions are scheduled; tests override entries.
+    scheduled = dict.fromkeys(
+        (
+            "instructor",
+            "towpilot",
+            "duty_officer",
+            "assistant_duty_officer",
+            "commercial_pilot",
+        ),
+        True,
+    )
+    scheduled.update(scheduled_positions or {})
     defaults = dict(
         club_name="Test Club",
         domain_name="test.org",
         club_abbreviation="TC",
-        schedule_instructors=True,
-        schedule_tow_pilots=True,
-        schedule_duty_officers=True,
-        schedule_assistant_duty_officers=True,
-        schedule_commercial_pilots=True,
         # Issue #1129: the commercial-pilot duty hole is only offered when BOTH
         # commercial rides and commercial-pilot scheduling are enabled. The
         # defaults here keep the pre-#1129 "all roles fillable" behavior for the
-        # existing five-role tests; individual tests override either flag to
+        # existing five-role tests; individual tests override either setting to
         # exercise the new gate.
         commercial_rides_enabled=True,
     )
     defaults.update(kwargs)
-    existing = SiteConfiguration.objects.first()
-    if existing:
+    config = SiteConfiguration.objects.first()
+    if config:
         for k, v in defaults.items():
-            setattr(existing, k, v)
-        existing.save()
-        return existing
-    return SiteConfiguration.objects.create(**defaults)
+            setattr(config, k, v)
+        config.save()
+    else:
+        config = SiteConfiguration.objects.create(**defaults)
+    set_scheduled(config, **scheduled)
+    return config
 
 
 def _make_user(django_user_model, username="volunteer", **kwargs):
@@ -245,10 +255,10 @@ def test_post_rejected_for_unqualified_member(client, django_user_model):
 def test_post_assigns_when_flag_off_but_qualified(client, django_user_model):
     """
     Issue #1120: a qualified member can volunteer to fill an empty slot even
-    when the club's ``schedule_instructors`` flag is OFF. The flag now only
+    when the club's Instructor position's Scheduled setting flag is OFF. The flag now only
     controls pre-scheduling, not whether self-volunteering is permitted.
     """
-    _make_config(schedule_instructors=False)
+    _make_config(scheduled_positions={"instructor": False})
     user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
@@ -263,7 +273,7 @@ def test_post_assigns_when_flag_off_but_qualified(client, django_user_model):
 @pytest.mark.django_db
 def test_get_shows_confirm_when_flag_off(client, django_user_model):
     """Issue #1120: qualified member sees the confirm page when flag is off."""
-    _make_config(schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"towpilot": False})
     user = _make_user(django_user_model, roles=["towpilot"])
     assignment = _future_assignment()
 
@@ -277,7 +287,7 @@ def test_get_shows_confirm_when_flag_off(client, django_user_model):
 @pytest.mark.django_db
 def test_post_rejects_unqualified_when_flag_off(client, django_user_model):
     """Issue #1120: unqualified member is still rejected when flag is off."""
-    _make_config(schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"towpilot": False})
     user = _make_user(django_user_model)
     assignment = _future_assignment()
 
@@ -292,7 +302,7 @@ def test_post_rejects_unqualified_when_flag_off(client, django_user_model):
 @pytest.mark.django_db
 def test_concurrent_claim_flag_off(client, django_user_model):
     """Issue #1120: concurrent volunteer race guard works with flag off."""
-    _make_config(schedule_instructors=False)
+    _make_config(scheduled_positions={"instructor": False})
     first = _make_user(django_user_model, username="first", roles=["instructor"])
     second = _make_user(django_user_model, username="second", roles=["instructor"])
     assignment = _future_assignment()
@@ -315,9 +325,9 @@ def test_concurrent_claim_flag_off(client, django_user_model):
 def test_holes_visible_in_modal_when_flag_off(client, django_user_model):
     """
     Issue #1120: scheduled_holes and volunteerable_holes are populated in the
-    day-detail context even when the club's schedule_tow_pilots flag is off.
+    day-detail context even when the club's Tow Pilot position's Scheduled setting flag is off.
     """
-    _make_config(schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"towpilot": False})
     user = _make_user(django_user_model, roles=["towpilot"])
     assignment = _future_assignment()
 
@@ -350,7 +360,7 @@ def test_post_instructor_rejected_when_user_is_towpilot_flag_off(
     A dual-qualified member already assigned as tow_pilot cannot claim the
     instructor slot (and vice versa), even with the schedule flags OFF.
     """
-    _make_config(schedule_instructors=False, schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"instructor": False, "towpilot": False})
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     # User is already the tow pilot.
@@ -375,7 +385,7 @@ def test_post_towpilot_rejected_when_user_is_instructor_flag_off(
     Inverse direction: a dual-qualified member already assigned as instructor
     cannot claim the tow_pilot slot, even with the schedule flags OFF.
     """
-    _make_config(schedule_instructors=False, schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"instructor": False, "towpilot": False})
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     # User is already the instructor.
@@ -397,7 +407,7 @@ def test_modal_hides_conflicting_instructor_hole_flag_off(client, django_user_mo
     A dual-qualified member already assigned as tow_pilot should NOT see the
     instructor hole in volunteerable_holes (it is hidden to avoid a conflict).
     """
-    _make_config(schedule_instructors=False, schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"instructor": False, "towpilot": False})
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     assignment.tow_pilot = user
@@ -427,7 +437,7 @@ def test_modal_hides_conflicting_towpilot_hole_flag_off(client, django_user_mode
     Inverse direction: a member already assigned as instructor should NOT see
     the tow_pilot hole in volunteerable_holes.
     """
-    _make_config(schedule_instructors=False, schedule_tow_pilots=False)
+    _make_config(scheduled_positions={"instructor": False, "towpilot": False})
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     assignment.instructor = user
@@ -556,7 +566,7 @@ def test_commercial_hole_requires_commercial_rating(client, django_user_model):
 
 # ---------------------------------------------------------------------------
 # Issue #1129: commercial-pilot hole gated on BOTH commercial_rides_enabled
-# AND schedule_commercial_pilots. The other four roles keep the #1120
+# AND Commercial Pilot position's Scheduled setting. The other four roles keep the #1120
 # behavior (no flag gate).
 # ---------------------------------------------------------------------------
 
@@ -565,7 +575,9 @@ def test_commercial_hole_requires_commercial_rating(client, django_user_model):
 def test_commercial_post_rejected_when_rides_disabled(client, django_user_model):
     """POST is rejected when commercial_rides_enabled is OFF (even if the
     schedule flag is ON). Issue #1129."""
-    _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=True)
+    _make_config(
+        commercial_rides_enabled=False, scheduled_positions={"commercial_pilot": True}
+    )
     user = _make_user(
         django_user_model,
         username="cp",
@@ -584,9 +596,11 @@ def test_commercial_post_rejected_when_rides_disabled(client, django_user_model)
 
 @pytest.mark.django_db
 def test_commercial_post_rejected_when_scheduling_disabled(client, django_user_model):
-    """POST is rejected when schedule_commercial_pilots is OFF (even if rides
+    """POST is rejected when Commercial Pilot position's Scheduled setting is OFF (even if rides
     are enabled). Issue #1129."""
-    _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=False)
+    _make_config(
+        commercial_rides_enabled=True, scheduled_positions={"commercial_pilot": False}
+    )
     user = _make_user(
         django_user_model,
         username="cp",
@@ -607,7 +621,9 @@ def test_commercial_post_rejected_when_scheduling_disabled(client, django_user_m
 def test_commercial_post_rejected_when_both_flags_off(client, django_user_model):
     """POST is rejected when both commercial flags are OFF (the default case,
     e.g. ssc). Issue #1129."""
-    _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=False)
+    _make_config(
+        commercial_rides_enabled=False, scheduled_positions={"commercial_pilot": False}
+    )
     user = _make_user(
         django_user_model,
         username="cp",
@@ -628,7 +644,9 @@ def test_commercial_post_rejected_when_both_flags_off(client, django_user_model)
 def test_commercial_get_confirms_when_both_flags_on(client, django_user_model):
     """GET shows the confirm page when BOTH flags are ON and the member is
     qualified. Issue #1129."""
-    _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
+    _make_config(
+        commercial_rides_enabled=True, scheduled_positions={"commercial_pilot": True}
+    )
     user = _make_user(
         django_user_model,
         username="cp",
@@ -648,7 +666,9 @@ def test_commercial_get_confirms_when_both_flags_on(client, django_user_model):
 def test_commercial_post_assigns_when_both_flags_on(client, django_user_model):
     """POST assigns the commercial-pilot role when BOTH flags are ON and the
     member is qualified. Issue #1129."""
-    _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
+    _make_config(
+        commercial_rides_enabled=True, scheduled_positions={"commercial_pilot": True}
+    )
     user = _make_user(
         django_user_model,
         username="cp",
@@ -669,7 +689,9 @@ def test_commercial_post_assigns_when_both_flags_on(client, django_user_model):
 def test_commercial_hole_absent_from_modal_when_flags_off(client, django_user_model):
     """The commercial-pilot hole is NOT in scheduled_holes /
     volunteerable_holes when BOTH flags are OFF. Issue #1129."""
-    _make_config(commercial_rides_enabled=False, schedule_commercial_pilots=False)
+    _make_config(
+        commercial_rides_enabled=False, scheduled_positions={"commercial_pilot": False}
+    )
     user = _make_user(
         django_user_model,
         username="cp",
@@ -698,7 +720,9 @@ def test_commercial_hole_absent_from_modal_when_flags_off(client, django_user_mo
 def test_commercial_hole_present_in_modal_when_both_flags_on(client, django_user_model):
     """The commercial-pilot hole IS surfaced when BOTH flags are ON and the
     slot is empty. Issue #1129."""
-    _make_config(commercial_rides_enabled=True, schedule_commercial_pilots=True)
+    _make_config(
+        commercial_rides_enabled=True, scheduled_positions={"commercial_pilot": True}
+    )
     user = _make_user(
         django_user_model,
         username="cp",

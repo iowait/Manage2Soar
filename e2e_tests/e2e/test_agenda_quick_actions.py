@@ -15,7 +15,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
             club_name="Test Soaring Club",
             club_abbreviation="TSC",
             domain_name="test.org",
-            schedule_duty_officers=True,
+            scheduled_positions={"duty_officer": True},
             allow_glider_reservations=False,
         )
 

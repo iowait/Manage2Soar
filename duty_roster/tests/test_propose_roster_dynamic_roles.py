@@ -118,11 +118,13 @@ def test_propose_roster_legacy_role_discovery_unchanged_when_dynamic_disabled(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        schedule_instructors=True,
-        schedule_tow_pilots=False,
-        schedule_duty_officers=False,
-        schedule_assistant_duty_officers=False,
-        schedule_commercial_pilots=False,
+        scheduled_positions={
+            "instructor": True,
+            "towpilot": False,
+            "duty_officer": False,
+            "assistant_duty_officer": False,
+            "commercial_pilot": False,
+        },
     )
 
     client.login(username="rm_dynamic", password="testpass123")
@@ -215,7 +217,7 @@ def test_publish_dual_writes_legacy_and_normalized_rows(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        schedule_instructors=True,
+        scheduled_positions={"instructor": True},
     )
 
     Airfield.objects.create(

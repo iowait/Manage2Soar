@@ -545,3 +545,13 @@ def sync_assignment_role_rows_from_legacy(sender, instance, **kwargs):
         logger.exception(
             "Failed syncing normalized role rows for assignment %s", instance.pk
         )
+
+
+@receiver(post_save, sender=SiteConfiguration)
+def create_builtin_roster_positions(sender, instance, created, raw=False, **kwargs):
+    """A new club gets a roster position for each built-in role."""
+    if raw or not created:
+        return
+    from duty_roster.utils.positions import ensure_builtin_positions
+
+    ensure_builtin_positions(instance)

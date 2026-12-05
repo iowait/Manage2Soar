@@ -38,32 +38,16 @@ class RoleResolutionService:
         return DutyRoleDefinition.objects.filter(site_configuration=config)
 
     def get_enabled_roles(self) -> list[str]:
-        """Return role keys to use for scheduling and UI lists."""
-        if self._is_dynamic_enabled():
-            dynamic_roles = list(
-                self._role_queryset()
-                .filter(is_active=True)
-                .order_by("sort_order", "display_name")
-                .values_list("key", flat=True)
-            )
-            if dynamic_roles:
-                return dynamic_roles
-
+        """Keys of the roster positions the generator schedules, in order."""
         config = self._get_site_configuration()
-        if config:
-            scheduled_roles = []
-            if config.schedule_instructors:
-                scheduled_roles.append("instructor")
-            if config.schedule_tow_pilots:
-                scheduled_roles.append("towpilot")
-            if config.schedule_duty_officers:
-                scheduled_roles.append("duty_officer")
-            if config.schedule_assistant_duty_officers:
-                scheduled_roles.append("assistant_duty_officer")
-            if config.schedule_commercial_pilots:
-                scheduled_roles.append("commercial_pilot")
-            return scheduled_roles
-        return list(DEFAULT_ROLES)
+        if not config:
+            return list(DEFAULT_ROLES)
+        return list(
+            self._role_queryset()
+            .filter(is_active=True, is_scheduled=True)
+            .order_by("sort_order", "display_name")
+            .values_list("key", flat=True)
+        )
 
     def get_role_label(self, role_key: str) -> str:
         """Resolve display label with Site Configuration terminology precedence."""
