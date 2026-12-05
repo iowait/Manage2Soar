@@ -263,6 +263,8 @@ def test_profile_role_tiles_group_held_and_available_roles(
     assert "Runs the wing on launch." in html
     assert 'class="role-tile is-held"' in html
     assert "No qualifications needed" in html
+    # Full card width, below the two-column details (not inside a half column).
+    assert html.index("Membership Status") < html.index('id="profile-roles"')
 
 
 @pytest.mark.django_db
