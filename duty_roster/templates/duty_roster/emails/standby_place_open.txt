@@ -1,0 +1,13 @@
+A {{ position_title }} place opened - {{ ops_date }}
+================================================================================
+
+You're on standby for {{ position_title }} on {{ ops_date }}, and a place
+has just opened.
+
+If you can still help, take the place on the duty roster. The first member
+to sign up gets it.
+
+Duty roster: {{ roster_url }}
+
+- Manage2Soar Automated Notification
+  {{ club_name }}

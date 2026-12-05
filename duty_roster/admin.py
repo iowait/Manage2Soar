@@ -11,6 +11,7 @@ from .models import (
     DutyPreference,
     DutyRoleDefinition,
     DutyRosterMessage,
+    DutyStandby,
     DutySwapOffer,
     DutySwapRequest,
     GliderReservation,
@@ -330,4 +331,17 @@ class DutyRoleDefinitionAdmin(AdminHelperMixin, admin.ModelAdmin):
         "of its role (Admin → Members → Roles), so qualifications are set on the "
         "role. Positions are only used when the Site Configuration dynamic duty "
         "roles setting is on."
+    )
+
+
+@admin.register(DutyStandby)
+class DutyStandbyAdmin(AdminHelperMixin, admin.ModelAdmin):
+    list_display = ("assignment", "role_key", "member", "created_at")
+    list_filter = ("role_key",)
+    search_fields = ("member__first_name", "member__last_name")
+    autocomplete_fields = ("member",)
+    admin_helper_message = (
+        "<b>Standby:</b> members available if needed for a full position on a "
+        "duty day. They hear first about swap requests and are emailed when a "
+        "place opens."
     )

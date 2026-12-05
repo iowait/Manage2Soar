@@ -1361,18 +1361,41 @@ def send_periodic_open_swap_reminder_notifications(
     return summary
 
 
+def _standby_for_swap(swap_request):
+    """Members standing by for the swap's position on its date."""
+    from .utils.standby import standby_members
+
+    key = (
+        swap_request.dynamic_role_key
+        if swap_request.role == "DYNAMIC"
+        else SWAP_CODE_TO_KEY.get(swap_request.role)
+    )
+    assignment = DutyAssignment.objects.filter(date=swap_request.original_date).first()
+    if not key or assignment is None:
+        return []
+    return standby_members(assignment, key)
+
+
 def send_swap_request_notifications(swap_request):
     """Send notification emails when a swap request is created."""
+    standby = []
     if swap_request.request_type == "direct" and swap_request.direct_request_to:
         # Send only to the specific member
         recipients = [swap_request.direct_request_to]
     else:
-        # Send to all eligible members
-        recipients = get_eligible_members_for_role(
-            swap_request.role,
-            exclude_member=swap_request.requester,
-            dynamic_role_key=swap_request.dynamic_role_key,
+        # Send to all eligible members, those standing by for the position
+        # on that day first.
+        recipients = list(
+            get_eligible_members_for_role(
+                swap_request.role,
+                exclude_member=swap_request.requester,
+                dynamic_role_key=swap_request.dynamic_role_key,
+            )
         )
+        standby = _standby_for_swap(swap_request)
+        recipients = [m for m in standby if m != swap_request.requester] + [
+            m for m in recipients if m not in standby
+        ]
 
     if not recipients:
         logger.warning(f"No eligible recipients for swap request {swap_request.pk}")
@@ -1399,6 +1422,7 @@ def send_swap_request_notifications(swap_request):
             recipient_context["is_direct_request"] = (
                 swap_request.request_type == "direct"
             )
+            recipient_context["is_on_standby"] = recipient in standby
 
             html_content = render_to_string(
                 "duty_roster/emails/swap_request_created.html", recipient_context

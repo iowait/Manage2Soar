@@ -219,6 +219,16 @@ urlpatterns = [
         name="volunteer_fill_role",
     ),
     path(
+        "standby/<int:assignment_id>/<str:role>/join/",
+        views.standby_join,
+        name="standby_join",
+    ),
+    path(
+        "standby/<int:assignment_id>/<str:role>/leave/",
+        views.standby_leave,
+        name="standby_leave",
+    ),
+    path(
         "instruction/assign-student/<int:slot_id>/",
         views.assign_student_to_instructor,
         name="assign_student_to_instructor",

@@ -589,6 +589,10 @@ class DutyAssignment(models.Model):
                         member=member,
                         **self._row_defaults(role_key),
                     )
+                    # Taking a place ends standing by for it.
+                    DutyStandby.objects.filter(
+                        assignment=self, role_key=role_key, member=member
+                    ).delete()
         self._drop_prefetched_rows()
         return won
 
@@ -637,6 +641,35 @@ class DutyAssignmentRole(models.Model):
     def __str__(self):
         member_name = self.member.full_display_name if self.member else "Unassigned"
         return f"{self.assignment.date} {self.role_key}: {member_name}"
+
+
+class DutyStandby(models.Model):
+    """A member available if needed for a full position on one duty day.
+
+    Standing by takes no place. Standby members hear first about swap
+    requests for the position and are told when a place opens.
+    """
+
+    assignment = models.ForeignKey(
+        DutyAssignment, on_delete=models.CASCADE, related_name="standbys"
+    )
+    role_key = models.SlugField(max_length=64)
+    member = models.ForeignKey(
+        Member, on_delete=models.CASCADE, related_name="duty_standbys"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["assignment__date", "role_key", "created_at"]
+        unique_together = ("assignment", "role_key", "member")
+        verbose_name = "Standby"
+        verbose_name_plural = "Standby"
+
+    def __str__(self):
+        return (
+            f"{self.assignment.date} {self.role_key}: "
+            f"{self.member.full_display_name} (standby)"
+        )
 
 
 class InstructionSlot(models.Model):
