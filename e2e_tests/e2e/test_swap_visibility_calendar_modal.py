@@ -42,9 +42,7 @@ class TestSwapVisibilityCalendarModal(DjangoPlaywrightTestCase):
 
         duty_date = date.today() + timedelta(days=10)
         DutyAssignment.objects.create(
-            date=duty_date,
-            tow_pilot=requester,
-            is_scheduled=True,
+            date=duty_date, is_scheduled=True, crew={"towpilot": requester}
         )
 
         swap_request = DutySwapRequest.objects.create(

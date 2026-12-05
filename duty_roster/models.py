@@ -378,64 +378,21 @@ class DutyAssignmentQuerySet(models.QuerySet):
 
 
 class DutyAssignment(models.Model):
-    LEGACY_ROLE_TO_FIELD = {
-        "instructor": "instructor",
-        "duty_officer": "duty_officer",
-        "assistant_duty_officer": "assistant_duty_officer",
-        "towpilot": "tow_pilot",
-        "commercial_pilot": "commercial_pilot",
-        "surge_instructor": "surge_instructor",
-        "surge_towpilot": "surge_tow_pilot",
-    }
+    # The built-in positions a day's crew can fill. The crew itself lives in
+    # the role rows (DutyAssignmentRole), one per filled position; clubs can
+    # add further positions (DutyRoleDefinition).
+    BUILTIN_POSITIONS = (
+        "instructor",
+        "duty_officer",
+        "assistant_duty_officer",
+        "towpilot",
+        "commercial_pilot",
+        "surge_instructor",
+        "surge_towpilot",
+    )
 
     date = models.DateField(unique=True)
 
-    # Primary duty roles
-    duty_officer = models.ForeignKey(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="as_duty_officer",
-    )
-    assistant_duty_officer = models.ForeignKey(
-        Member, null=True, blank=True, on_delete=models.SET_NULL, related_name="as_ado"
-    )
-    instructor = models.ForeignKey(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="as_instructor",
-    )
-    surge_instructor = models.ForeignKey(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="as_surge_instructor",
-    )
-    tow_pilot = models.ForeignKey(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="as_tow_pilot",
-    )
-    commercial_pilot = models.ForeignKey(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="as_commercial_pilot",
-    )
-    surge_tow_pilot = models.ForeignKey(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="as_surge_tow_pilot",
-    )
     surge_notified = models.BooleanField(default=False)  # for instructor emails
     tow_surge_notified = models.BooleanField(default=False)  # for tow pilot emails
 
@@ -474,9 +431,8 @@ class DutyAssignment(models.Model):
         )
 
     # The crew of a duty day lives in its role rows (DutyAssignmentRole), one
-    # per filled position. The fixed columns above are being retired: assign()
-    # and claim() still write them so code not yet moved to the rows keeps
-    # working, and reads should use member_for() / crew() instead.
+    # per filled position: read with member_for() / crew(), write with
+    # assign() / claim().
 
     def _crew_rows(self):
         """Filled role rows, loaded once per instance.
@@ -521,18 +477,6 @@ class DutyAssignment(models.Model):
             for row in self._crew_rows()
         )
 
-    def _write_legacy_column(self, role_key, member):
-        field_name = self.LEGACY_ROLE_TO_FIELD.get(role_key)
-        if not field_name:
-            return
-        member_id = getattr(member, "pk", member)
-        # update() skips post_save, so the column write cannot re-sync the
-        # role rows from stale column values.
-        DutyAssignment.objects.filter(pk=self.pk).update(**{field_name: member_id})
-        setattr(self, f"{field_name}_id", member_id)
-        if member is None or isinstance(member, models.Model):
-            setattr(self, field_name, member)
-
     def _drop_prefetched_rows(self):
         getattr(self, "_prefetched_objects_cache", {}).pop("role_rows", None)
 
@@ -547,11 +491,10 @@ class DutyAssignment(models.Model):
                 defaults={
                     "member": member,
                     "legacy_role_key": (
-                        role_key if role_key in self.LEGACY_ROLE_TO_FIELD else ""
+                        role_key if role_key in self.BUILTIN_POSITIONS else ""
                     ),
                 },
             )
-        self._write_legacy_column(role_key, member)
         self._drop_prefetched_rows()
 
     def claim(self, role_key: str, member, *, unless_holding=()) -> bool:
@@ -578,7 +521,7 @@ class DutyAssignment(models.Model):
                     role_key=role_key,
                     defaults={
                         "legacy_role_key": (
-                            role_key if role_key in self.LEGACY_ROLE_TO_FIELD else ""
+                            role_key if role_key in self.BUILTIN_POSITIONS else ""
                         )
                     },
                 )
@@ -589,80 +532,12 @@ class DutyAssignment(models.Model):
                 member=member
             )
         )
-        if won:
-            self._write_legacy_column(role_key, member)
         self._drop_prefetched_rows()
         return won
 
-    def sync_role_rows_from_legacy_fields(self):
-        """Sync normalized legacy role rows from legacy assignment columns.
-
-        This keeps normalized rows aligned for all legacy role keys without
-        touching dynamic role rows (role keys not in LEGACY_ROLE_TO_FIELD).
-        """
-        legacy_role_keys = tuple(self.LEGACY_ROLE_TO_FIELD.keys())
-        existing_rows_by_key = {
-            row.role_key: row
-            for row in DutyAssignmentRole.objects.filter(
-                assignment=self,
-                role_key__in=legacy_role_keys,
-            )
-        }
-        rows_to_create = []
-        rows_to_update = []
-        rows_to_delete = []
-
-        for role_key, field_name in self.LEGACY_ROLE_TO_FIELD.items():
-            member = getattr(self, field_name, None)
-            existing_row = existing_rows_by_key.get(role_key)
-
-            if member:
-                if existing_row is None:
-                    rows_to_create.append(
-                        DutyAssignmentRole(
-                            assignment=self,
-                            role_key=role_key,
-                            member=member,
-                            legacy_role_key=role_key,
-                            shift_code="",
-                        )
-                    )
-                    continue
-
-                row_changed = False
-                if existing_row.member_id != member.pk:
-                    existing_row.member = member
-                    row_changed = True
-                if existing_row.legacy_role_key != role_key:
-                    existing_row.legacy_role_key = role_key
-                    row_changed = True
-                if existing_row.shift_code != "":
-                    existing_row.shift_code = ""
-                    row_changed = True
-
-                if row_changed:
-                    rows_to_update.append(existing_row)
-            elif existing_row is not None:
-                rows_to_delete.append(existing_row.pk)
-
-        if rows_to_create:
-            DutyAssignmentRole.objects.bulk_create(rows_to_create)
-
-        if rows_to_update:
-            DutyAssignmentRole.objects.bulk_update(
-                rows_to_update,
-                ["member", "legacy_role_key", "shift_code"],
-            )
-
-        if rows_to_delete:
-            DutyAssignmentRole.objects.filter(pk__in=rows_to_delete).delete()
-
-        if rows_to_create or rows_to_update or rows_to_delete:
-            self._drop_prefetched_rows()
-
 
 class DutyAssignmentRole(models.Model):
-    """Normalized assignment rows for legacy and dynamic duty roles."""
+    """One filled position of a duty day's crew (built-in or club-added)."""
 
     assignment = models.ForeignKey(
         DutyAssignment,
@@ -688,7 +563,7 @@ class DutyAssignmentRole(models.Model):
         max_length=32,
         blank=True,
         default="",
-        help_text="Legacy role mapping used for compatibility with fixed assignment fields.",
+        help_text="Built-in position this row fills (for club positions that stand in for one).",
     )
     shift_code = models.CharField(
         max_length=16,

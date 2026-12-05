@@ -85,7 +85,7 @@ class TestVolunteerFillRedirect(DjangoPlaywrightTestCase):
         assert self.page.url != (f"{self.live_server_url}/duty_roster/calendar/")
 
         assignment.refresh_from_db()
-        assert assignment.instructor is not None
+        assert assignment.member_for("instructor") is not None
 
     def test_cancel_returns_to_day_detail_page(self):
         """
@@ -120,4 +120,4 @@ class TestVolunteerFillRedirect(DjangoPlaywrightTestCase):
         assert self.page.url.startswith(day_detail_prefix)
 
         assignment.refresh_from_db()
-        assert assignment.instructor is None
+        assert assignment.member_for("instructor") is None

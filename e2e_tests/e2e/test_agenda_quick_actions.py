@@ -26,7 +26,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
             membership_status="Full Member",
         )
         target_day = date.today() + timedelta(days=6)
-        DutyAssignment.objects.create(date=target_day, duty_officer=crew)
+        DutyAssignment.objects.create(date=target_day, crew={"duty_officer": crew})
 
         self.login(username="agenda_do")
         self.page.goto(
@@ -60,7 +60,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
         )
         target_day = date.today() + timedelta(days=6)
         assignment = DutyAssignment.objects.create(
-            date=target_day, instructor=instructor
+            date=target_day, crew={"instructor": instructor}
         )
         InstructionSlot.objects.create(assignment=assignment, student=student)
 
@@ -91,7 +91,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
         )
 
         target_day = date.today() + timedelta(days=6)
-        DutyAssignment.objects.create(date=target_day, instructor=instructor)
+        DutyAssignment.objects.create(date=target_day, crew={"instructor": instructor})
 
         self.login(username="agenda_panel_user")
         self.page.goto(

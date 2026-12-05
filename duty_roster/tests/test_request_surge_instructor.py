@@ -102,7 +102,6 @@ def test_surge_instructor_cannot_send_surge_request(client, django_user_model):
     surge = _make_member(django_user_model, "surge2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=31)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(surge)
     url = reverse(

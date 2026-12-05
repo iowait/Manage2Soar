@@ -199,17 +199,18 @@ erDiagram
     DutyAssignment {
         int id PK
         date date UK
-        int duty_officer_id FK
-        int assistant_duty_officer_id FK
-        int instructor_id FK
-        int surge_instructor_id FK
-        int tow_pilot_id FK
-        int surge_tow_pilot_id FK
         int location_id FK
         boolean is_scheduled
         boolean is_confirmed
         text notes
         datetime created_at
+    }
+
+    DutyAssignmentRole {
+        int id PK
+        int assignment_id FK
+        string role_key
+        int member_id FK
     }
 
     MemberBlackout {
@@ -249,9 +250,8 @@ erDiagram
         datetime decision_time
     }
 
-    Member ||--o{ DutyAssignment : duty_officer
-    Member ||--o{ DutyAssignment : instructor
-    Member ||--o{ DutyAssignment : tow_pilot
+    DutyAssignment ||--o{ DutyAssignmentRole : crew
+    Member ||--o{ DutyAssignmentRole : fills
     Member ||--o{ MemberBlackout : unavailable
     Member ||--o{ DutyPreference : prefers
     Member ||--o{ DutySwapRequest : requests

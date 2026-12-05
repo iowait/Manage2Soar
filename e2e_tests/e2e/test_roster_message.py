@@ -150,10 +150,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
             email="instructor@example.com",
             roles=["instructor"],
         )
-        DutyAssignment.objects.create(
-            date=today,
-            instructor=instructor,
-        )
+        DutyAssignment.objects.create(date=today, crew={"instructor": instructor})
 
         # Login as regular member
         viewer = self.create_test_member(

@@ -192,7 +192,6 @@ def test_get_redirects_if_surge_already_assigned_by_other(client, django_user_mo
 
     assignment = _make_assignment(primary, date_offset=63)
     assignment.assign("surge_towpilot", existing_surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(volunteer)
     url = reverse(
@@ -214,7 +213,6 @@ def test_get_redirects_with_info_if_user_is_already_the_surge(
 
     assignment = _make_assignment(primary, date_offset=64)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(surge)
     url = reverse(
@@ -366,7 +364,6 @@ def test_post_race_condition_guard(client, django_user_model):
 
     # Pre-fill the surge slot so the POST sees it on refresh_from_db
     assignment.assign("surge_towpilot", first_volunteer)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(late_volunteer)
     url = reverse(
@@ -394,7 +391,6 @@ def test_retract_get_shows_confirmation_page(client, django_user_model):
     surge = _make_member(django_user_model, "tp_ret_get_surge", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=40)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(surge)
     url = reverse(
@@ -420,7 +416,6 @@ def test_retract_post_clears_surge_tow_pilot(client, django_user_model):
     surge = _make_member(django_user_model, "tp_ret_post_surge", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=41)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(surge)
     url = reverse(
@@ -446,7 +441,6 @@ def test_retract_post_forbidden_for_non_owner(client, django_user_model):
     other = _make_member(django_user_model, "tp_ret_forbid_other", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=42)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(other)
     url = reverse(
@@ -533,7 +527,6 @@ def test_notify_helper_returns_true_on_success(django_user_model):
     surge = _make_member(django_user_model, "tp_notify_surge1", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=71)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
         mock_send.return_value = 1
@@ -553,7 +546,6 @@ def test_notify_helper_returns_false_when_no_primary_email(django_user_model):
     surge = _make_member(django_user_model, "tp_notify_surge2", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=72)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
         result = _notify_primary_tow_pilot_surge_filled(assignment)
@@ -572,7 +564,6 @@ def test_notify_helper_returns_false_on_smtp_error(django_user_model):
     surge = _make_member(django_user_model, "tp_notify_surge3", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=73)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail", side_effect=Exception("SMTP error")):
         result = _notify_primary_tow_pilot_surge_filled(assignment)
@@ -609,7 +600,6 @@ def test_notify_tow_broadcast_includes_site_url(django_user_model):
     )
     assignment = _make_assignment(primary, date_offset=75)
     assignment.assign("surge_towpilot", surge)
-    assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
         mock_send.return_value = 1

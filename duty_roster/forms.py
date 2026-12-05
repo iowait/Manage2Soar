@@ -13,7 +13,6 @@ from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import ReservationLimitPeriod, SiteConfiguration
 
 from .models import (
-    DutyAssignment,
     DutyAssignmentRole,
     DutyPreference,
     DutyRosterMessage,
@@ -694,41 +693,25 @@ class DutySwapOfferForm(forms.ModelForm):
         today = timezone.localdate()
         role = self.swap_request.role
 
+        from duty_roster.utils.positions import SWAP_CODE_TO_KEY
+
         if role == "DYNAMIC":
-            if not self.swap_request.dynamic_role_key:
-                return []
-
-            dates = (
-                DutyAssignmentRole.objects.filter(
-                    member=self.offered_by,
-                    role_key=self.swap_request.dynamic_role_key,
-                    assignment__date__gte=today,
-                    assignment__is_scheduled=True,
-                )
-                .values_list("assignment__date", flat=True)
-                .distinct()
-                .order_by("assignment__date")
-            )
-            return list(dates)
-
-        role_field_map = {
-            "DO": "duty_officer",
-            "ADO": "assistant_duty_officer",
-            "INSTRUCTOR": "instructor",
-            "TOW": "tow_pilot",
-        }
-        role_field = role_field_map.get(role)
-        if not role_field:
+            position_key = self.swap_request.dynamic_role_key
+        else:
+            position_key = SWAP_CODE_TO_KEY.get(role)
+        if not position_key:
             return []
 
         dates = (
-            DutyAssignment.objects.filter(
-                date__gte=today,
-                is_scheduled=True,
-                **{role_field: self.offered_by},
+            DutyAssignmentRole.objects.filter(
+                member=self.offered_by,
+                role_key=position_key,
+                assignment__date__gte=today,
+                assignment__is_scheduled=True,
             )
-            .values_list("date", flat=True)
-            .order_by("date")
+            .values_list("assignment__date", flat=True)
+            .distinct()
+            .order_by("assignment__date")
         )
         return list(dates)
 

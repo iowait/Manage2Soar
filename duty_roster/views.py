@@ -221,8 +221,8 @@ def _get_dynamic_role_assignments(
     role_rows_by_key = {row.role_key: row for row in assignment.role_rows.all()}
     dynamic_role_assignments = []
     for role_key in enabled_roles:
-        # Legacy role keys are rendered from fixed assignment fields.
-        if role_key in DutyAssignment.LEGACY_ROLE_TO_FIELD:
+        # Built-in positions have their own place in the calendar.
+        if role_key in DutyAssignment.BUILTIN_POSITIONS:
             continue
 
         role_row = role_rows_by_key.get(role_key)

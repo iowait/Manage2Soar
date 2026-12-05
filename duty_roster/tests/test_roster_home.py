@@ -91,7 +91,6 @@ def test_roster_home_anonymous_200(client):
     # Ensure there is an open hole (no instructor assigned)
     assignment.assign("instructor", None)
     assignment.assign("towpilot", None)
-    assignment.save(update_fields=["instructor", "tow_pilot"])
 
     response = client.get(_home_url())
     assert response.status_code == 200
@@ -231,7 +230,6 @@ def test_roster_home_hides_filled_role(client, django_user_model):
     filler = _make_user(django_user_model, username="filler", roles=["instructor"])
     assignment = _future_assignment()
     assignment.assign("instructor", filler)
-    assignment.save(update_fields=["instructor"])
 
     # Volunteer is a different qualified instructor
     volunteer = _make_user(

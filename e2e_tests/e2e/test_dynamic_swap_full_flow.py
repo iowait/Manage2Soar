@@ -73,14 +73,10 @@ class TestDynamicSwapFullFlow(DjangoPlaywrightTestCase):
         proposed_swap_date = date.today() + timedelta(days=21)
 
         original_assignment = DutyAssignment.objects.create(
-            date=original_date,
-            tow_pilot=requester,
-            is_scheduled=True,
+            date=original_date, is_scheduled=True, crew={"towpilot": requester}
         )
         swap_assignment = DutyAssignment.objects.create(
-            date=proposed_swap_date,
-            tow_pilot=offerer,
-            is_scheduled=True,
+            date=proposed_swap_date, is_scheduled=True, crew={"towpilot": offerer}
         )
 
         DutyAssignmentRole.objects.create(
@@ -183,5 +179,5 @@ class TestDynamicSwapFullFlow(DjangoPlaywrightTestCase):
 
         assert original_row.member_id == offerer.id
         assert swap_row.member_id == requester.id
-        assert original_assignment.tow_pilot_id == offerer.id
-        assert swap_assignment.tow_pilot_id == requester.id
+        assert original_assignment.member_id_for("towpilot") == offerer.id
+        assert swap_assignment.member_id_for("towpilot") == requester.id

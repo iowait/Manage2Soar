@@ -158,7 +158,7 @@ def test_active_rostermeister_can_read_and_mutate_assignment_edit_form(
 
     assert read_response.status_code == 200
     assert save_response.status_code == 200
-    assert DutyAssignment.objects.get(date=day).instructor_id == member.pk
+    assert DutyAssignment.objects.get(date=day).member_id_for("instructor") == member.pk
 
 
 @pytest.mark.django_db

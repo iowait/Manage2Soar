@@ -12,7 +12,7 @@ from siteconfig.utils import get_role_title
 
 logger = logging.getLogger("duty_roster.role_resolution")
 
-DEFAULT_ROLES = tuple(DutyAssignment.LEGACY_ROLE_TO_FIELD.keys())
+DEFAULT_ROLES = DutyAssignment.BUILTIN_POSITIONS
 
 
 class RoleResolutionService:

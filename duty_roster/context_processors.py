@@ -35,8 +35,6 @@ def get_instructor_pending_count(user):
         return cached_count
 
     # Import here to avoid circular imports
-    from django.db import models
-
     from duty_roster.models import InstructionSlot
 
     today = date.today()
@@ -48,10 +46,11 @@ def get_instructor_pending_count(user):
             instructor_response="pending",
         )
         .filter(
-            models.Q(assignment__instructor=user)
-            | models.Q(assignment__surge_instructor=user)
+            assignment__role_rows__role_key__in=("instructor", "surge_instructor"),
+            assignment__role_rows__member=user,
         )
         .exclude(status="cancelled")
+        .distinct()
         .count()
     )
 
