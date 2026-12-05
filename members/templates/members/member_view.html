@@ -288,7 +288,6 @@
                 <div class="mt-2">
                   {{ member|render_duties|safe }}
                 </div>
-                {% if is_self_service_page %}{% include "members/_profile_roles.html" %}{% endif %}
               </div>
 
               <div class="mb-3">
@@ -333,6 +332,9 @@
               {% endif %}
             </div>
           </div>
+
+          {# Full card width, so role tiles sit several across on desktop. #}
+          {% if is_self_service_page %}{% include "members/_profile_roles.html" %}{% endif %}
 
           {% if can_change_email or can_change_password %}
           <hr>
