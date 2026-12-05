@@ -182,8 +182,7 @@ def test_safety_officer_links_are_in_resources_not_top_level_safety(
         password="testpass123",
         membership_status="Full Member",
     )
-    user.set_office("safety_officer", True)
-    user.save()
+    user.set_office("safety_officer")
     # The navbar gates the safety links on the registered capability, not the
     # legacy safety_officer flag, so grant the permission explicitly (the user
     # is created after the legacy-mapping migration has already run).

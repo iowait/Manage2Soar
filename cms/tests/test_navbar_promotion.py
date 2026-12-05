@@ -76,8 +76,7 @@ def test_page_admin_readonly_promotion_fields_for_non_webmaster():
         password="testpass123",
         membership_status="Full Member",
     )
-    director.set_office("director", True)
-    director.save()
+    director.set_office("director")
     request.user = director
 
     readonly_fields = PageAdmin(Page, AdminSite()).get_readonly_fields(request)
@@ -97,8 +96,7 @@ def test_page_admin_promotion_fields_editable_for_webmaster():
         password="testpass123",
         membership_status="Full Member",
     )
-    webmaster.set_office("webmaster", True)
-    webmaster.save()
+    webmaster.set_office("webmaster")
     request.user = webmaster
 
     readonly_fields = PageAdmin(Page, AdminSite()).get_readonly_fields(request)

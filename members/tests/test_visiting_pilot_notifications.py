@@ -37,7 +37,7 @@ class VisitingPilotNotificationTests(TestCase):
             first_name="Manager",
             last_name="One",
         )
-        self.member_manager_1.set_office("member_manager", True)
+        self.member_manager_1.set_office("member_manager")
         self.member_manager_1.membership_status = "Full Member"
         self.member_manager_1.save()
 
@@ -47,7 +47,7 @@ class VisitingPilotNotificationTests(TestCase):
             first_name="Manager",
             last_name="Two",
         )
-        self.member_manager_2.set_office("member_manager", True)
+        self.member_manager_2.set_office("member_manager")
         self.member_manager_2.membership_status = "Full Member"
         self.member_manager_2.save()
 
@@ -58,7 +58,7 @@ class VisitingPilotNotificationTests(TestCase):
             first_name="Web",
             last_name="Master",
         )
-        self.webmaster.set_office("webmaster", True)
+        self.webmaster.set_office("webmaster")
         self.webmaster.membership_status = "Full Member"
         self.webmaster.save()
 
@@ -291,9 +291,7 @@ class VisitingPilotNotificationTests(TestCase):
         """Test fallback to webmasters when no member managers exist."""
         # Remove member manager privilege from both managers
         self.member_manager_1.set_office("member_manager", False)
-        self.member_manager_1.save()
         self.member_manager_2.set_office("member_manager", False)
-        self.member_manager_2.save()
 
         visiting_pilot = Member.objects.create_user(
             username="visitor@test.com",

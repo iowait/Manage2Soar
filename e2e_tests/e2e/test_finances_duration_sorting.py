@@ -31,8 +31,7 @@ class TestFinancesDurationSortingE2E(DjangoPlaywrightTestCase):
             first_name="Duty",
             last_name="Officer",
         )
-        self.duty_officer.set_role("duty_officer", True)
-        self.duty_officer.save()
+        self.duty_officer.set_role("duty_officer")
 
         self.pilot_alpha = self.create_test_member(
             username="pilot_alpha_duration",

@@ -302,7 +302,7 @@ def test_sign_view_allows_webmaster_only_for_allowlisted_host(
     user = get_user_model().objects.create_user(
         "webmaster", password="password", membership_status="Full Member"
     )
-    user.set_office("webmaster", True)
+    user.set_office("webmaster")
     user.set_password("password")
     user.save(update_fields=["password"])
     allowed_request = RequestFactory().get(

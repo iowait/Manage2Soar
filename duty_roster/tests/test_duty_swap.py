@@ -1034,7 +1034,7 @@ class TestSwapOfferWorkflow:
         role_definition.role = Role.objects.get(key="instructor")
         role_definition.save(update_fields=["role"])
 
-        alice.set_role("instructor", True)
+        alice.set_role("instructor")
         bob.set_role("instructor", False)
 
         eligible = get_eligible_members_for_role(
@@ -2184,7 +2184,7 @@ class TestOpenSwapPeriodicReminders:
         self, site_config, alice, bob, charlie
     ):
         today = date(2026, 6, 18)
-        charlie.set_office("rostermeister", True)
+        charlie.set_office("rostermeister")
 
         Member.objects.create(
             username="no_email_helper",
@@ -2401,7 +2401,7 @@ class TestOpenSwapPeriodicReminders:
         self, site_config, alice, charlie, monkeypatch
     ):
         today = date(2026, 6, 18)
-        charlie.set_office("rostermeister", True)
+        charlie.set_office("rostermeister")
         for offset in (3, 7):
             DutySwapRequest.objects.create(
                 requester=alice,

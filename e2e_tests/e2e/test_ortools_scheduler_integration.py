@@ -60,13 +60,13 @@ class TestORToolsSchedulerIntegration(DjangoPlaywrightTestCase):
                 email=f"pilot{i}@example.com",
                 roles=[
                     role
-                    for role, held in (
-                        ("instructor", i % 2 == 0),
-                        ("towpilot", i % 3 == 0),
-                        ("duty_officer", i % 4 == 0),
-                        ("assistant_duty_officer", i % 5 == 0),
+                    for role, every in (
+                        ("instructor", 2),
+                        ("towpilot", 3),
+                        ("duty_officer", 4),
+                        ("assistant_duty_officer", 5),
                     )
-                    if held
+                    if i % every == 0
                 ],
             )
             self.members.append(member)

@@ -24,8 +24,7 @@ def test_duty_delinquent_access_requires_active_account_and_membership(active_st
     member = Member.objects.create_user(
         username="inactive-duty-viewer", membership_status=active_status.name
     )
-    member.set_office("rostermeister", True)
-    member.save()
+    member.set_office("rostermeister")
     assert has_duty_delinquents_access(member)
 
     member.is_active = False

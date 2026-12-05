@@ -128,7 +128,6 @@ def test_download_rechecks_revoked_permission(client, export, revoke):
         # The stats_monger flag is Stats Mongers group membership, which
         # also carries the capability; clearing it removes that grant.
         owner.set_office("stats_monger", False)
-        owner.save()
     elif revoke == "membership_status":
         Member.objects.filter(pk=owner_pk).update(membership_status="Inactive")
     else:  # is_active

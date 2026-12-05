@@ -1155,7 +1155,7 @@ def test_foreflight_csv_includes_required_import_preamble_row(client):
 def test_foreflight_csv_aggregates_tow_pilot_daily_summary_rows(client):
     _ensure_full_member_status()
     tow_pilot = _make_member("foreflight_towpilot", glider_rating="rated")
-    tow_pilot.set_role("towpilot", True)
+    tow_pilot.set_role("towpilot")
 
     glider_pilot = _make_member("foreflight_glider_pilot")
     airfield = Airfield.objects.create(name="Tow Ops Field", identifier="KTOW")
@@ -1239,7 +1239,7 @@ def test_foreflight_csv_aggregates_tow_pilot_daily_summary_rows(client):
 def test_foreflight_csv_sorts_rows_by_date_across_events_and_tow_summaries(client):
     _ensure_full_member_status()
     bob = _make_member("foreflight_bob_mixed_dates", glider_rating="rated")
-    bob.set_role("towpilot", True)
+    bob.set_role("towpilot")
 
     glider_pilot = _make_member("foreflight_bob_glider_pilot")
     instructor = _make_member(
@@ -1320,7 +1320,7 @@ def test_foreflight_csv_sorts_rows_by_date_across_events_and_tow_summaries(clien
 def test_foreflight_aircraft_rows_sanitize_formula_cells(client):
     _ensure_full_member_status()
     member = _make_member("foreflight_aircraft_sanitize", glider_rating="rated")
-    member.set_role("towpilot", True)
+    member.set_role("towpilot")
 
     other_pilot = _make_member("foreflight_aircraft_sanitize_other")
     airfield = Airfield.objects.create(name="CSV Safety Field", identifier="KCSV")

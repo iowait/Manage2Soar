@@ -107,7 +107,7 @@ class MemberChargeModelTestCase(TestCase):
             last_name="Smith",
         )
         self.member2.membership_status = "Full Member"
-        self.member2.set_role("duty_officer", True)
+        self.member2.set_role("duty_officer")
         self.member2.save()
 
         # Create airfield and logsheet

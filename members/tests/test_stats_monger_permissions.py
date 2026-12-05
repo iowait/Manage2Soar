@@ -30,19 +30,19 @@ def stats_member(db):
     return Member.objects.create_user(username="stats-monger-provenance")
 
 
-def sync_stats_flag(member, enabled):
+def set_stats_monger(member, enabled):
     member.set_office("stats_monger", enabled)
     member._sync_groups()
 
 
 @pytest.mark.django_db
-def test_stats_monger_flag_grants_source_aware_permission(
+def test_stats_monger_office_grants_source_aware_permission(
     stats_member, stats_permission
 ):
-    sync_stats_flag(stats_member, True)
+    set_stats_monger(stats_member, True)
 
     group = Group.objects.get(name="Stats Mongers")
-    # The flag is stored as membership of the office group.
+    # Stats Monger is membership of the office group.
     assignment = MemberRoleAssignment.objects.get(
         member=stats_member, group=group, source="manual"
     )
@@ -55,8 +55,8 @@ def test_stats_monger_flag_grants_source_aware_permission(
 def test_clearing_stats_monger_revokes_only_its_legacy_grant(
     stats_member, stats_permission
 ):
-    sync_stats_flag(stats_member, True)
-    sync_stats_flag(stats_member, False)
+    set_stats_monger(stats_member, True)
+    set_stats_monger(stats_member, False)
 
     group = Group.objects.get(name="Stats Mongers")
     assert not MemberRoleAssignment.objects.filter(
@@ -70,23 +70,23 @@ def test_clearing_stats_monger_preserves_independent_direct_grant(
     stats_member, stats_permission
 ):
     stats_member.user_permissions.add(stats_permission)
-    sync_stats_flag(stats_member, True)
-    sync_stats_flag(stats_member, False)
+    set_stats_monger(stats_member, True)
+    set_stats_monger(stats_member, False)
 
     assert stats_member.user_permissions.filter(pk=stats_permission.pk).exists()
 
 
 @pytest.mark.django_db
 def test_clearing_stats_monger_removes_group_membership(stats_member, stats_permission):
-    # The flag is a view of group membership: clearing it removes the member
-    # from the group, whichever path first added them.
+    # Leaving the office removes the member from the group, whichever path
+    # first added them.
     group = Group.objects.get_or_create(name="Stats Mongers")[0]
     group.permissions.add(stats_permission)
     set_manual_role(stats_member, group, enabled=True, source_key="committee")
     stats_member.refresh_from_db()
     assert stats_member.in_office("stats_monger") is True
 
-    sync_stats_flag(stats_member, False)
+    set_stats_monger(stats_member, False)
 
     assert not stats_member.groups.filter(pk=group.pk).exists()
     assert not MemberRoleAssignment.objects.filter(

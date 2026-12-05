@@ -31,7 +31,6 @@ class MemberModelTests(TestCase):
         self.assertTrue(Member.objects.get(pk=member.pk).has_role("instructor"))
 
         member.set_role("instructor", False)
-        member.save()
         self.assertFalse(Member.objects.get(pk=member.pk).has_role("instructor"))
 
     def test_role_sync_preserves_manual_group_when_flag_is_removed(self):

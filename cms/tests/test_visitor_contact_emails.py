@@ -36,7 +36,7 @@ class VisitorContactEmailTests(TestCase):
             first_name="Manager",
             last_name="Person",
         )
-        self.member_manager.set_office("member_manager", True)
+        self.member_manager.set_office("member_manager")
         self.member_manager.membership_status = "Full Member"
         self.member_manager.save()
 
@@ -164,7 +164,7 @@ class HoneypotSpamPreventionTests(TestCase):
             first_name="Manager",
             last_name="Person",
         )
-        self.member_manager.set_office("member_manager", True)
+        self.member_manager.set_office("member_manager")
         self.member_manager.membership_status = "Full Member"
         self.member_manager.save()
 

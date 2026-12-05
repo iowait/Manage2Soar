@@ -35,7 +35,7 @@ class ApplicationSubmissionEmailTests(TestCase):
             first_name="Manager",
             last_name="One",
         )
-        self.member_manager_1.set_office("member_manager", True)
+        self.member_manager_1.set_office("member_manager")
         self.member_manager_1.membership_status = "Full Member"
         self.member_manager_1.save()
 
@@ -45,7 +45,7 @@ class ApplicationSubmissionEmailTests(TestCase):
             first_name="Manager",
             last_name="Two",
         )
-        self.member_manager_2.set_office("member_manager", True)
+        self.member_manager_2.set_office("member_manager")
         self.member_manager_2.membership_status = "Full Member"
         self.member_manager_2.save()
 

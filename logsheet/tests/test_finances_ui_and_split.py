@@ -460,7 +460,7 @@ def test_finalized_split_request_corrects_only_after_partner_accepts(
     flight.save(update_fields=["tow_cost_actual", "rental_cost_actual"])
     logsheet_with_flights.finalized = True
     logsheet_with_flights.save(update_fields=["finalized"])
-    active_member.set_office("treasurer", True)
+    active_member.set_office("treasurer")
 
     post_flight_charges(
         flight=flight,
@@ -521,7 +521,7 @@ def test_finalized_split_request_rejects_self_as_partner(
     flight.save(update_fields=["tow_cost_actual"])
     logsheet_with_flights.finalized = True
     logsheet_with_flights.save(update_fields=["finalized"])
-    active_member.set_office("treasurer", True)
+    active_member.set_office("treasurer")
     post_flight_charges(
         flight=flight,
         actor=active_member,
@@ -547,7 +547,7 @@ def test_finalized_split_request_rejects_self_as_partner(
 def test_closing_period_locks_pending_split_requests(
     active_member, another_member, logsheet_with_flights
 ):
-    active_member.set_office("treasurer", True)
+    active_member.set_office("treasurer")
     flight = Flight.objects.filter(logsheet=logsheet_with_flights).first()
     split_request = FlightSplitRequest.objects.create(
         flight=flight,
@@ -586,7 +586,7 @@ def test_treasurer_can_accept_locked_split_request_with_reason(
     flight.save(update_fields=["tow_cost_actual", "rental_cost_actual"])
     logsheet_with_flights.finalized = True
     logsheet_with_flights.save(update_fields=["finalized"])
-    active_member.set_office("treasurer", True)
+    active_member.set_office("treasurer")
 
     post_flight_charges(
         flight=flight,
