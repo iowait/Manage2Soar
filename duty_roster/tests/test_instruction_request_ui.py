@@ -34,7 +34,6 @@ def _make_assignment(primary, surge=None, date_offset=30):
     )
     if surge:
         assignment.assign("surge_instructor", surge)
-        assignment.save(update_fields=["surge_instructor"])
     return assignment
 
 

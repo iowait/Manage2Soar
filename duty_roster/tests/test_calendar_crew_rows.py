@@ -1,7 +1,7 @@
 """The calendar, ad-hoc sign-ups and surge read and write the crew's role rows.
 
-Several tests put a member only in a role row, with the old column empty, to
-show the pages no longer depend on the fixed columns.
+Several tests put a member directly in a role row, the only place the crew
+is stored.
 """
 
 from datetime import date, timedelta
@@ -40,7 +40,7 @@ def _member(username, roles=()):
 
 
 def _row_only(assignment, key, member):
-    """Put ``member`` in position ``key`` without touching the old column."""
+    """Put ``member`` in position ``key`` with a plain role row."""
     DutyAssignmentRole.objects.create(
         assignment=assignment, role_key=key, member=member
     )
@@ -57,7 +57,6 @@ def test_day_view_shows_crew_from_rows(client, config):
     day = date.today() + timedelta(days=6)
     assignment = DutyAssignment.objects.create(date=day, is_scheduled=True)
     _row_only(assignment, "towpilot", tug)
-    assert assignment.tow_pilot_id is None
 
     client.force_login(viewer)
     response = client.get(
@@ -104,7 +103,6 @@ def test_signup_fills_position_once(mock_notify, client, config):
 
     assignment = DutyAssignment.objects.get(pk=assignment.pk)
     assert assignment.member_for("duty_officer") == first
-    assert assignment.duty_officer_id == first.pk
     assert mock_notify.call_count == 1
 
 
@@ -141,7 +139,6 @@ def test_rescind_unconfirms_using_required_positions(mock_notify, client, config
 
     assignment = DutyAssignment.objects.get(pk=assignment.pk)
     assert assignment.member_for("towpilot") is None
-    assert assignment.tow_pilot_id is None
     assert assignment.member_for("duty_officer") == do
     assert not assignment.is_confirmed
 
@@ -187,7 +184,6 @@ def test_surge_instructor_volunteer_and_retract(
     )
     assignment = DutyAssignment.objects.get(pk=assignment.pk)
     assert assignment.member_for("surge_instructor") == surge
-    assert assignment.surge_instructor_id == surge.pk
 
     client.post(
         reverse(
@@ -197,7 +193,6 @@ def test_surge_instructor_volunteer_and_retract(
     )
     assignment = DutyAssignment.objects.get(pk=assignment.pk)
     assert assignment.member_for("surge_instructor") is None
-    assert assignment.surge_instructor_id is None
 
 
 @pytest.mark.django_db

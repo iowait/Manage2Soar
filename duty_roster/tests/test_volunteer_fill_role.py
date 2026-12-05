@@ -106,7 +106,6 @@ def test_get_redirects_if_role_already_filled(client, django_user_model):
     filler = _make_user(django_user_model, username="filler", roles=["instructor"])
     assignment = _future_assignment()
     assignment.assign("instructor", filler)
-    assignment.save(update_fields=["instructor"])
 
     volunteer = _make_user(
         django_user_model, username="volunteer", roles=["instructor"]
@@ -201,7 +200,8 @@ def test_post_assigns_role_for_all_five_roles(
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert getattr(assignment, assign_attr) == user
+    # The position key matches the qualification role for all five.
+    assert assignment.member_for(qual_attr) == user
 
 
 @pytest.mark.django_db
@@ -225,7 +225,6 @@ def test_post_race_condition_guard(client, django_user_model):
 
     # Fill the slot in the DB before `second` submits their POST.
     assignment.assign("instructor", first)
-    assignment.save(update_fields=["instructor"])
 
     client.force_login(second)
     response = client.post(_url(assignment.id, "instructor"))
@@ -365,7 +364,6 @@ def test_post_instructor_rejected_when_user_is_towpilot_flag_off(
     assignment = _future_assignment()
     # User is already the tow pilot.
     assignment.assign("towpilot", user)
-    assignment.save(update_fields=["tow_pilot"])
 
     client.force_login(user)
     response = client.post(_url(assignment.id, "instructor"))
@@ -390,7 +388,6 @@ def test_post_towpilot_rejected_when_user_is_instructor_flag_off(
     assignment = _future_assignment()
     # User is already the instructor.
     assignment.assign("instructor", user)
-    assignment.save(update_fields=["instructor"])
 
     client.force_login(user)
     response = client.post(_url(assignment.id, "tow_pilot"))
@@ -411,7 +408,6 @@ def test_modal_hides_conflicting_instructor_hole_flag_off(client, django_user_mo
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     assignment.assign("towpilot", user)
-    assignment.save(update_fields=["tow_pilot"])
 
     client.force_login(user)
     url = reverse(
@@ -441,7 +437,6 @@ def test_modal_hides_conflicting_towpilot_hole_flag_off(client, django_user_mode
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     assignment.assign("instructor", user)
-    assignment.save(update_fields=["instructor"])
 
     client.force_login(user)
     url = reverse(
@@ -754,7 +749,6 @@ def test_no_volunteerable_holes_when_roles_filled(client, django_user_model):
     instructor = _make_user(django_user_model, username="instr", roles=["instructor"])
     assignment = _future_assignment()
     assignment.assign("instructor", instructor)
-    assignment.save(update_fields=["instructor"])
 
     client.force_login(instructor)
     url = reverse(
@@ -825,7 +819,6 @@ def test_post_does_not_fire_notify_when_concurrent_fill(client, django_user_mode
 
     # Pre-fill the slot so second's POST finds 0 rows
     assignment.assign("instructor", first)
-    assignment.save(update_fields=["instructor"])
 
     client.force_login(second)
     with patch("duty_roster.views.notify_ops_status") as mock_notify:
@@ -917,7 +910,6 @@ def test_post_race_guard_redirects_to_next(client, django_user_model):
     second = _make_user(django_user_model, username="second", roles=["instructor"])
     assignment = _future_assignment()
     assignment.assign("instructor", first)
-    assignment.save(update_fields=["instructor"])
 
     client.force_login(second)
     day_url = _day_detail_url(assignment)

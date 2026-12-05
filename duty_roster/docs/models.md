@@ -87,13 +87,17 @@ erDiagram
         int id PK
         date date
         int airfield FK
-        int duty_officer FK
-        int assistant_duty_officer FK
-        int instructor FK
-        int tow_pilot FK
+        boolean is_scheduled
+        boolean is_confirmed
         text notes
-        datetime created_at
-        datetime updated_at
+    }
+
+    DutyAssignmentRole {
+        int id PK
+        int assignment FK
+        string role_key
+        int member FK
+        int role_definition FK
     }
 
     InstructionSlot {
@@ -282,7 +286,7 @@ Members can request to not be scheduled with specific members. This is treated a
 **Purpose:** Represents the complete duty roster for a single operational day at a specific airfield.
 
 **Key Features:**
-- Assigns all critical roles for operational day (DO, ADO, Instructor, Tow Pilot)
+- Holds the crew for an operational day (one role row per filled roster position)
 - Links to airfield for multi-site operations
 - Related to instruction slots scheduled for that day
 - Central model for daily operations coordination
@@ -290,12 +294,21 @@ Members can request to not be scheduled with specific members. This is treated a
 **Fields:**
 - `date` (Date): The operational date
 - `airfield` (FK to Airfield): The airfield for this assignment
-- `duty_officer` (FK to Member): Assigned Duty Officer
-- `assistant_duty_officer` (FK to Member): Assigned Assistant Duty Officer
-- `instructor` (FK to Member): Assigned Instructor
-- `tow_pilot` (FK to Member): Assigned Tow Pilot
+- `is_scheduled`, `is_confirmed`: scheduled day, or ad-hoc day and whether it is confirmed
 - `notes` (TextField): Additional notes or special instructions
-- `created_at`, `updated_at`: Audit timestamps
+
+**Crew:** the day's crew lives in its role rows (`DutyAssignmentRole`), one per
+filled roster position — built-in (`instructor`, `towpilot`, `duty_officer`,
+`assistant_duty_officer`, `commercial_pilot`, `surge_instructor`,
+`surge_towpilot`) or added by the club. Use the model's crew API:
+- `member_for(key)`, `member_id_for(key)`, `crew()` (`{key: member}`),
+  `holds(member, key=None)` — read; prefetch `role_rows__member` for lists.
+- `assign(key, member)` — set or (with `None`) empty a position.
+- `claim(key, member, unless_holding=())` — fill an empty position; exactly
+  one of several simultaneous claims wins.
+- `DutyAssignment.objects.create(date=..., crew={"towpilot": member})`.
+
+In templates, `assignment.crew.towpilot`.
 
 **Constraints:**
 - `unique_together`: One assignment per date/airfield combination

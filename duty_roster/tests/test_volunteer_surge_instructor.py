@@ -221,7 +221,6 @@ def test_get_redirects_if_surge_already_assigned_by_other(client, django_user_mo
 
     assignment = _make_assignment(primary, date_offset=63)
     assignment.assign("surge_instructor", existing_surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(volunteer)
     url = reverse(
@@ -244,7 +243,6 @@ def test_get_redirects_with_info_if_user_is_already_the_surge(
 
     assignment = _make_assignment(primary, date_offset=64)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(surge)
     url = reverse(
@@ -393,7 +391,6 @@ def test_post_already_assigned_does_not_overwrite(client, django_user_model):
     assignment = _make_assignment(primary, date_offset=69)
     # Simulate first volunteer already assigned before late_volunteer POSTs
     assignment.assign("surge_instructor", first_volunteer)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(late_volunteer)
     url = reverse(
@@ -422,7 +419,6 @@ def test_retract_get_shows_confirmation_page(client, django_user_model):
     surge = _make_member(django_user_model, "ret_get_surge", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=40)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(surge)
     url = reverse(
@@ -445,7 +441,6 @@ def test_retract_post_clears_surge_instructor(client, django_user_model):
     surge = _make_member(django_user_model, "ret_post_surge", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=41)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(surge)
     url = reverse(
@@ -471,7 +466,6 @@ def test_retract_post_forbidden_for_non_owner(client, django_user_model):
     other = _make_member(django_user_model, "ret_forbid_other", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=42)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(other)
     url = reverse(
@@ -580,7 +574,6 @@ def test_notify_primary_returns_true_on_success(django_user_model):
     )
     assignment = _make_assignment(primary, date_offset=80)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
         mock_send.return_value = 1
@@ -634,7 +627,6 @@ def test_notify_primary_returns_false_on_smtp_failure(django_user_model):
     surge = _make_member(django_user_model, "nfp_surge3", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=82)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     with patch("duty_roster.views.send_mail", side_effect=Exception("SMTP error")):
         result = _notify_primary_instructor_surge_filled(assignment)
@@ -674,7 +666,6 @@ def test_notify_instructors_broadcast_includes_site_url(django_user_model):
     )
     assignment = _make_assignment(primary, date_offset=84)
     assignment.assign("surge_instructor", surge)
-    assignment.save(update_fields=["surge_instructor"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
         mock_send.return_value = 1

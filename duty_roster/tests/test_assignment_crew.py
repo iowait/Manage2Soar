@@ -1,10 +1,8 @@
 """A duty day's crew read from and written to its role rows."""
 
-import importlib
 from datetime import date, timedelta
 
 import pytest
-from django.apps import apps as django_apps
 from django.core import mail
 from django.core.management import call_command
 from django.test import override_settings
@@ -14,10 +12,6 @@ from duty_roster.models import DutyAssignment, DutyAssignmentRole, DutyRoleDefin
 from duty_roster.utils.positions import ordered_crew
 from members.models import Member
 from siteconfig.models import MembershipStatus, SiteConfiguration
-
-resync_migration = importlib.import_module(
-    "duty_roster.migrations.0022_resync_assignment_role_rows"
-)
 
 
 @pytest.fixture
@@ -53,15 +47,13 @@ def _rows(assignment):
 
 
 @pytest.mark.django_db
-def test_assign_writes_the_row_and_the_column(config):
+def test_assign_writes_the_row(config):
     tug = _member("tug")
     day = DutyAssignment.objects.create(date=date.today() + timedelta(days=3))
 
     day.assign("towpilot", tug)
     assert _rows(day) == {"towpilot": "tug"}
-    assert day.tow_pilot == tug
     day.refresh_from_db()
-    assert day.tow_pilot_id == tug.pk
     assert day.member_for("towpilot") == tug
     assert day.crew() == {"towpilot": tug}
     assert day.holds(tug) and day.holds(tug, "towpilot")
@@ -70,12 +62,11 @@ def test_assign_writes_the_row_and_the_column(config):
     day.assign("towpilot", None)
     day.refresh_from_db()
     assert _rows(day) == {}
-    assert day.tow_pilot_id is None
     assert day.member_for("towpilot") is None
 
 
 @pytest.mark.django_db
-def test_assign_a_club_position_has_no_column(config):
+def test_assign_a_club_position(config):
     runner = _member("runner")
     day = DutyAssignment.objects.create(date=date.today() + timedelta(days=3))
     day.assign("wing_runner", runner)
@@ -92,7 +83,6 @@ def test_claim_succeeds_once(config):
     assert not DutyAssignment.objects.get(pk=day.pk).claim("duty_officer", second)
     day.refresh_from_db()
     assert day.member_for("duty_officer") == first
-    assert day.duty_officer_id == first.pk
 
 
 @pytest.mark.django_db
@@ -130,41 +120,12 @@ def test_volunteering_creates_the_role_row(client, config):
     client.post(url)
     day.refresh_from_db()
     assert _rows(day) == {"towpilot": "volunteer"}
-    assert day.tow_pilot_id == tug.pk
 
     # A second volunteer is told the position is taken.
     other = _member("late", roles=["towpilot"])
     client.force_login(other)
     client.post(url)
     assert _rows(day) == {"towpilot": "volunteer"}
-
-
-@pytest.mark.django_db
-def test_resync_migration_rebuilds_rows_from_columns(config):
-    cfi, tug, stale = _member("cfi"), _member("tug"), _member("stale")
-    day = DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=3), instructor=cfi, tow_pilot=tug
-    )
-    # Simulate rows that drifted: one missing, one wrong, one left over.
-    DutyAssignmentRole.objects.filter(assignment=day, role_key="instructor").delete()
-    DutyAssignmentRole.objects.filter(assignment=day, role_key="towpilot").update(
-        member=stale
-    )
-    DutyAssignmentRole.objects.create(
-        assignment=day, role_key="duty_officer", member=stale
-    )
-    club_row = DutyAssignmentRole.objects.create(
-        assignment=day, role_key="wing_runner", member=stale
-    )
-
-    resync_migration.resync_role_rows(django_apps, None)
-
-    assert _rows(day) == {
-        "instructor": "cfi",
-        "towpilot": "tug",
-        "wing_runner": "stale",
-    }
-    assert DutyAssignmentRole.objects.filter(pk=club_row.pk).exists()
 
 
 @pytest.mark.django_db

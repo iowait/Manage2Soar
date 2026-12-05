@@ -92,7 +92,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
 
         # After confirmation, the slot is filled.
         assignment.refresh_from_db()
-        assert assignment.instructor is not None
+        assert assignment.member_for("instructor") is not None
 
     def test_modal_volunteer_button_visible_when_flag_off(self):
         """
@@ -136,7 +136,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
         self.page.get_by_role("button", name="Yes, I'll fill this role").click()
 
         assignment.refresh_from_db()
-        assert assignment.instructor is not None
+        assert assignment.member_for("instructor") is not None
 
 
 class TestRosterHomeUnqualified(DjangoPlaywrightTestCase):
@@ -292,4 +292,4 @@ class TestCommercialPilotHoleGate(DjangoPlaywrightTestCase):
         self.page.get_by_role("button", name="Yes, I'll fill this role").click()
 
         assignment.refresh_from_db()
-        assert assignment.commercial_pilot is not None
+        assert assignment.member_for("commercial_pilot") is not None

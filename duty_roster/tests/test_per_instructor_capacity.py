@@ -56,7 +56,6 @@ def _make_assignment(primary, date_offset=60, surge=None):
     a = DutyAssignment.objects.create(date=test_date, crew={"instructor": primary})
     if surge:
         a.assign("surge_instructor", surge)
-        a.save(update_fields=["surge_instructor"])
     return a
 
 

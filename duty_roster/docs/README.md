@@ -35,16 +35,20 @@ erDiagram
     DutyAssignment {
         int id PK
         date date
-        int duty_officer_id FK
-        int assistant_duty_officer_id FK
-        int instructor_id FK
-        int surge_instructor_id FK
-        int tow_pilot_id FK
-        int surge_tow_pilot_id FK
         int location_id FK
         boolean is_scheduled
         boolean is_confirmed
         text notes
+    }
+
+    DutyAssignmentRole {
+        int id PK
+        int assignment_id FK
+        string role_key
+        int member_id FK
+        int role_definition_id FK
+        string legacy_role_key
+        string shift_code
     }
 
     InstructionSlot {

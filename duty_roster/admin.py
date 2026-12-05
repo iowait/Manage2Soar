@@ -126,8 +126,7 @@ class DutyAssignmentAdmin(AdminHelperMixin, admin.ModelAdmin):
         "surge_notified",
         "tow_surge_notified",
     )
-    # The crew is edited as role rows (inline); the old columns are retired.
-    exclude = tuple(DutyAssignment.LEGACY_ROLE_TO_FIELD.values())
+    # The crew is edited as role rows (inline).
     inlines = (DutyAssignmentRoleInline,)
 
     def get_queryset(self, request):

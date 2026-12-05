@@ -51,7 +51,7 @@ class TestDutySwapAutoAccept(DjangoPlaywrightTestCase):
         )
 
         target_date = date.today() + timedelta(days=14)
-        DutyAssignment.objects.create(date=target_date, tow_pilot=requester)
+        DutyAssignment.objects.create(date=target_date, crew={"towpilot": requester})
 
         swap_request = DutySwapRequest.objects.create(
             requester=requester,
@@ -89,7 +89,7 @@ class TestDutySwapAutoAccept(DjangoPlaywrightTestCase):
         assert offer.status == "accepted"
         assert swap_request.status == "fulfilled"
         assert swap_request.accepted_offer_id == offer.id
-        assert assignment.tow_pilot_id == offerer.id
+        assert assignment.member_id_for("towpilot") == offerer.id
 
     def test_swap_offer_stays_pending_until_requester_accepts(self):
         """Submitting a swap offer keeps the request open and offer pending."""
@@ -98,9 +98,7 @@ class TestDutySwapAutoAccept(DjangoPlaywrightTestCase):
 
         # Ensure the offerer has an eligible scheduled date for the swap dropdown.
         DutyAssignment.objects.create(
-            date=proposed_date,
-            tow_pilot=offerer,
-            is_scheduled=True,
+            date=proposed_date, is_scheduled=True, crew={"towpilot": offerer}
         )
 
         self.login(username=offerer.username)

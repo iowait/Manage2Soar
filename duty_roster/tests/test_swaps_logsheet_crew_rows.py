@@ -1,7 +1,6 @@
 """Swaps, logsheet prefill and the generators read and write the crew rows.
 
-Members are put only in role rows, with the old columns empty, to show these
-paths no longer depend on the fixed columns.
+Members are put directly in role rows, the only place the crew is stored.
 """
 
 from datetime import date, timedelta
@@ -101,8 +100,6 @@ def test_swap_moves_both_members_in_the_rows(config):
     bob_assignment = DutyAssignment.objects.get(pk=bob_assignment.pk)
     assert alice_assignment.member_for("duty_officer") == bob
     assert bob_assignment.member_for("duty_officer") == alice
-    assert alice_assignment.duty_officer_id == bob.pk
-    assert bob_assignment.duty_officer_id == alice.pk
 
 
 @pytest.mark.django_db
