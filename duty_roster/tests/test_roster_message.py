@@ -1,7 +1,6 @@
 """Tests for DutyRosterMessage feature (Issue #551).
 
-This module tests the rich HTML roster message functionality that replaces
-the plain-text duty_roster_announcement field in SiteConfiguration.
+This module tests the rich HTML roster message shown on the duty calendar.
 """
 
 import pytest

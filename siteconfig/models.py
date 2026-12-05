@@ -780,15 +780,6 @@ class SiteConfiguration(models.Model):
         ),
     )
 
-    # Duty Roster Announcement (Issue #333) - DEPRECATED as of Issue #551
-    # Use DutyRosterMessage model in duty_roster app instead for rich HTML support
-    duty_roster_announcement = models.TextField(
-        blank=True,
-        default="",
-        help_text="DEPRECATED: Use the new Duty Roster Message editor at /duty_roster/message/edit/ instead. "
-        "This field will be removed in a future release.",
-    )
-
     # Terminology (customizable titles for all roles)
     duty_officer_title = models.CharField(
         max_length=40,
