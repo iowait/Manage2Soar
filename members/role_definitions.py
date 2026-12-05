@@ -104,10 +104,19 @@ OFFICE_BADGE_DEFAULTS = {
     "stats_mongers": (False, "Stats Monger", "bi-graph-up", "bg-secondary"),
 }
 
-# Office groups that grant Django admin (staff) access when a member joins
-# them. This preserves the historical is_staff derivation from office flags.
-STAFF_OFFICE_ROLE_KEYS = frozenset(
-    {"member_managers", "rostermeisters", "webmasters", "secretary", "treasurer"}
+# Built-in groups whose "Admin access" setting starts ticked when a club is
+# first set up (or a built-in group is recreated). These are defaults only:
+# once the group settings exist, admin access is read from the table
+# (members.staff_access) and never from this list.
+DEFAULT_ADMIN_ACCESS_ROLE_KEYS = frozenset(
+    {
+        "instructor_admins",
+        "webmasters",
+        "member_managers",
+        "rostermeisters",
+        "secretary",
+        "treasurer",
+    }
 )
 
 # No flag synchronizes into a Group any more: offices are group membership

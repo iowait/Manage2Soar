@@ -129,10 +129,11 @@ def test_role_cannot_carry_unapproved_permissions(db):
 
 
 @pytest.mark.django_db
-def test_assigning_instructor_grants_admin_access_but_not_instructor_admins(pilot):
+def test_assigning_instructor_grants_neither_admin_access_nor_instructor_admins(pilot):
+    # Admin access comes only from groups with "Admin access" ticked.
     assign_role(pilot, builtin("instructor"))
     pilot.refresh_from_db()
-    assert pilot.is_staff
+    assert not pilot.is_staff
     assert not pilot.groups.filter(name="Instructor Admins").exists()
 
 

@@ -975,9 +975,12 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
             writer.writerow(row)
         return response
 
+    # Admin access (is_staff) is read-only here: it follows the "Admin access"
+    # setting of the member's groups (members.staff_access).
     readonly_fields = (
         "profile_photo_preview",
         "redact_contact",
+        "is_staff",
         "permission_source_summary",
     )
 

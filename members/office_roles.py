@@ -14,7 +14,11 @@ from django.contrib.auth.models import Group
 from django.db import router, transaction
 from django.db.models import Q
 
-from members.role_definitions import OFFICE_FLAG_ROLE_KEYS, STAFF_OFFICE_ROLE_KEYS
+from members.role_definitions import (
+    DEFAULT_ADMIN_ACCESS_ROLE_KEYS,
+    OFFICE_FLAG_ROLE_KEYS,
+)
+from members.staff_access import sync_member_staff_status
 
 
 def office_role_key(flag):
@@ -88,6 +92,7 @@ def ensure_office_group(flag, using=None):
             badge_label=label,
             badge_icon=icon,
             badge_class=css,
+            admin_access=key in DEFAULT_ADMIN_ACCESS_ROLE_KEYS,
         )
     return group
 
@@ -144,19 +149,4 @@ def apply_office_flags(member, changes, *, actor=None):
                 with internal_group_write_scope():
                     member.groups.db_manager(using).remove(group.pk)
     member.clear_office_cache()
-    grant_staff_for_office_groups(member)
-
-
-def grant_staff_for_office_groups(member):
-    """Give admin (staff) access to members of staff-granting office groups.
-
-    Mirrors the historical rule that office flags set ``is_staff``. As before,
-    staff status is only ever granted here, never removed.
-    """
-    if member.is_staff or member.is_superuser or not member.pk:
-        return
-    if STAFF_OFFICE_ROLE_KEYS & member.office_role_keys():
-        type(member).objects.using(member._state.db or "default").filter(
-            pk=member.pk
-        ).update(is_staff=True)
-        member.is_staff = True
+    sync_member_staff_status(member)

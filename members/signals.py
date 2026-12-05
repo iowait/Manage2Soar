@@ -148,26 +148,42 @@ def delete_group_mailing_list(sender, instance, using, **kwargs):
 def refresh_member_office_state(
     sender, instance, action, reverse, model, pk_set, using, **kwargs
 ):
-    """Keep cached office state and staff access in step with group changes."""
+    """Keep cached office state and admin access in step with group changes."""
     if action not in {"post_add", "post_remove", "post_clear"}:
         return
-    if reverse:
-        # group.user_set.add(...): grant staff to the added members.
-        if action == "post_add" and pk_set:
-            from .office_roles import grant_staff_for_office_groups
+    from .staff_access import sync_member_staff_status, sync_staff_status
 
-            for member in Member.objects.using(using).filter(
-                pk__in=pk_set, is_staff=False, is_superuser=False
-            ):
-                grant_staff_for_office_groups(member)
+    if reverse:
+        # group.user_set.add/remove/clear(...): re-check the members affected.
+        if pk_set:
+            sync_staff_status(Member.objects.using(using).filter(pk__in=pk_set))
+        else:
+            sync_staff_status(Member.objects.using(using).filter(is_staff=True))
         return
     if not isinstance(instance, Member):
         return
     instance.clear_office_cache()
-    if action == "post_add":
-        from .office_roles import grant_staff_for_office_groups
+    sync_member_staff_status(instance)
 
-        grant_staff_for_office_groups(instance)
+
+@receiver(post_save, sender=RoleMetadata)
+def refresh_group_admin_access(sender, instance, raw=False, using=None, **kwargs):
+    """Ticking or unticking "Admin access" updates the group's members."""
+    if raw:
+        return
+    from .staff_access import sync_staff_status
+
+    sync_staff_status(Member.objects.using(using).filter(groups=instance.group_id))
+
+
+@receiver(post_delete, sender=RoleMetadata)
+def refresh_admin_access_after_group_settings_removed(
+    sender, instance, using=None, **kwargs
+):
+    """Removing a group's settings removes the admin access they gave."""
+    from .staff_access import sync_staff_status
+
+    sync_staff_status(Member.objects.using(using).filter(is_staff=True))
 
 
 def _deleting_model(origin):

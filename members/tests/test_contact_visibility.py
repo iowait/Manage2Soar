@@ -315,7 +315,8 @@ def test_staff_role_does_not_grant_privileged_contact_visibility(role):
         contact_visibility={"email": "hide"},
     )
 
-    assert viewer.is_staff
+    # Secretary has admin access by default; instructors no longer do.
+    assert viewer.is_staff is (role == "secretary")
     assert not can_view_contact_field(viewer, subject, "email")
 
 

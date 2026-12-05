@@ -237,8 +237,6 @@ def assign_role(member, role, *, actor=None, source="admin", note=""):
                 source=source,
                 note=note,
             )
-            if role.key == "instructor":
-                _grant_instructor_staff(member)
     member.clear_role_cache()
     return created
 
@@ -266,14 +264,6 @@ def remove_role(member, role, *, actor=None, source="admin", note=""):
             )
     member.clear_role_cache()
     return bool(deleted)
-
-
-def _grant_instructor_staff(member):
-    """Instructors have always had admin (staff) access; keep that rule."""
-    if member.is_staff or member.is_superuser:
-        return
-    type(member).objects.filter(pk=member.pk).update(is_staff=True)
-    member.is_staff = True
 
 
 def builtin_role(role_key):
