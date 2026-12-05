@@ -38,7 +38,7 @@ def _make_member(username: str, first: str, last: str) -> Member:
         first_name=first,
         last_name=last,
         membership_status="Full Member",
-        duty_officer=True,
+        roles=["duty_officer"],
         email=f"{username}@example.com",
     )
 

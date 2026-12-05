@@ -57,10 +57,10 @@ def test_limited_member_importer_cannot_import_role_or_privilege_fields():
 
     assert not result.has_errors()
     target.refresh_from_db()
-    assert not target.instructor
+    assert not target.has_role("instructor")
     assert not target.is_staff
-    assert not target.member_manager
-    assert not target.stats_monger
+    assert not target.in_office("member_manager")
+    assert not target.in_office("stats_monger")
 
 
 @pytest.mark.django_db
@@ -149,16 +149,16 @@ def test_superuser_member_import_can_import_role_fields():
 
     resource_class = member_admin.get_import_resource_classes(request)[0]
     imported_fields = set(resource_class().fields)
-    assert {"instructor", "member_manager", "stats_monger"}.issubset(imported_fields)
+    assert {"roles", "offices"}.issubset(imported_fields)
 
-    dataset = Dataset(
-        headers=["id", "username", "instructor", "member_manager", "stats_monger"]
+    dataset = Dataset(headers=["id", "username", "roles", "offices"])
+    dataset.append(
+        (str(target.pk), target.username, "instructor", "member_manager;stats_monger")
     )
-    dataset.append((str(target.pk), target.username, "1", "1", "1"))
     result = resource_class().import_data(dataset, dry_run=False, user=superuser)
 
     assert not result.has_errors()
     target.refresh_from_db()
-    assert target.instructor
-    assert target.member_manager
-    assert target.stats_monger
+    assert target.has_role("instructor")
+    assert target.in_office("member_manager")
+    assert target.in_office("stats_monger")

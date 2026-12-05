@@ -87,7 +87,7 @@ def instructor_member(db, membership_statuses):
         password="testpass123",
         membership_status="Full Member",
         is_active=True,
-        instructor=True,
+        roles=["instructor"],
     )
 
 
@@ -100,7 +100,7 @@ def towpilot_member(db, membership_statuses):
         password="testpass123",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 
@@ -113,7 +113,7 @@ def board_member(db, membership_statuses):
         password="testpass123",
         membership_status="Full Member",
         is_active=True,
-        treasurer=True,
+        offices=["treasurer"],
     )
 
 
@@ -263,7 +263,7 @@ class TestEmailListsAPI:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
         Member.objects.create_user(
             username="noemail_towpilot",
@@ -271,7 +271,7 @@ class TestEmailListsAPI:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            towpilot=True,
+            roles=["towpilot"],
         )
         Member.objects.create_user(
             username="noemail_board",
@@ -279,7 +279,7 @@ class TestEmailListsAPI:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            treasurer=True,  # Board member role
+            offices=["treasurer"],  # Board member role
         )
 
         url = reverse("api_email_lists")
@@ -330,7 +330,7 @@ class TestEmailListsAPI:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
         do = Member.objects.create_user(
             username="custom_do",
@@ -338,7 +338,7 @@ class TestEmailListsAPI:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            duty_officer=True,
+            roles=["duty_officer"],
         )
         regular = Member.objects.create_user(
             username="custom_regular",

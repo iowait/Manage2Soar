@@ -165,7 +165,7 @@ def test_role_manager_permission_manages_every_group(member, other):
 
     service.manager_add_member(other, directors, member)
 
-    assert Member.objects.get(pk=member.pk).director is True
+    assert Member.objects.get(pk=member.pk).in_office("director") is True
 
 
 @pytest.mark.django_db

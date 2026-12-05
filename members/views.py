@@ -29,7 +29,7 @@ from cms.models import HomePageContent
 from members.models import MemberQualification
 from members.office_roles import office_q
 from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
-from members.roles import flag_q, role_q
+from members.roles import flag_q, has_role, role_q
 from members.utils import can_view_contact_field
 from members.utils import can_view_personal_info as can_view_personal_info_fn
 from members.utils import contact_field_visibility, is_privileged_viewer
@@ -76,7 +76,7 @@ def _visiting_pilot_manager(user):
     return bool(
         user.is_authenticated
         and (
-            getattr(user, "duty_officer", False)
+            has_role(user, "duty_officer")
             or getattr(user, "is_staff", False)
             or getattr(user, "is_superuser", False)
         )

@@ -31,7 +31,6 @@ def test_stats_dump_csv_requires_stats_monger_permission(client):
         username="no_stats_access",
         password="pass",
         membership_status="Full Member",
-        stats_monger=False,
         grant_permission=False,
     )
     client.force_login(user)
@@ -49,7 +48,7 @@ def test_stats_monger_flag_is_group_membership_and_grants_stats_export(client):
         username="stats_flag_only",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
         grant_permission=False,
     )
     assert user.groups.filter(name="Stats Mongers").exists()
@@ -64,7 +63,7 @@ def test_stats_dump_csv_get_renders_queue_page(client):
         username="stats_owner_get",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
 
     client.force_login(requester)
@@ -94,7 +93,7 @@ def test_stats_dump_csv_queues_job_and_redirects_to_status(client):
         username="stats_owner",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
 
     client.force_login(requester)
@@ -113,13 +112,13 @@ def test_stats_dump_status_rejects_other_non_superusers(client):
         username="stats_owner_access",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     other = _create_stats_user(
         username="stats_other_access",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     outbox = StatsDumpOutbox.objects.create(requested_by=requester)
 
@@ -135,7 +134,7 @@ def test_stats_dump_status_rejects_non_superuser_when_requested_by_missing(clien
         username="stats_owner_missing_requester",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     outbox = StatsDumpOutbox.objects.create(requested_by=None)
 
@@ -152,7 +151,7 @@ def test_stats_dump_download_returns_file_for_ready_export(client, tmp_path, set
         username="stats_owner_download",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     outbox = StatsDumpOutbox.objects.create(
         requested_by=requester,
@@ -180,7 +179,7 @@ def test_stats_dump_download_redirects_when_not_ready(client):
         username="stats_owner_waiting",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     outbox = StatsDumpOutbox.objects.create(
         requested_by=requester,
@@ -205,7 +204,7 @@ def test_stats_dump_download_rejects_non_superuser_when_requested_by_missing(
         username="stats_owner_download_missing_requester",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     outbox = StatsDumpOutbox.objects.create(
         requested_by=None,
@@ -224,7 +223,7 @@ def test_stats_dump_status_hides_last_error_for_non_superuser(client):
         username="stats_owner_failed_hidden",
         password="pass",
         membership_status="Full Member",
-        stats_monger=True,
+        offices=["stats_monger"],
     )
     outbox = StatsDumpOutbox.objects.create(
         requested_by=requester,
@@ -247,7 +246,6 @@ def test_stats_dump_status_shows_last_error_for_superuser(client):
         username="stats_superuser_failed_visible",
         password="pass",
         membership_status="Full Member",
-        stats_monger=False,
         is_superuser=True,
         grant_permission=False,
     )

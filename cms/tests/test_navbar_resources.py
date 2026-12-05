@@ -182,7 +182,7 @@ def test_safety_officer_links_are_in_resources_not_top_level_safety(
         password="testpass123",
         membership_status="Full Member",
     )
-    user.safety_officer = True
+    user.set_office("safety_officer", True)
     user.save()
     # The navbar gates the safety links on the registered capability, not the
     # legacy safety_officer flag, so grant the permission explicitly (the user
@@ -231,7 +231,7 @@ def test_logsheet_drawer_shows_commercial_ticket_link_for_duty_officer_when_enab
         username="donav",
         password="testpass123",
         membership_status="Full Member",
-        duty_officer=True,
+        roles=["duty_officer"],
     )
 
     client.login(username="donav", password="testpass123")
@@ -268,7 +268,7 @@ def test_logsheet_drawer_hides_commercial_ticket_link_when_feature_disabled(
         username="treasnav",
         password="testpass123",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     client.login(username="treasnav", password="testpass123")

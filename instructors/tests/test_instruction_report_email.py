@@ -44,7 +44,7 @@ def instructor_member(db):
         last_name="Instructor",
         email="john.instructor@example.com",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
         is_active=True,
     )
 
@@ -58,7 +58,7 @@ def second_instructor(db):
         last_name="Trainer",
         email="jane.trainer@example.com",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
         is_active=True,
     )
 
@@ -337,7 +337,7 @@ class TestInstructionReportEmail:
             last_name="Instructor",
             email="other@example.com",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
         from datetime import date

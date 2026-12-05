@@ -14,7 +14,9 @@ def test_retired_redaction_endpoint_does_not_create_notifications(client):
         club_abbreviation="TC",
     )
     rm_member = Member.objects.create(
-        username="rm_member", member_manager=True, membership_status="Full Member"
+        username="rm_member",
+        offices=["member_manager"],
+        membership_status="Full Member",
     )
     member = Member.objects.create(username="user1", membership_status="Full Member")
 
@@ -34,7 +36,7 @@ def test_retired_redaction_endpoint_does_not_duplicate_notifications(client):
         club_abbreviation="TC",
     )
     rm_member = Member.objects.create(
-        username="rm2", member_manager=True, membership_status="Full Member"
+        username="rm2", offices=["member_manager"], membership_status="Full Member"
     )
     member = Member.objects.create(username="user2", membership_status="Full Member")
 

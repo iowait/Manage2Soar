@@ -8,6 +8,8 @@ from django.core.management.base import BaseCommand
 from django.utils.timezone import make_aware
 
 from members.models import Member
+from members.office_roles import apply_office_flags
+from members.roles import assign_role, builtin_role, remove_role
 
 logging.basicConfig(level=logging.DEBUG)
 
@@ -252,14 +254,18 @@ class Command(BaseCommand):
                 member.is_active = False
 
             member.glider_rating = RATING_MAP.get(row.get("rating") or "", "student")
-            member.director = row.get("director")
-            member.treasurer = row.get("treasurer")
-            member.secretary = row.get("secretary")
-            member.webmaster = row.get("webmaster")
-            member.instructor = row.get("instructor")
-            member.towpilot = row.get("towpilot")
-            member.duty_officer = row.get("dutyofficer")
-            member.assistant_duty_officer = row.get("ado")
+            # Offices and duty roles from the legacy columns, written through
+            # the group and role services once the member is saved.
+            office_changes = {
+                office: bool(row.get(office))
+                for office in ("director", "treasurer", "secretary", "webmaster")
+            }
+            role_changes = {
+                "instructor": bool(row.get("instructor")),
+                "towpilot": bool(row.get("towpilot")),
+                "duty_officer": bool(row.get("dutyofficer")),
+                "assistant_duty_officer": bool(row.get("ado")),
+            }
             raw_notes = row.get("private_notes")
             # logger.debug(f"{handle} raw_notes type: {type(raw_notes)} | content: {repr(raw_notes)[:100]}")
 
@@ -299,6 +305,12 @@ class Command(BaseCommand):
                 )
             else:
                 member.save()
+                apply_office_flags(member, office_changes)
+                for role_key, holds in role_changes.items():
+                    if holds:
+                        assign_role(member, builtin_role(role_key))
+                    else:
+                        remove_role(member, builtin_role(role_key))
                 self.stdout.write(f"Imported: {first} {last} ({username})")
             imported += 1
 

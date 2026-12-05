@@ -21,7 +21,7 @@ def safety_officer(db):
         password="testpass123",
         first_name="Safety",
         last_name="Officer",
-        safety_officer=True,
+        offices=["safety_officer"],
         membership_status="Full Member",
     )
     member.user_permissions.add(
@@ -41,7 +41,6 @@ def regular_member(db):
         password="testpass123",
         first_name="Regular",
         last_name="Member",
-        safety_officer=False,
         membership_status="Full Member",
     )
 
@@ -107,7 +106,7 @@ class TestSafetyOfficerRequired:
             username="legacy_safety",
             password="testpass123",
             membership_status="Full Member",
-            safety_officer=True,
+            offices=["safety_officer"],
         )
         assert member.groups.filter(name="Safety Officers").exists()
         client.force_login(member)
@@ -126,7 +125,6 @@ class TestSafetyOfficerRequired:
             username="capability_only",
             password="testpass123",
             membership_status="Full Member",
-            safety_officer=False,
         )
         member.user_permissions.add(
             Permission.objects.get(
@@ -154,7 +152,7 @@ class TestSafetyOfficerRequired:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
 
         # Login

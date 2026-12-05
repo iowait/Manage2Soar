@@ -420,7 +420,7 @@ class TestDutyDelinquentsCommand(TestCase):
         """Test that reports are sent only to active member managers with member_manager=True."""
         # Clear existing member managers to have clean test
         for officer in Member.objects.filter(office_q("member_manager")):
-            officer.member_manager = False
+            officer.set_office("member_manager", False)
             officer.save()
 
         # Create member managers with different statuses
@@ -430,7 +430,7 @@ class TestDutyDelinquentsCommand(TestCase):
             first_name="Active",
             last_name="Manager",
             membership_status="Full Member",
-            member_manager=True,
+            offices=["member_manager"],
             joined_club=timezone.now().date() - timedelta(days=365),
         )
 
@@ -440,7 +440,7 @@ class TestDutyDelinquentsCommand(TestCase):
             first_name="Inactive",
             last_name="Manager",
             membership_status="Inactive",  # Use inactive status
-            member_manager=True,
+            offices=["member_manager"],
             joined_club=timezone.now().date() - timedelta(days=365),
         )
 
@@ -450,7 +450,7 @@ class TestDutyDelinquentsCommand(TestCase):
             first_name="Regular",
             last_name="Member",
             membership_status="Full Member",
-            member_manager=False,  # Not a member manager
+            # Not a member manager
             joined_club=timezone.now().date() - timedelta(days=365),
         )
 
@@ -500,7 +500,7 @@ class TestDutyDelinquentsCommand(TestCase):
             first_name="Club",
             last_name="Treasurer",
             membership_status="Full Member",
-            treasurer=True,  # Mark as treasurer
+            offices=["treasurer"],  # Mark as treasurer
             joined_club=timezone.now().date() - timedelta(days=365),
         )
 

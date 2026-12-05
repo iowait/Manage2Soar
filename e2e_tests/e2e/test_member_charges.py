@@ -34,7 +34,7 @@ class TestAddMemberChargeE2E(DjangoPlaywrightTestCase):
             first_name="Duty",
             last_name="Officer",
         )
-        self.duty_officer.duty_officer = True
+        self.duty_officer.set_role("duty_officer", True)
         self.duty_officer.save()
 
         # Create a member to charge

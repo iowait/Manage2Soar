@@ -58,7 +58,7 @@ class TestLogbookTimeBreakouts(DjangoPlaywrightTestCase):
 
         instructor = self.create_test_member(
             username=f"{pilot_username}_instructor",
-            instructor=True,
+            roles=["instructor"],
             glider_rating="rated",
         )
         return pilot, instructor

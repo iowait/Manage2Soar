@@ -665,7 +665,6 @@ class TestFlightsSyncEligibility:
             first_name="NotTow",
             last_name="Pilot",
             membership_status="Full Member",
-            towpilot=False,
         )
 
     def test_create_rejects_ineligible_pilot(
@@ -1110,14 +1109,14 @@ class TestReferenceDataVisitingAndStatusFlags:
             first_name="V",
             last_name="Instr",
             membership_status="Affiliate Member",
-            instructor=True,
+            roles=["instructor"],
         )
         visiting_tp = User.objects.create_user(
             username="v-tp",
             first_name="V",
             last_name="Tp",
             membership_status="Affiliate Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
         url = reverse("logsheet:api_offline_reference_data")
         data = authenticated_client.get(url).json()
@@ -1163,7 +1162,7 @@ class TestReferenceDataVisitingAndStatusFlags:
             first_name="Former",
             last_name="Instr",
             membership_status=former.name,
-            instructor=True,
+            roles=["instructor"],
         )
         url = reverse("logsheet:api_offline_reference_data")
         data = authenticated_client.get(url).json()
@@ -1192,8 +1191,7 @@ class TestReferenceDataVisitingAndStatusFlags:
             first_name="Act",
             last_name="Instr",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         url = reverse("logsheet:api_offline_reference_data")
         data = authenticated_client.get(url).json()
@@ -1242,14 +1240,14 @@ class TestReferenceDataVisitingAndStatusFlags:
             first_name="InstrStatus",
             last_name="Tp",
             membership_status="Instructor",
-            towpilot=True,
+            roles=["towpilot"],
         )
         instr_only = User.objects.create_user(
             username="instr-status-only",
             first_name="InstrStatus",
             last_name="Only",
             membership_status="Instructor",
-            instructor=True,
+            roles=["instructor"],
         )
         url = reverse("logsheet:api_offline_reference_data")
         data = authenticated_client.get(url).json()
@@ -1293,8 +1291,7 @@ class TestParticipantCombination:
             first_name="Second",
             last_name="Pilot",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
 
     def test_create_rejects_pilot_equal_passenger(

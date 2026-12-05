@@ -29,7 +29,7 @@ def member(db):
 def treasurer(db):
     return Member.objects.create_user(
         username="billing-view-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Full Member",
     )

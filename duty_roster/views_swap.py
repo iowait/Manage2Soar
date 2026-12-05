@@ -324,13 +324,13 @@ def open_swap_requests(request):
 
     # Filter to roles the user is qualified for
     qualified_roles = []
-    if member.instructor:
+    if member.has_role("instructor"):
         qualified_roles.append("INSTRUCTOR")
-    if member.towpilot:
+    if member.has_role("towpilot"):
         qualified_roles.append("TOW")
-    if member.duty_officer:
+    if member.has_role("duty_officer"):
         qualified_roles.append("DO")
-    if member.assistant_duty_officer:
+    if member.has_role("assistant_duty_officer"):
         qualified_roles.append("ADO")
 
     static_open_requests = (
@@ -483,7 +483,7 @@ def _build_volunteer_opportunities(member, today):
         if assignment.is_scheduled:
             if (
                 not assignment.instructor
-                and member.instructor
+                and member.has_role("instructor")
                 # Prevent double-booking: instructors can't also tow the same day
                 and member.id != assignment.tow_pilot_id
             ):
@@ -504,7 +504,7 @@ def _build_volunteer_opportunities(member, today):
                 )
             if (
                 not assignment.tow_pilot
-                and member.towpilot
+                and member.has_role("towpilot")
                 # Prevent double-booking: tow pilots can't also instruct the same day
                 and member.id != assignment.instructor_id
             ):
@@ -523,7 +523,7 @@ def _build_volunteer_opportunities(member, today):
                         "assignment": assignment,
                     }
                 )
-            if not assignment.duty_officer and member.duty_officer:
+            if not assignment.duty_officer and member.has_role("duty_officer"):
                 opportunities.append(
                     {
                         "date": d,
@@ -539,7 +539,9 @@ def _build_volunteer_opportunities(member, today):
                         "assignment": assignment,
                     }
                 )
-            if not assignment.assistant_duty_officer and member.assistant_duty_officer:
+            if not assignment.assistant_duty_officer and member.has_role(
+                "assistant_duty_officer"
+            ):
                 opportunities.append(
                     {
                         "date": d,
@@ -585,7 +587,7 @@ def _build_volunteer_opportunities(member, today):
             assignment.instructor_id is not None
             and assignment.surge_instructor_id is None
             and instruction_counts[d] >= instruction_surge_threshold
-            and member.instructor
+            and member.has_role("instructor")
             and member.id != assignment.instructor_id
         ):
             opportunities.append(
@@ -606,7 +608,7 @@ def _build_volunteer_opportunities(member, today):
             assignment.tow_pilot_id is not None
             and assignment.surge_tow_pilot_id is None
             and tow_counts[d] >= tow_surge_threshold
-            and member.towpilot
+            and member.has_role("towpilot")
             and member.id != assignment.tow_pilot_id
         ):
             opportunities.append(

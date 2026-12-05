@@ -43,7 +43,7 @@ def test_superuser_sees_edit_member_button(client):
 def test_member_manager_sees_edit_member_button(client):
     _ensure_full_member_status()
     subject = _make_member("subject_mm_view")
-    member_manager = _make_member("viewer_member_manager", member_manager=True)
+    member_manager = _make_member("viewer_member_manager", offices=["member_manager"])
 
     client.force_login(member_manager)
     response = client.get(reverse("members:member_view", args=[subject.id]))
@@ -57,7 +57,7 @@ def test_member_manager_sees_edit_member_button(client):
 def test_instructor_does_not_see_edit_member_button(client):
     _ensure_full_member_status()
     subject = _make_member("subject_instructor_view")
-    instructor = _make_member("viewer_instructor", instructor=True)
+    instructor = _make_member("viewer_instructor", roles=["instructor"])
 
     client.force_login(instructor)
     response = client.get(reverse("members:member_view", args=[subject.id]))

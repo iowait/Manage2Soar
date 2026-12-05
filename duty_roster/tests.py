@@ -53,7 +53,7 @@ class DutyDelinquentsDetailViewTests(TestCase):
             first_name="Roster",
             last_name="Meister",
             membership_status="Full Member",
-            rostermeister=True,
+            offices=["rostermeister"],
             joined_club=date.today() - timedelta(days=365),
         )
 
@@ -63,7 +63,7 @@ class DutyDelinquentsDetailViewTests(TestCase):
             first_name="Member",
             last_name="Manager",
             membership_status="Full Member",
-            member_manager=True,
+            offices=["member_manager"],
             joined_club=date.today() - timedelta(days=365),
         )
 
@@ -73,7 +73,7 @@ class DutyDelinquentsDetailViewTests(TestCase):
             first_name="Director",
             last_name="Person",
             membership_status="Full Member",
-            director=True,
+            offices=["director"],
             joined_club=date.today() - timedelta(days=365),
         )
 
@@ -94,8 +94,7 @@ class DutyDelinquentsDetailViewTests(TestCase):
             first_name="Delinquent",
             last_name="Flyer",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
             joined_club=date.today() - timedelta(days=365),
         )
 
@@ -172,7 +171,6 @@ class DutyDelinquentsDetailViewTests(TestCase):
             club_name="Test Club",
             domain_name="test.org",
             club_abbreviation="TC",
-            enable_dynamic_duty_roles=True,
             schedule_instructors=False,
             schedule_tow_pilots=False,
             schedule_duty_officers=False,
@@ -214,7 +212,6 @@ class DutyDelinquentsDetailViewTests(TestCase):
             club_name="Test Club",
             domain_name="test.org",
             club_abbreviation="TC",
-            enable_dynamic_duty_roles=True,
             schedule_instructors=True,
             schedule_tow_pilots=False,
             schedule_duty_officers=False,
@@ -332,7 +329,7 @@ class DutyDelinquentsDetailViewTests(TestCase):
             first_name="Club",
             last_name="Treasurer",
             membership_status="Full Member",
-            treasurer=True,
+            offices=["treasurer"],
             joined_club=date.today() - timedelta(days=365),
         )
 
@@ -569,7 +566,7 @@ class InstructionSlotModelTests(TestCase):
             first_name="Test",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
 
         # Create student
@@ -678,7 +675,7 @@ class InstructionRequestViewTests(TestCase):
             first_name="Test",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         self.instructor.set_password("testpass123")
         self.instructor.save()
@@ -857,7 +854,7 @@ class InstructorManagementViewTests(TestCase):
             first_name="Test",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         self.instructor.set_password("testpass123")
         self.instructor.save()
@@ -974,7 +971,6 @@ class InstructorManagementViewTests(TestCase):
             first_name="Regular",
             last_name="Member",
             membership_status="Full Member",
-            instructor=False,
         )
         regular.set_password("testpass123")
         regular.save()
@@ -998,7 +994,7 @@ class InstructorManagementViewTests(TestCase):
             first_name="Other",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         other_instructor.set_password("testpass123")
         other_instructor.save()
@@ -1088,7 +1084,7 @@ class InstructionRequestEdgeCaseTests(TestCase):
             first_name="Test",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         self.instructor.set_password("testpass123")
         self.instructor.save()
@@ -1246,7 +1242,7 @@ class InstructionRequestEdgeCaseTests(TestCase):
             first_name="Surge",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
 
         future_date = date.today() + timedelta(days=7)
@@ -1287,9 +1283,7 @@ class DutyPreferenceFormTests(TestCase):
             first_name="Tow",
             last_name="Pilot",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=False,
-            duty_officer=False,
+            roles=["towpilot"],
         )
         self.partial_role_member.set_password("testpass123")
         self.partial_role_member.save()
@@ -1301,9 +1295,7 @@ class DutyPreferenceFormTests(TestCase):
             first_name="Full",
             last_name="Role",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=True,
-            duty_officer=True,
+            roles=["towpilot", "instructor", "duty_officer"],
         )
         self.full_role_member.set_password("testpass123")
         self.full_role_member.save()
@@ -1687,10 +1679,7 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
             first_name="Blackout",
             last_name="Roles",
             membership_status="Full Member",
-            instructor=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
-            towpilot=True,
+            roles=["instructor", "duty_officer", "assistant_duty_officer", "towpilot"],
             glider_rating="commercial",
         )
 
@@ -1786,10 +1775,6 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
             last_name="Only",
             membership_status="Full Member",
             glider_rating="commercial",
-            instructor=False,
-            duty_officer=False,
-            assistant_duty_officer=False,
-            towpilot=False,
         )
 
         self.config.schedule_instructors = False
@@ -1860,10 +1845,7 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
             first_name="Instructor",
             last_name="Only",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
-            duty_officer=False,
-            assistant_duty_officer=False,
+            roles=["instructor", "towpilot"],
             glider_rating="none",
         )
 
@@ -1907,7 +1889,6 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.config.schedule_duty_officers = False
         self.config.schedule_assistant_duty_officers = False
         self.config.schedule_commercial_pilots = False
-        self.config.enable_dynamic_duty_roles = True
         self.config.save()
 
         DutyRoleDefinition.objects.create(
@@ -1947,7 +1928,6 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
         self.assertIn("AM Instructor", role_choices["instructor"])
 
     def test_dynamic_mode_hides_commercial_when_not_configured(self):
-        self.config.enable_dynamic_duty_roles = True
         self.config.schedule_commercial_pilots = True
         self.config.schedule_instructors = True
         self.config.save()
@@ -1971,7 +1951,6 @@ class BlackoutRoleChoiceSiteConfigTests(TestCase):
 
     def test_dynamic_role_variant_labels_follow_sort_order(self):
         self.config.schedule_tow_pilots = False
-        self.config.enable_dynamic_duty_roles = True
         self.config.save()
 
         DutyRoleDefinition.objects.create(

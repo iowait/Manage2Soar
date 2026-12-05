@@ -100,10 +100,12 @@ def validate_member_for_role(
 
     # Field-specific role requirement.
     if field_name == "instructor":
-        if not (member.instructor or member.membership_status == "Instructor"):
+        if not (
+            member.has_role("instructor") or member.membership_status == "Instructor"
+        ):
             return f"{member} is not qualified as an instructor."
     elif field_name == "tow_pilot":
-        if not member.towpilot:
+        if not member.has_role("towpilot"):
             return f"{member} is not qualified as a tow pilot."
 
     # Status-based eligibility.

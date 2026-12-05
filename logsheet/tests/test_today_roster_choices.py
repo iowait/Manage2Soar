@@ -437,14 +437,14 @@ def test_visiting_disabled_blocks_eligible_visiting_participants_in_every_role(
         first_name="Visiting",
         last_name="Instructor",
         membership_status="Affiliate Member",
-        instructor=True,
+        roles=["instructor"],
     )
     visiting_towpilot = User.objects.create_user(
         username="visiting-towpilot",
         first_name="Visiting",
         last_name="TowPilot",
         membership_status="Affiliate Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
     visiting_passenger = User.objects.create_user(
         username="visiting-passenger",
@@ -670,7 +670,7 @@ def test_existing_assignment_retained_when_role_flag_removed(
         first_name="Removed",
         last_name="Instructor",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     instructor_flight = Flight.objects.create(
         logsheet=logsheet,
@@ -678,8 +678,7 @@ def test_existing_assignment_retained_when_role_flag_removed(
         instructor=removed_instructor,
         glider=glider,
     )
-    removed_instructor.instructor = False
-    removed_instructor.save(update_fields=["instructor"])
+    removed_instructor.set_role("instructor", False)
 
     instructor_form = FlightForm(instance=instructor_flight, logsheet=logsheet)
     assert removed_instructor.pk in instructor_form.fields[
@@ -695,7 +694,7 @@ def test_existing_assignment_retained_when_role_flag_removed(
         first_name="Removed",
         last_name="TowPilot",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
     towpilot_flight = Flight.objects.create(
         logsheet=logsheet,
@@ -703,8 +702,7 @@ def test_existing_assignment_retained_when_role_flag_removed(
         tow_pilot=removed_towpilot,
         glider=glider,
     )
-    removed_towpilot.towpilot = False
-    removed_towpilot.save(update_fields=["towpilot"])
+    removed_towpilot.set_role("towpilot", False)
 
     towpilot_form = FlightForm(instance=towpilot_flight, logsheet=logsheet)
     assert removed_towpilot.pk in towpilot_form.fields[
@@ -721,8 +719,6 @@ def test_existing_assignment_retained_when_role_flag_removed(
         first_name="Unqualified",
         last_name="Member",
         membership_status="Full Member",
-        instructor=False,
-        towpilot=False,
     )
     assert unqualified.pk not in instructor_form.fields[
         "instructor"
@@ -776,14 +772,14 @@ def test_initial_value_does_not_make_disallowed_member_selectable(
         first_name="Disallowed",
         last_name="TowPilot",
         membership_status="Affiliate Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
     eligible_towpilot = User.objects.create_user(
         username="eligible-towpilot",
         first_name="Eligible",
         last_name="TowPilot",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
     # Mirrors add_flight's initial={"tow_pilot": logsheet.tow_pilot_id}.

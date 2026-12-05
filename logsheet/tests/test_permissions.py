@@ -37,21 +37,21 @@ class TestLogsheetPermissions(TestCase):
         self.treasurer = Member.objects.create_user(
             username="treasurer",
             email="treasurer@test.com",
-            treasurer=True,
+            offices=["treasurer"],
             membership_status="Full Member",
         )
 
         self.webmaster = Member.objects.create_user(
             username="webmaster",
             email="webmaster@test.com",
-            webmaster=True,
+            offices=["webmaster"],
             membership_status="Full Member",
         )
 
         self.duty_officer = Member.objects.create_user(
             username="dutyofficer",
             email="do@test.com",
-            duty_officer=True,
+            roles=["duty_officer"],
             membership_status="Full Member",
         )
 
@@ -254,9 +254,8 @@ class TestLogsheetPermissions(TestCase):
         multi_role_user = Member.objects.create_user(
             username="multirole",
             email="multi@test.com",
-            treasurer=True,
-            webmaster=True,
-            duty_officer=True,
+            roles=["duty_officer"],
+            offices=["treasurer", "webmaster"],
             membership_status="Full Member",
         )
 

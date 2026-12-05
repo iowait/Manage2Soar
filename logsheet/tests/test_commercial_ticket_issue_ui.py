@@ -43,7 +43,11 @@ def test_issue_ticket_view_allows_configured_roles(
         club_abbreviation="TC",
         commercial_rides_enabled=True,
     )
-    kwargs = {role_field: True}
+    kwargs = (
+        {"roles": [role_field]}
+        if role_field == "duty_officer"
+        else {"offices": [role_field]}
+    )
     user = django_user_model.objects.create_user(
         username=f"role_{role_field}",
         password="testpass123",
@@ -73,7 +77,7 @@ def test_issue_ticket_post_creates_available_ticket_with_entered_by(
         password="testpass123",
         email="treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     client.force_login(user)
@@ -110,7 +114,7 @@ def test_issue_ticket_post_auto_numbers_sequentially(client, django_user_model):
         password="testpass123",
         email="dutyofficer@example.com",
         membership_status="Full Member",
-        duty_officer=True,
+        roles=["duty_officer"],
     )
 
     CommercialTicket.objects.create(ticket_number="T-000009")
@@ -164,7 +168,11 @@ def test_commercial_ticket_register_allows_configured_roles(
         club_abbreviation="TC",
         commercial_rides_enabled=True,
     )
-    kwargs = {role_field: True}
+    kwargs = (
+        {"roles": [role_field]}
+        if role_field == "duty_officer"
+        else {"offices": [role_field]}
+    )
     user = django_user_model.objects.create_user(
         username=f"register_role_{role_field}",
         password="testpass123",
@@ -194,7 +202,7 @@ def test_commercial_ticket_register_redirects_when_feature_disabled(
         password="testpass123",
         email="register-treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     client.force_login(user)
@@ -219,7 +227,7 @@ def test_issue_ticket_post_handles_allocation_validation_error(
         password="testpass123",
         email="error-treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     def _raise_allocation_error(**_kwargs):
@@ -257,7 +265,7 @@ def test_commercial_ticket_register_paginates_results(client, django_user_model)
         password="testpass123",
         email="pagination-treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     for i in range(55):
@@ -286,7 +294,7 @@ def test_commercial_ticket_register_renders_entered_at_and_blank_amount(
         password="testpass123",
         email="render-duty-officer@example.com",
         membership_status="Full Member",
-        duty_officer=True,
+        roles=["duty_officer"],
     )
     ticket = CommercialTicket.objects.create(ticket_number="T-000111", amount_paid=None)
 
@@ -312,7 +320,7 @@ def test_issue_ticket_page_renders_zero_amount_values(client, django_user_model)
         password="testpass123",
         email="zero-amount@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
     CommercialTicket.objects.create(ticket_number="T-000222", amount_paid="0.00")
 
@@ -338,7 +346,7 @@ def test_commercial_ticket_register_renders_zero_amount_values(
         password="testpass123",
         email="zero-register@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
     CommercialTicket.objects.create(ticket_number="T-000223", amount_paid="0.00")
 
@@ -364,7 +372,7 @@ def test_commercial_ticket_register_avoids_extra_queries_for_flight_logsheet(
         password="testpass123",
         email="register-prefetch@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
     airfield = Airfield.objects.create(identifier="KPRG", name="PRG Field")
     glider = Glider.objects.create(
@@ -463,7 +471,7 @@ def test_commercial_ticket_detail_view_renders_ticket_fields(client, django_user
         password="testpass123",
         email="detail-treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
     ticket = CommercialTicket.objects.create(
         ticket_number="T-300002",
@@ -495,7 +503,7 @@ def test_edit_commercial_ticket_allows_available_only(client, django_user_model)
         password="testpass123",
         email="edit-treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
     available_ticket = CommercialTicket.objects.create(ticket_number="T-300003")
     redeemed_ticket = CommercialTicket.objects.create(ticket_number="T-300004")
@@ -563,7 +571,7 @@ def test_register_and_issue_tables_show_gift_certificate_indicator(
         password="testpass123",
         email="gift-treasurer@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
     CommercialTicket.objects.create(
         ticket_number="T-300005",
@@ -595,7 +603,7 @@ def test_register_and_detail_show_reserved_pending_label(client, django_user_mod
         password="testpass123",
         email="pending-label@example.com",
         membership_status="Full Member",
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     airfield = Airfield.objects.create(identifier="KPND", name="Pending Field")

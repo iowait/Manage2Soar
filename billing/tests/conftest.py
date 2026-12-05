@@ -65,7 +65,7 @@ def books_started(enable_club_accounting):
 
     actor = Member.objects.create_user(
         username="books-setup",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Full Member",
     )

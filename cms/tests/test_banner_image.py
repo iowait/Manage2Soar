@@ -105,7 +105,7 @@ class CreatePageBannerFormTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
     def test_create_get_shows_banner_field(self):
@@ -155,7 +155,7 @@ class EditPageBannerFormTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
     def test_edit_get_shows_banner_field(self):

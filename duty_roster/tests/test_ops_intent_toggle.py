@@ -43,7 +43,7 @@ def test_ops_intent_toggle_sends_member_flight_intent_email_for_club_single(
         django_user_model,
         username="inst1",
         email="inst1@example.com",
-        instructor=True,
+        roles=["instructor"],
         first_name="Ivy",
         last_name="Instructor",
     )
@@ -92,7 +92,7 @@ def test_ops_intent_toggle_does_not_notify_for_private_only_intent(
         django_user_model,
         username="inst2",
         email="inst2@example.com",
-        instructor=True,
+        roles=["instructor"],
     )
 
     ops_day = date.today() + timedelta(days=8)
@@ -133,7 +133,7 @@ def test_ops_intent_toggle_blocks_new_intent_when_instruction_request_exists(
         django_user_model,
         username="inst3",
         email="inst3@example.com",
-        instructor=True,
+        roles=["instructor"],
     )
 
     ops_day = date.today() + timedelta(days=9)

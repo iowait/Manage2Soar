@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 
+from members.office_roles import in_office
 from members.utils.membership import is_active_member
 
 BILLING_PERMISSION = "billing.can_manage_billing"
@@ -14,7 +15,7 @@ def has_billing_access(actor):
     return bool(
         actor.is_superuser
         or actor.has_perm(BILLING_PERMISSION)
-        or getattr(actor, "treasurer", False)
+        or in_office(actor, "treasurer")
     )
 
 

@@ -76,7 +76,7 @@ def test_page_admin_readonly_promotion_fields_for_non_webmaster():
         password="testpass123",
         membership_status="Full Member",
     )
-    director.director = True
+    director.set_office("director", True)
     director.save()
     request.user = director
 
@@ -97,7 +97,7 @@ def test_page_admin_promotion_fields_editable_for_webmaster():
         password="testpass123",
         membership_status="Full Member",
     )
-    webmaster.webmaster = True
+    webmaster.set_office("webmaster", True)
     webmaster.save()
     request.user = webmaster
 

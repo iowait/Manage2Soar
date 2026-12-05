@@ -33,13 +33,12 @@ from utils.url_helpers import get_canonical_url
 # ---------------------------------------------------------------------------
 
 
-def _make_member(django_user_model, username, instructor=False, **extra):
+def _make_member(django_user_model, username, **extra):
     extra.setdefault("email", f"{username}@example.com")
     return django_user_model.objects.create_user(
         username=username,
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
         **extra,
     )
 
@@ -81,8 +80,8 @@ def _make_site_config():
 def test_get_shows_confirmation_page_for_instructor(client, django_user_model):
     """An authenticated instructor GETting the URL sees the confirmation page."""
     _make_site_config()
-    primary = _make_member(django_user_model, "vol_primary1", instructor=True)
-    volunteer = _make_member(django_user_model, "vol_instr1", instructor=True)
+    primary = _make_member(django_user_model, "vol_primary1", roles=["instructor"])
+    volunteer = _make_member(django_user_model, "vol_instr1", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=60)
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -103,8 +102,8 @@ def test_get_shows_confirmation_page_for_instructor(client, django_user_model):
 def test_get_confirmation_page_shows_date_and_student_count(client, django_user_model):
     """The confirmation page renders the assignment date and accepted student count."""
     _make_site_config()
-    primary = _make_member(django_user_model, "vol_primary2", instructor=True)
-    volunteer = _make_member(django_user_model, "vol_instr2", instructor=True)
+    primary = _make_member(django_user_model, "vol_primary2", roles=["instructor"])
+    volunteer = _make_member(django_user_model, "vol_instr2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=61)
     _make_accepted_students(django_user_model, assignment, count=3)
 
@@ -127,8 +126,8 @@ def test_get_confirmation_page_shows_date_and_student_count(client, django_user_
 @pytest.mark.django_db
 def test_get_rejected_for_non_instructor(client, django_user_model):
     """A non-instructor member GETting the URL is redirected with an error message."""
-    primary = _make_member(django_user_model, "vol_primary3", instructor=True)
-    non_instr = _make_member(django_user_model, "vol_noninstr3", instructor=False)
+    primary = _make_member(django_user_model, "vol_primary3", roles=["instructor"])
+    non_instr = _make_member(django_user_model, "vol_noninstr3")
     assignment = _make_assignment(primary, date_offset=62)
 
     client.force_login(non_instr)
@@ -145,8 +144,10 @@ def test_get_rejected_for_non_instructor(client, django_user_model):
 @pytest.mark.django_db
 def test_get_rejected_for_past_duty_day(client, django_user_model):
     """An instructor volunteering for a past day is redirected with an error message."""
-    primary = _make_member(django_user_model, "vol_primary_past", instructor=True)
-    volunteer = _make_member(django_user_model, "vol_volunteer_past", instructor=True)
+    primary = _make_member(django_user_model, "vol_primary_past", roles=["instructor"])
+    volunteer = _make_member(
+        django_user_model, "vol_volunteer_past", roles=["instructor"]
+    )
     # Create assignment in the past
     past_assignment = DutyAssignment.objects.create(
         date=date.today() - timedelta(days=1),
@@ -170,7 +171,7 @@ def test_get_rejected_for_past_duty_day(client, django_user_model):
 @pytest.mark.django_db
 def test_get_rejected_when_no_primary_instructor(client, django_user_model):
     """Volunteering is rejected when no primary instructor is assigned (surge not needed)."""
-    volunteer = _make_member(django_user_model, "vol_noprimary", instructor=True)
+    volunteer = _make_member(django_user_model, "vol_noprimary", roles=["instructor"])
     # Assignment with no primary instructor set
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=10),
@@ -192,7 +193,7 @@ def test_get_rejected_when_no_primary_instructor(client, django_user_model):
 @pytest.mark.django_db
 def test_get_rejected_when_volunteer_is_the_primary(client, django_user_model):
     """The primary instructor cannot volunteer as their own surge instructor."""
-    primary = _make_member(django_user_model, "vol_selfprimary", instructor=True)
+    primary = _make_member(django_user_model, "vol_selfprimary", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=11)
 
     client.force_login(primary)
@@ -211,9 +212,11 @@ def test_get_rejected_when_volunteer_is_the_primary(client, django_user_model):
 @pytest.mark.django_db
 def test_get_redirects_if_surge_already_assigned_by_other(client, django_user_model):
     """If a surge instructor is already assigned, GET shows an informational redirect."""
-    primary = _make_member(django_user_model, "vol_primary4", instructor=True)
-    existing_surge = _make_member(django_user_model, "vol_existing4", instructor=True)
-    volunteer = _make_member(django_user_model, "vol_late4", instructor=True)
+    primary = _make_member(django_user_model, "vol_primary4", roles=["instructor"])
+    existing_surge = _make_member(
+        django_user_model, "vol_existing4", roles=["instructor"]
+    )
+    volunteer = _make_member(django_user_model, "vol_late4", roles=["instructor"])
 
     assignment = _make_assignment(primary, date_offset=63)
     assignment.surge_instructor = existing_surge
@@ -235,8 +238,8 @@ def test_get_redirects_with_info_if_user_is_already_the_surge(
 ):
     """If the requesting user is already the surge instructor, GET shows a
     friendly info message and redirects."""
-    primary = _make_member(django_user_model, "vol_primary5", instructor=True)
-    surge = _make_member(django_user_model, "vol_surge5", instructor=True)
+    primary = _make_member(django_user_model, "vol_primary5", roles=["instructor"])
+    surge = _make_member(django_user_model, "vol_surge5", roles=["instructor"])
 
     assignment = _make_assignment(primary, date_offset=64)
     assignment.surge_instructor = surge
@@ -262,9 +265,12 @@ def test_post_assigns_surge_instructor(client, django_user_model):
     """A valid POST assigns the volunteering instructor as surge_instructor."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "vol_post_primary1", instructor=True, email="prim1@sky.org"
+        django_user_model,
+        "vol_post_primary1",
+        roles=["instructor"],
+        email="prim1@sky.org",
     )
-    volunteer = _make_member(django_user_model, "vol_post_instr1", instructor=True)
+    volunteer = _make_member(django_user_model, "vol_post_instr1", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=65)
 
     client.force_login(volunteer)
@@ -286,9 +292,12 @@ def test_post_redirects_to_duty_calendar(client, django_user_model):
     """A successful POST redirects to the duty calendar."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "vol_post_primary2", instructor=True, email="prim2@sky.org"
+        django_user_model,
+        "vol_post_primary2",
+        roles=["instructor"],
+        email="prim2@sky.org",
     )
-    volunteer = _make_member(django_user_model, "vol_post_instr2", instructor=True)
+    volunteer = _make_member(django_user_model, "vol_post_instr2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=66)
 
     client.force_login(volunteer)
@@ -311,10 +320,10 @@ def test_post_notifies_primary_instructor_by_email(client, django_user_model):
     primary = _make_member(
         django_user_model,
         "vol_post_primary3",
-        instructor=True,
+        roles=["instructor"],
         email="primary3@sky.org",
     )
-    volunteer = _make_member(django_user_model, "vol_post_instr3", instructor=True)
+    volunteer = _make_member(django_user_model, "vol_post_instr3", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=67)
 
     client.force_login(volunteer)
@@ -348,8 +357,8 @@ def test_post_notifies_primary_instructor_by_email(client, django_user_model):
 @pytest.mark.django_db
 def test_post_non_instructor_is_rejected(client, django_user_model):
     """A POST from a non-instructor is rejected and surge_instructor stays unset."""
-    primary = _make_member(django_user_model, "vol_post_primary4", instructor=True)
-    non_instr = _make_member(django_user_model, "vol_post_noninstr4", instructor=False)
+    primary = _make_member(django_user_model, "vol_post_primary4", roles=["instructor"])
+    non_instr = _make_member(django_user_model, "vol_post_noninstr4")
     assignment = _make_assignment(primary, date_offset=68)
 
     client.force_login(non_instr)
@@ -372,10 +381,14 @@ def test_post_already_assigned_does_not_overwrite(client, django_user_model):
     the late POST is a no-op — the existing surge instructor is not overwritten."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "vol_race_primary", instructor=True, email="rp@sky.org"
+        django_user_model, "vol_race_primary", roles=["instructor"], email="rp@sky.org"
     )
-    first_volunteer = _make_member(django_user_model, "vol_race_first", instructor=True)
-    late_volunteer = _make_member(django_user_model, "vol_race_late", instructor=True)
+    first_volunteer = _make_member(
+        django_user_model, "vol_race_first", roles=["instructor"]
+    )
+    late_volunteer = _make_member(
+        django_user_model, "vol_race_late", roles=["instructor"]
+    )
     assignment = _make_assignment(primary, date_offset=69)
     # Simulate first volunteer already assigned before late_volunteer POSTs
     assignment.surge_instructor = first_volunteer
@@ -404,8 +417,8 @@ def test_post_already_assigned_does_not_overwrite(client, django_user_model):
 @pytest.mark.django_db
 def test_retract_get_shows_confirmation_page(client, django_user_model):
     """Assigned surge instructor GETs retraction confirmation page."""
-    primary = _make_member(django_user_model, "ret_get_primary", instructor=True)
-    surge = _make_member(django_user_model, "ret_get_surge", instructor=True)
+    primary = _make_member(django_user_model, "ret_get_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "ret_get_surge", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=40)
     assignment.surge_instructor = surge
     assignment.save(update_fields=["surge_instructor"])
@@ -426,9 +439,9 @@ def test_retract_post_clears_surge_instructor(client, django_user_model):
     """Assigned surge instructor can retract their own offer."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "ret_post_primary", instructor=True, email="rp@sky.org"
+        django_user_model, "ret_post_primary", roles=["instructor"], email="rp@sky.org"
     )
-    surge = _make_member(django_user_model, "ret_post_surge", instructor=True)
+    surge = _make_member(django_user_model, "ret_post_surge", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=41)
     assignment.surge_instructor = surge
     assignment.save(update_fields=["surge_instructor"])
@@ -450,9 +463,11 @@ def test_retract_post_clears_surge_instructor(client, django_user_model):
 @pytest.mark.django_db
 def test_retract_post_forbidden_for_non_owner(client, django_user_model):
     """Only the current surge instructor can retract the offer."""
-    primary = _make_member(django_user_model, "ret_forbid_primary", instructor=True)
-    surge = _make_member(django_user_model, "ret_forbid_surge", instructor=True)
-    other = _make_member(django_user_model, "ret_forbid_other", instructor=True)
+    primary = _make_member(
+        django_user_model, "ret_forbid_primary", roles=["instructor"]
+    )
+    surge = _make_member(django_user_model, "ret_forbid_surge", roles=["instructor"])
+    other = _make_member(django_user_model, "ret_forbid_other", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=42)
     assignment.surge_instructor = surge
     assignment.save(update_fields=["surge_instructor"])
@@ -472,8 +487,8 @@ def test_retract_post_forbidden_for_non_owner(client, django_user_model):
 @pytest.mark.django_db
 def test_retract_post_rejected_for_past_day(client, django_user_model):
     """Cannot retract a surge offer for a past day."""
-    primary = _make_member(django_user_model, "ret_past_primary", instructor=True)
-    surge = _make_member(django_user_model, "ret_past_surge", instructor=True)
+    primary = _make_member(django_user_model, "ret_past_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "ret_past_surge", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() - timedelta(days=1),
         instructor=primary,
@@ -500,7 +515,7 @@ def test_retract_post_rejected_for_past_day(client, django_user_model):
 @pytest.mark.django_db
 def test_unauthenticated_get_redirects_to_login(client, django_user_model):
     """Unauthenticated GET redirects to the login page."""
-    primary = _make_member(django_user_model, "vol_anon_p", instructor=True)
+    primary = _make_member(django_user_model, "vol_anon_p", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=70)
 
     url = reverse(
@@ -516,7 +531,7 @@ def test_unauthenticated_get_redirects_to_login(client, django_user_model):
 @pytest.mark.django_db
 def test_unauthenticated_post_redirects_to_login(client, django_user_model):
     """Unauthenticated POST redirects to the login page."""
-    primary = _make_member(django_user_model, "vol_anon_p2", instructor=True)
+    primary = _make_member(django_user_model, "vol_anon_p2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=71)
 
     url = reverse(
@@ -532,7 +547,7 @@ def test_unauthenticated_post_redirects_to_login(client, django_user_model):
 @pytest.mark.django_db
 def test_invalid_assignment_id_returns_404(client, django_user_model):
     """Nonexistent assignment_id returns 404."""
-    volunteer = _make_member(django_user_model, "vol_404", instructor=True)
+    volunteer = _make_member(django_user_model, "vol_404", roles=["instructor"])
     client.force_login(volunteer)
 
     url = reverse(
@@ -554,12 +569,12 @@ def test_notify_primary_returns_true_on_success(django_user_model):
     """Helper returns True and sends HTML email to primary instructor on success."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "nfp_primary", instructor=True, email="nfp@sky.org"
+        django_user_model, "nfp_primary", roles=["instructor"], email="nfp@sky.org"
     )
     surge = _make_member(
         django_user_model,
         "nfp_surge",
-        instructor=True,
+        roles=["instructor"],
         first_name="Alice",
         last_name="Flyer",
     )
@@ -594,9 +609,9 @@ def test_notify_primary_returns_false_when_primary_has_no_email(django_user_mode
         email="",  # no email
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
-    surge = _make_member(django_user_model, "nfp_surge2", instructor=True)
+    surge = _make_member(django_user_model, "nfp_surge2", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=81),
         instructor=primary,
@@ -615,9 +630,9 @@ def test_notify_primary_returns_false_on_smtp_failure(django_user_model):
     """Helper returns False when send_mail raises an exception."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "nfp_smtp", instructor=True, email="smtp@sky.org"
+        django_user_model, "nfp_smtp", roles=["instructor"], email="smtp@sky.org"
     )
-    surge = _make_member(django_user_model, "nfp_surge3", instructor=True)
+    surge = _make_member(django_user_model, "nfp_surge3", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=82)
     assignment.surge_instructor = surge
     assignment.save(update_fields=["surge_instructor"])
@@ -633,7 +648,7 @@ def test_notify_primary_returns_false_when_no_surge_instructor(django_user_model
     """Helper returns False without sending if surge_instructor is not yet set."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "nfp_nosurge", instructor=True, email="nosurge@sky.org"
+        django_user_model, "nfp_nosurge", roles=["instructor"], email="nosurge@sky.org"
     )
     assignment = _make_assignment(primary, date_offset=83)
     # Do NOT assign surge_instructor
@@ -650,10 +665,13 @@ def test_notify_instructors_broadcast_includes_site_url(django_user_model):
     """Broadcast email includes canonical site_url in rendered text body."""
     _make_site_config()
     primary = _make_member(
-        django_user_model, "nb_primary", instructor=True, email="nb_primary@sky.org"
+        django_user_model,
+        "nb_primary",
+        roles=["instructor"],
+        email="nb_primary@sky.org",
     )
     surge = _make_member(
-        django_user_model, "nb_surge", instructor=True, email="nb_surge@sky.org"
+        django_user_model, "nb_surge", roles=["instructor"], email="nb_surge@sky.org"
     )
     assignment = _make_assignment(primary, date_offset=84)
     assignment.surge_instructor = surge
@@ -680,7 +698,7 @@ def test_notify_instructors_broadcast_includes_site_url(django_user_model):
 def test_alert_email_context_includes_volunteer_url(django_user_model):
     """The surge alert email is sent with a context that includes the volunteer URL."""
     _make_site_config()
-    primary = _make_member(django_user_model, "vurl_primary", instructor=True)
+    primary = _make_member(django_user_model, "vurl_primary", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=90),
         instructor=primary,
@@ -707,10 +725,10 @@ def test_notify_primary_withdrawn_returns_true_on_success(django_user_model):
     primary = _make_member(
         django_user_model,
         "nfw_primary",
-        instructor=True,
+        roles=["instructor"],
         email="nfw_primary@sky.org",
     )
-    withdrawn = _make_member(django_user_model, "nfw_withdrawn", instructor=True)
+    withdrawn = _make_member(django_user_model, "nfw_withdrawn", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=95)
 
     with patch("duty_roster.views.send_mail") as mock_send:

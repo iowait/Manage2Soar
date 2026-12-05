@@ -86,7 +86,6 @@ def test_get_role_title_dynamic_role_uses_display_name_when_enabled():
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     DutyRoleDefinition.objects.create(
         site_configuration=config,
@@ -104,7 +103,6 @@ def test_get_role_title_dynamic_role_prefers_legacy_terminology_mapping():
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
         towpilot_title="Tug Driver",
     )
     DutyRoleDefinition.objects.create(

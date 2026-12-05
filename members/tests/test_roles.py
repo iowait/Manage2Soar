@@ -67,11 +67,11 @@ def test_assign_and_remove_role_with_history(pilot):
     towpilot = builtin("towpilot")
     assert assign_role(pilot, towpilot, actor=pilot) is True
     assert assign_role(pilot, towpilot) is False
-    assert pilot.towpilot is True
+    assert pilot.has_role("towpilot") is True
     assert Member.objects.filter(role_q("towpilot"), pk=pilot.pk).exists()
 
     assert remove_role(pilot, towpilot) is True
-    assert Member.objects.get(pk=pilot.pk).towpilot is False
+    assert Member.objects.get(pk=pilot.pk).has_role("towpilot") is False
     actions = list(
         RoleAssignmentEvent.objects.filter(member=pilot).values_list(
             "action", flat=True
@@ -87,7 +87,7 @@ def test_lapsed_required_rating_makes_holder_not_eligible(pilot, cfig):
     assign_role(pilot, instructor)
 
     pilot = Member.objects.get(pk=pilot.pk)
-    assert pilot.instructor is False
+    assert pilot.has_role("instructor") is False
     assert [r.code for r in missing_ratings(pilot, "instructor")] == ["CFI-G"]
     assert RoleAssignment.objects.filter(member=pilot, role=instructor).exists()
 
@@ -97,7 +97,7 @@ def test_lapsed_required_rating_makes_holder_not_eligible(pilot, cfig):
         expiration_date=timezone.localdate() + timedelta(days=1),
     )
     pilot = Member.objects.get(pk=pilot.pk)
-    assert pilot.instructor is True
+    assert pilot.has_role("instructor") is True
     assert Member.objects.filter(role_q("instructor"), pk=pilot.pk).exists()
     tomorrow_plus = timezone.localdate() + timedelta(days=2)
     assert not has_role(pilot, "instructor", on_date=tomorrow_plus)
@@ -105,7 +105,7 @@ def test_lapsed_required_rating_makes_holder_not_eligible(pilot, cfig):
     rating.expiration_date = timezone.localdate() - timedelta(days=1)
     rating.save()
     pilot = Member.objects.get(pk=pilot.pk)
-    assert pilot.instructor is False
+    assert pilot.has_role("instructor") is False
     assert not Member.objects.filter(role_q("instructor"), pk=pilot.pk).exists()
 
 
@@ -200,8 +200,8 @@ def test_checkboxes_become_role_lists_and_instructor_admins_empties():
                 "role__key", flat=True
             )
         ) == {"instructor", "towpilot"}
-        assert migrated.instructor and migrated.towpilot
-        assert not migrated.commercial_pilot
+        assert migrated.has_role("instructor") and migrated.has_role("towpilot")
+        assert not migrated.has_role("commercial_pilot")
         group = Group.objects.get(name="Instructor Admins")
         assert not group.user_set.exists()
         assert not group.permissions.exclude(

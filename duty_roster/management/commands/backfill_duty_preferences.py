@@ -15,13 +15,13 @@ class Command(BaseCommand):
                 continue
 
             defaults = {}
-            if m.instructor:
+            if m.has_role("instructor"):
                 defaults["instructor_percent"] = 25
-            if m.duty_officer:
+            if m.has_role("duty_officer"):
                 defaults["duty_officer_percent"] = 25
-            if m.assistant_duty_officer:
+            if m.has_role("assistant_duty_officer"):
                 defaults["ado_percent"] = 25
-            if m.towpilot:
+            if m.has_role("towpilot"):
                 defaults["towpilot_percent"] = 25
 
             if defaults:

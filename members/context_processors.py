@@ -22,6 +22,8 @@ from members.authorization import (
     has_training_record_action,
     has_webmaster_compatibility_access,
 )
+from members.office_roles import in_office
+from members.roles import has_role
 from members.utils.membership import is_active_member
 
 
@@ -29,7 +31,7 @@ def _can_edit_roster_message(user):
     return bool(
         getattr(user, "is_superuser", False)
         or getattr(user, "is_staff", False)
-        or getattr(user, "rostermeister", False)
+        or in_office(user, "rostermeister")
         or user.has_perm(EDIT_ROSTER_MESSAGE_PERMISSION)
         or user.has_perm("duty_roster.edit_dutyroster_message")
     )
@@ -54,8 +56,7 @@ def authorization(request):
                 is_active_member(user) and has_stats_dump_export_access(user)
             ),
             "commercial_ticket": bool(
-                getattr(user, "duty_officer", False)
-                or has_logsheet_finance_access(user)
+                has_role(user, "duty_officer") or has_logsheet_finance_access(user)
             ),
             "instructor": has_training_record_access(user),
             "training_view": has_training_record_access(user),
@@ -66,7 +67,7 @@ def authorization(request):
             "ground_instruction": can_manage_ground_instruction(user),
             "safety_reports": bool(
                 has_perm("members.access_safety_reports")
-                or getattr(user, "safety_officer", False)
+                or in_office(user, "safety_officer")
                 or getattr(user, "is_superuser", False)
             ),
             "rostermeister": has_roster_edit_access(user),
@@ -75,7 +76,7 @@ def authorization(request):
                 has_perm("duty_roster.edit_dutyroster_message")
                 or has_perm("duty_roster.can_generate_roster")
                 or has_perm("duty_roster.can_edit_roster")
-                or getattr(user, "rostermeister", False)
+                or in_office(user, "rostermeister")
                 or getattr(user, "is_staff", False)
                 or getattr(user, "is_superuser", False)
             ),
@@ -92,7 +93,7 @@ def authorization(request):
             ),
             "member_admin": bool(
                 has_perm("members.change_member")
-                or getattr(user, "member_manager", False)
+                or in_office(user, "member_manager")
                 or getattr(user, "is_superuser", False)
             ),
             # Preserve the existing technical staff gate for the directory's
@@ -102,7 +103,7 @@ def authorization(request):
                 getattr(user, "is_staff", False) or has_role_admin_access(user)
             ),
             "visiting_pilot": bool(
-                getattr(user, "duty_officer", False)
+                has_role(user, "duty_officer")
                 or getattr(user, "is_staff", False)
                 or getattr(user, "is_superuser", False)
             ),

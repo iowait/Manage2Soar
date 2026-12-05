@@ -26,7 +26,7 @@ def test_report_duty_delinquents_uses_club_local_date_cutoff(monkeypatch):
         last_name="Manager",
         email="manager@example.com",
         membership_status="Full Member",
-        member_manager=True,
+        offices=["member_manager"],
         joined_club=date(2020, 1, 1),
     )
 

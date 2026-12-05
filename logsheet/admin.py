@@ -788,7 +788,7 @@ class MemberChargeAdmin(AdminHelperMixin, admin.ModelAdmin):
         # Check if user is a duty officer or has standard add permission
         return (
             hasattr(request.user, "duty_officer")
-            and request.user.duty_officer
+            and request.user.has_role("duty_officer")
             or super().has_add_permission(request)
         )
 

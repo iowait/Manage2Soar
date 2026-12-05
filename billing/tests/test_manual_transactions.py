@@ -28,7 +28,7 @@ def member(db):
 def treasurer(db):
     return Member.objects.create_user(
         username="manual-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         membership_status="Full Member",
     )
 

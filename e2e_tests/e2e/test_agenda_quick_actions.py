@@ -22,7 +22,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
     def test_request_swap_visible_for_assigned_crew_and_navigates(self):
         crew = self.create_test_member(
             username="agenda_do",
-            duty_officer=True,
+            roles=["duty_officer"],
             membership_status="Full Member",
         )
         target_day = date.today() + timedelta(days=6)
@@ -55,7 +55,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
         )
         instructor = self.create_test_member(
             username="agenda_instructor",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         target_day = date.today() + timedelta(days=6)
@@ -86,7 +86,7 @@ class TestAgendaQuickActions(DjangoPlaywrightTestCase):
         )
         instructor = self.create_test_member(
             username="agenda_panel_instructor",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
 

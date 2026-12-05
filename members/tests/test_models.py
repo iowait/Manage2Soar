@@ -19,7 +19,7 @@ class MemberModelTests(TestCase):
         member = Member.objects.create_user(
             username="role_list_member",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         self.assertTrue(
             RoleAssignment.objects.filter(
@@ -28,18 +28,18 @@ class MemberModelTests(TestCase):
         )
         # Instructor Admins is its own group; the role does not add to it.
         self.assertFalse(member.groups.filter(name="Instructor Admins").exists())
-        self.assertTrue(Member.objects.get(pk=member.pk).instructor)
+        self.assertTrue(Member.objects.get(pk=member.pk).has_role("instructor"))
 
-        member.instructor = False
+        member.set_role("instructor", False)
         member.save()
-        self.assertFalse(Member.objects.get(pk=member.pk).instructor)
+        self.assertFalse(Member.objects.get(pk=member.pk).has_role("instructor"))
 
     def test_role_sync_preserves_manual_group_when_flag_is_removed(self):
         with self.captureOnCommitCallbacks(execute=True):
             member = Member.objects.create_user(
                 username="provenance_member",
                 membership_status="Full Member",
-                instructor=True,
+                roles=["instructor"],
             )
 
         manual_group = Group.objects.create(name="Unrelated manual role")
@@ -51,7 +51,7 @@ class MemberModelTests(TestCase):
             source_key="test",
         )
 
-        member.instructor = False
+        member.set_role("instructor", False)
         with self.captureOnCommitCallbacks(execute=True):
             member.save()
 
@@ -67,8 +67,8 @@ class MemberModelTests(TestCase):
             member = Member.objects.create_user(
                 username="role_assignment_rows",
                 membership_status="Full Member",
-                instructor=True,
-                secretary=True,
+                roles=["instructor"],
+                offices=["secretary"],
             )
 
         # No flag syncs through legacy rows any more; offices are manual
@@ -88,7 +88,7 @@ class MemberModelTests(TestCase):
         member = Member.objects.create_user(
             username="direct_group_member",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         member.groups.add(manual_group)
 

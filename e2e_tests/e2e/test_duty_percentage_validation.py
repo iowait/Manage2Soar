@@ -17,8 +17,7 @@ class TestDutyPercentageValidation(DjangoPlaywrightTestCase):
         _ = self.create_test_member(
             username="testpilot",
             email="test@example.com",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         self.login(username="testpilot")
 
@@ -58,8 +57,7 @@ class TestDutyPercentageValidation(DjangoPlaywrightTestCase):
         _ = self.create_test_member(
             username="testpilot",
             email="test@example.com",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         self.login(username="testpilot")
 
@@ -92,8 +90,7 @@ class TestDutyPercentageValidation(DjangoPlaywrightTestCase):
         _ = self.create_test_member(
             username="testpilot",
             email="test@example.com",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         self.login(username="testpilot")
 
@@ -130,9 +127,7 @@ class TestDutyPercentageValidation(DjangoPlaywrightTestCase):
         _ = self.create_test_member(
             username="testpilot",
             email="test@example.com",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer"],
         )
         self.login(username="testpilot")
 
@@ -168,8 +163,7 @@ class TestDutyPercentageValidation(DjangoPlaywrightTestCase):
         _ = self.create_test_member(
             username="testpilot",
             email="test@example.com",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         self.login(username="testpilot")
 
@@ -204,8 +198,7 @@ class TestDutyPercentageValidation(DjangoPlaywrightTestCase):
         _ = self.create_test_member(
             username="testpilot",
             email="test@example.com",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         self.login(username="testpilot")
 

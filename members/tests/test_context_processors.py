@@ -29,7 +29,7 @@ def test_billing_navigation_context_requires_active_membership(db):
     )
     treasurer = Member.objects.create_user(
         username="inactive-context-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         membership_status=inactive_status.name,
     )
     Member.objects.filter(pk=treasurer.pk).update(is_active=True)

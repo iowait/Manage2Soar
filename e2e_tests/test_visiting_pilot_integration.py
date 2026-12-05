@@ -63,7 +63,7 @@ class VisitingPilotFormIntegrationTest(TestCase):
             membership_status="Affiliate Member",
             SSA_member_number="12348",
             home_club="Another Club",
-            instructor=True,
+            roles=["instructor"],
         )
 
         self.visiting_towpilot = Member.objects.create(
@@ -74,7 +74,7 @@ class VisitingPilotFormIntegrationTest(TestCase):
             membership_status="Affiliate Member",
             SSA_member_number="12349",
             home_club="Tow Club",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         # Create an airfield and logsheet for the form

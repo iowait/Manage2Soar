@@ -42,7 +42,7 @@ def club_books(enable_club_accounting):
 def treasurer(db):
     return Member.objects.create_user(
         username="gl-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Full Member",
     )
@@ -399,7 +399,7 @@ def test_journal_entries_cannot_be_created_outside_the_service(treasurer):
 def test_database_triggers_block_journal_updates_and_deletes(books_started):
     treasurer = Member.objects.create_user(
         username="gl-trigger-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Full Member",
     )
@@ -444,7 +444,7 @@ def test_system_accounts_are_protected():
 def test_account_admin_delete_requires_delete_permission(client, checking):
     instructor = Member.objects.create_user(
         username="gl-instructor",
-        instructor=True,
+        roles=["instructor"],
         is_staff=True,
         is_active=True,
         membership_status="Full Member",

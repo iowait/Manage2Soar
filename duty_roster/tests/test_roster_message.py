@@ -45,7 +45,7 @@ def rostermeister(db, membership_statuses, siteconfig):
         first_name="Roster",
         last_name="Meister",
         membership_status="Full Member",
-        rostermeister=True,
+        offices=["rostermeister"],
     )
     user.groups.add(Group.objects.get(name="Rostermeisters"))
     return user
@@ -61,7 +61,6 @@ def regular_member(db, membership_statuses, siteconfig):
         first_name="Regular",
         last_name="Member",
         membership_status="Full Member",
-        rostermeister=False,
     )
     return user
 

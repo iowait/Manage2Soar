@@ -1,5 +1,6 @@
 """Authorization helpers for duty-roster workflows."""
 
+from members.office_roles import in_office
 from members.utils.membership import is_active_member
 
 VIEW_DUTY_DELINQUENTS_PERMISSION = "duty_roster.view_duty_delinquents"
@@ -26,7 +27,7 @@ def has_rostermeister_access(user):
         getattr(user, "is_superuser", False)
         or user.has_perm(GENERATE_ROSTER_PERMISSION)
         or user.has_perm(EDIT_ROSTER_PERMISSION)
-        or getattr(user, "rostermeister", False)
+        or in_office(user, "rostermeister")
     )
 
 
@@ -34,7 +35,7 @@ def has_roster_edit_access(user):
     """Require the assignment-edit capability or the legacy roster role."""
     return has_rostermeister_access(user) and bool(
         user.is_superuser
-        or getattr(user, "rostermeister", False)
+        or in_office(user, "rostermeister")
         or user.has_perm(EDIT_ROSTER_PERMISSION)
     )
 
@@ -43,7 +44,7 @@ def has_roster_generation_access(user):
     """Require the roster-generation capability or the legacy roster role."""
     return has_rostermeister_access(user) and bool(
         user.is_superuser
-        or getattr(user, "rostermeister", False)
+        or in_office(user, "rostermeister")
         or user.has_perm(GENERATE_ROSTER_PERMISSION)
     )
 
@@ -60,9 +61,9 @@ def has_duty_delinquents_access(user):
     return bool(
         getattr(user, "is_superuser", False)
         or user.has_perm(VIEW_DUTY_DELINQUENTS_PERMISSION)
-        or getattr(user, "rostermeister", False)
-        or getattr(user, "member_manager", False)
-        or getattr(user, "director", False)
+        or in_office(user, "rostermeister")
+        or in_office(user, "member_manager")
+        or in_office(user, "director")
     )
 
 

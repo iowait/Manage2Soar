@@ -33,8 +33,7 @@ class TestAdHocDualRolePrevention(TestCase):
             first_name="Dual",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=True,
+            roles=["towpilot", "instructor"],
         )
 
         # Create a tow-only member
@@ -45,8 +44,7 @@ class TestAdHocDualRolePrevention(TestCase):
             first_name="Tow",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=False,
+            roles=["towpilot"],
         )
 
         # Create an instructor-only member
@@ -57,8 +55,7 @@ class TestAdHocDualRolePrevention(TestCase):
             first_name="Instructor",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=False,
-            instructor=True,
+            roles=["instructor"],
         )
 
         # Create required airfield
@@ -187,7 +184,7 @@ class TestAdHocRescindFunctionality(TestCase):
             first_name="Tow",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         self.instructor_member = User.objects.create_user(
@@ -197,7 +194,7 @@ class TestAdHocRescindFunctionality(TestCase):
             first_name="Instructor",
             last_name="Member",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
 
         self.do_member = User.objects.create_user(
@@ -207,7 +204,7 @@ class TestAdHocRescindFunctionality(TestCase):
             first_name="Duty",
             last_name="Officer",
             membership_status="Full Member",
-            duty_officer=True,
+            roles=["duty_officer"],
         )
 
         self.ado_member = User.objects.create_user(
@@ -217,7 +214,7 @@ class TestAdHocRescindFunctionality(TestCase):
             first_name="Assistant",
             last_name="DO",
             membership_status="Full Member",
-            assistant_duty_officer=True,
+            roles=["assistant_duty_officer"],
         )
 
         # Create required airfield
@@ -302,7 +299,7 @@ class TestAdHocRescindFunctionality(TestCase):
             first_name="Other",
             last_name="Pilot",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         self.client.login(username="othertow", password="testpass123")
@@ -358,8 +355,7 @@ class TestRescindThenSwitchRoles(TestCase):
             first_name="Dual",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=True,
+            roles=["towpilot", "instructor"],
         )
 
         # Create required airfield
@@ -498,9 +494,7 @@ class TestRescindOnConfirmedAdHoc(TestCase):
             first_name="Dual",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=True,
-            duty_officer=True,
+            roles=["towpilot", "instructor", "duty_officer"],
         )
 
         # Create another tow pilot and duty officer
@@ -511,7 +505,7 @@ class TestRescindOnConfirmedAdHoc(TestCase):
             first_name="Tow",
             last_name="Member",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         self.do_member = User.objects.create_user(
@@ -521,7 +515,7 @@ class TestRescindOnConfirmedAdHoc(TestCase):
             first_name="Duty",
             last_name="Officer",
             membership_status="Full Member",
-            duty_officer=True,
+            roles=["duty_officer"],
         )
 
         # Create required airfield

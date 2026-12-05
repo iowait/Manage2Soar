@@ -44,10 +44,16 @@ class TestORToolsVsLegacyCommandTests(TestCase):
                 email=f"test{i}@example.com",
                 membership_status="Full Member",
                 is_active=True,
-                instructor=(i % 2 == 0),
-                towpilot=(i % 3 == 0),
-                duty_officer=(i % 4 == 0),
-                assistant_duty_officer=(i % 5 == 0),
+                roles=[
+                    role
+                    for role, held in (
+                        ("instructor", i % 2 == 0),
+                        ("towpilot", i % 3 == 0),
+                        ("duty_officer", i % 4 == 0),
+                        ("assistant_duty_officer", i % 5 == 0),
+                    )
+                    if held
+                ],
             )
             DutyPreference.objects.create(member=m, max_assignments_per_month=9)
 

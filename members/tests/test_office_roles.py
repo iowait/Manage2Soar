@@ -1,4 +1,4 @@
-"""Office flags are read/write views of office Group membership."""
+"""Offices are office Group membership, read with in_office()."""
 
 import pytest
 from django.contrib.auth.models import Group
@@ -17,21 +17,21 @@ def member(db):
 
 @pytest.mark.django_db
 def test_setting_flag_joins_office_group_and_clearing_leaves_it(member):
-    member.director = True
+    member.set_office("director", True)
     member.save()
 
     directors = Group.objects.get(role_metadata__key="directors")
     assert member.groups.filter(pk=directors.pk).exists()
-    assert Member.objects.get(pk=member.pk).director is True
+    assert Member.objects.get(pk=member.pk).in_office("director") is True
     assert MemberRoleAssignment.objects.filter(
         member=member, group=directors, source="manual"
     ).exists()
 
-    member.director = False
+    member.set_office("director", False)
     member.save()
 
     assert not member.groups.filter(pk=directors.pk).exists()
-    assert Member.objects.get(pk=member.pk).director is False
+    assert Member.objects.get(pk=member.pk).in_office("director") is False
 
 
 @pytest.mark.django_db
@@ -39,7 +39,7 @@ def test_adding_member_to_office_group_sets_flag(member):
     treasurer = Group.objects.get(role_metadata__key="treasurer")
     member.groups.add(treasurer)
 
-    assert member.treasurer is True
+    assert member.in_office("treasurer") is True
     assert Member.objects.filter(office_q("treasurer"), pk=member.pk).exists()
 
 
@@ -53,19 +53,10 @@ def test_staff_office_group_grants_admin_access(member):
 
 
 @pytest.mark.django_db
-def test_update_fields_with_office_flag_applies_membership(member):
-    member.rostermeister = True
-    member.save(update_fields=["rostermeister"])
+def test_set_office_applies_membership_immediately(member):
+    member.set_office("rostermeister", True)
 
-    assert Member.objects.get(pk=member.pk).rostermeister is True
-
-
-@pytest.mark.django_db
-def test_unsaved_member_accepts_office_kwargs_without_queries():
-    preview = Member(username="preview", secretary=True)
-
-    assert preview.secretary is True
-    assert preview.director is False
+    assert Member.objects.get(pk=member.pk).in_office("rostermeister") is True
 
 
 @pytest.mark.django_db
@@ -90,7 +81,7 @@ def test_any_group_with_badge_shows_on_member(member):
 
 @pytest.mark.django_db
 def test_office_badge_hidden_when_group_badge_is_off(member):
-    member.rostermeister = True
+    member.set_office("rostermeister", True)
     member.save()
 
     assert "Rostermeister" not in str(render_duties(member))
@@ -108,24 +99,6 @@ def test_missing_office_group_is_recreated_with_default_settings():
 
 
 @pytest.mark.django_db
-def test_failed_office_write_rolls_back_member_save(member, monkeypatch):
-    import members.office_roles as office_roles
-
-    def boom(*args, **kwargs):
-        raise RuntimeError("office write failed")
-
-    monkeypatch.setattr(office_roles, "apply_office_flags", boom)
-    member.first_name = "Changed"
-    member.webmaster = True
-    with pytest.raises(RuntimeError):
-        member.save()
-
-    stored = Member.objects.get(pk=member.pk)
-    assert stored.first_name != "Changed"
-    assert stored.is_staff is False
-
-
-@pytest.mark.django_db
 def test_reverse_group_add_grants_staff(member):
     Group.objects.get(role_metadata__key="treasurer").user_set.add(member)
 
@@ -134,24 +107,74 @@ def test_reverse_group_add_grants_staff(member):
 
 
 @pytest.mark.django_db
-def test_import_blank_office_cell_leaves_office_unchanged(member):
+def test_import_blank_offices_cell_leaves_offices_unchanged(member):
     import tablib
 
     from members.resources import MemberResource
 
-    member.director = True
-    member.save()
-    dataset = tablib.Dataset(headers=["id", "username", "director"])
+    member.set_office("director", True)
+    dataset = tablib.Dataset(headers=["id", "username", "offices"])
     dataset.append([member.pk, member.username, ""])
 
     result = MemberResource().import_data(dataset, dry_run=False)
 
     assert not result.has_errors()
-    assert Member.objects.get(pk=member.pk).director is True
+    assert Member.objects.get(pk=member.pk).in_office("director") is True
 
 
-def test_safe_import_resource_has_no_office_fields():
+@pytest.mark.django_db
+def test_import_offices_and_roles_columns_set_exact_lists(member):
+    import tablib
+
+    from members.resources import MemberResource
+
+    member.set_office("director", True)
+    member.set_role("towpilot", True)
+    dataset = tablib.Dataset(headers=["id", "username", "roles", "offices"])
+    dataset.append([member.pk, member.username, "instructor", "treasurer"])
+
+    result = MemberResource().import_data(dataset, dry_run=False)
+
+    assert not result.has_errors()
+    stored = Member.objects.get(pk=member.pk)
+    assert stored.in_office("treasurer") and not stored.in_office("director")
+    assert stored.held_role_keys() == {"instructor"}
+
+
+@pytest.mark.django_db
+def test_import_none_clears_and_unknown_keys_are_errors(member):
+    import tablib
+
+    from members.resources import MemberResource
+
+    member.set_office("director", True)
+    dataset = tablib.Dataset(headers=["id", "username", "offices"])
+    dataset.append([member.pk, member.username, "none"])
+    assert not MemberResource().import_data(dataset, dry_run=False).has_errors()
+    assert Member.objects.get(pk=member.pk).in_office("director") is False
+
+    bad = tablib.Dataset(headers=["id", "username", "roles"])
+    bad.append([member.pk, member.username, "wizard"])
+    result = MemberResource().import_data(bad, dry_run=False)
+    assert result.has_errors() or result.has_validation_errors()
+
+
+@pytest.mark.django_db
+def test_export_lists_roles_and_offices(member):
+    from members.resources import MemberResource
+
+    member.set_office("treasurer", True)
+    member.set_office("director", True)
+    member.set_role("towpilot", True)
+    member.set_role("instructor", True)
+
+    exported = MemberResource().export(Member.objects.filter(pk=member.pk)).dict[0]
+
+    assert exported["roles"] == "instructor;towpilot"
+    assert exported["offices"] == "director;treasurer"
+
+
+def test_safe_import_resource_has_no_roles_or_offices_fields():
     from members.resources import SafeMemberImportResource
-    from members.role_definitions import OFFICE_FLAGS
 
-    assert not set(OFFICE_FLAGS) & set(SafeMemberImportResource().fields)
+    assert not {"roles", "offices"} & set(SafeMemberImportResource().fields)

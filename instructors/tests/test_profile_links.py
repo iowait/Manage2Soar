@@ -12,12 +12,12 @@ def _ensure_full_member_status():
     )
 
 
-def _make_member(username, instructor=False):
+def _make_member(username, roles=()):
     return Member.objects.create_user(
         username=username,
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
+        roles=roles,
         email=f"{username}@example.com",
     )
 

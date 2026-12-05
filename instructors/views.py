@@ -1089,7 +1089,7 @@ def log_ground_instruction(request):
 # - user: Django User instance
 #
 # Returns:
-# - Boolean: True if authenticated and user.instructor flag is set
+# - Boolean: True if authenticated and the user holds the Instructor role
 ####################################################
 
 

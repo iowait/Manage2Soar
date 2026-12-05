@@ -24,7 +24,7 @@ def test_duty_delinquent_access_requires_active_account_and_membership(active_st
     member = Member.objects.create_user(
         username="inactive-duty-viewer", membership_status=active_status.name
     )
-    member.rostermeister = True
+    member.set_office("rostermeister", True)
     member.save()
     assert has_duty_delinquents_access(member)
 
@@ -96,7 +96,7 @@ def test_inactive_rostermeister_cannot_read_assignment_edit_form(client, active_
         username="inactive-assignment-reader",
         membership_status=active_status.name,
         is_active=False,
-        rostermeister=True,
+        offices=["rostermeister"],
     )
     day = date(2030, 1, 2)
     client.force_login(member)
@@ -115,8 +115,8 @@ def test_inactive_rostermeister_cannot_mutate_assignment_edit_form(
         username="inactive-assignment-writer",
         membership_status=active_status.name,
         is_active=False,
-        rostermeister=True,
-        instructor=True,
+        roles=["instructor"],
+        offices=["rostermeister"],
     )
     day = date(2030, 1, 3)
     assignment = DutyAssignment.objects.create(date=day)
@@ -142,8 +142,8 @@ def test_active_rostermeister_can_read_and_mutate_assignment_edit_form(
     member = Member.objects.create_user(
         username="active-assignment-editor",
         membership_status=active_status.name,
-        rostermeister=True,
-        instructor=True,
+        roles=["instructor"],
+        offices=["rostermeister"],
     )
     day = date(2030, 1, 4)
     client.force_login(member)

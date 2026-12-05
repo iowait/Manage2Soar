@@ -4,7 +4,7 @@ from datetime import date
 from typing import Any, cast
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser, Group
+from django.contrib.auth.models import AbstractUser, Group, UserManager
 from django.core.exceptions import ValidationError
 from django.db import models, router, transaction
 from django.db.models import Q
@@ -464,49 +464,37 @@ class MemberRoleAssignmentEvent(models.Model):
 # - is_active_member(): Returns True if the member has a qualifying active membership status
 
 
-def _office_flag_property(flag):
-    """Build a read/write attribute backed by office Group membership.
+class MemberQuerySet(models.QuerySet):
+    def create(self, **kwargs):
+        roles = kwargs.pop("roles", ())
+        offices = kwargs.pop("offices", ())
+        member = super().create(**kwargs)
+        member.set_initial_roles(roles=roles, offices=offices)
+        return member
 
-    Reading returns whether the member belongs to the office Group (or a
-    value assigned in memory and not yet saved). Assigning records the change,
-    which ``Member.save()`` writes as Group membership.
+
+class MemberManager(UserManager.from_queryset(MemberQuerySet)):
+    """User manager that can give a new member roles and offices.
+
+    ``roles`` takes role keys (``"instructor"``, ``"towpilot"``, ...) and
+    ``offices`` takes office names as used by ``office_q`` (``"director"``,
+    ``"treasurer"``, ...). Both are written through the role and group
+    services, so they are recorded like any other assignment.
     """
 
-    def getter(self):
-        pending = self.__dict__.get("_pending_office_flags")
-        if pending and flag in pending:
-            return pending[flag]
-        from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
+    def create_user(self, username, email=None, password=None, **extra_fields):
+        roles = extra_fields.pop("roles", ())
+        offices = extra_fields.pop("offices", ())
+        member = super().create_user(username, email, password, **extra_fields)
+        member.set_initial_roles(roles=roles, offices=offices)
+        return member
 
-        return OFFICE_FLAG_ROLE_KEYS[flag] in self.office_role_keys()
-
-    def setter(self, value):
-        self.__dict__.setdefault("_pending_office_flags", {})[flag] = bool(value)
-
-    return property(getter, setter, doc=f"Whether the member holds the {flag} office.")
-
-
-def _role_flag_property(role_key):
-    """Build a read/write attribute backed by the member's roles.
-
-    Reading returns whether the member holds the role and is currently
-    eligible for it (every qualification it requires is current), or a value
-    assigned in memory and not yet saved. Assigning records the change,
-    which ``Member.save()`` writes to the role's list of holders.
-    """
-
-    def getter(self):
-        pending = self.__dict__.get("_pending_role_flags")
-        if pending and role_key in pending:
-            return pending[role_key]
-        return role_key in self.eligible_role_keys()
-
-    def setter(self, value):
-        self.__dict__.setdefault("_pending_role_flags", {})[role_key] = bool(value)
-
-    return property(
-        getter, setter, doc=f"Whether the member holds the {role_key} role."
-    )
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        roles = extra_fields.pop("roles", ())
+        offices = extra_fields.pop("offices", ())
+        member = super().create_superuser(username, email, password, **extra_fields)
+        member.set_initial_roles(roles=roles, offices=offices)
+        return member
 
 
 class Member(AbstractUser):
@@ -624,27 +612,51 @@ class Member(AbstractUser):
         max_length=10, choices=GLIDER_RATING_CHOICES, default="student"
     )
 
-    # Duty roles (Instructor, Tow Pilot, Duty Officer, Assistant Duty Officer,
-    # Commercial Pilot) are kept as each Role's list of holders; nothing is
-    # stored on the member. These attributes read and write that list.
-    instructor = _role_flag_property("instructor")
-    towpilot = _role_flag_property("towpilot")
-    duty_officer = _role_flag_property("duty_officer")
-    assistant_duty_officer = _role_flag_property("assistant_duty_officer")
-    commercial_pilot = _role_flag_property("commercial_pilot")
+    objects = MemberManager()
 
-    # Office membership (director, treasurer, secretary, webmaster,
-    # member_manager, rostermeister, safety_officer, stats_monger) is stored
-    # only as Django Group membership. The attributes below read and write that
-    # membership; nothing is stored on the member row.
-    director = _office_flag_property("director")
-    treasurer = _office_flag_property("treasurer")
-    secretary = _office_flag_property("secretary")
-    webmaster = _office_flag_property("webmaster")
-    member_manager = _office_flag_property("member_manager")
-    rostermeister = _office_flag_property("rostermeister")
-    safety_officer = _office_flag_property("safety_officer")
-    stats_monger = _office_flag_property("stats_monger")
+    # Duty roles are kept as each Role's list of holders and offices as Group
+    # membership; nothing about either is stored on the member. Use
+    # has_role() / in_office() to read them, and the role and group services
+    # (members.roles, members.office_roles) to change them.
+
+    def has_role(self, role_key):
+        """Whether the member holds ``role_key`` and is eligible today."""
+        return role_key in self.eligible_role_keys()
+
+    def in_office(self, office):
+        """Whether the member belongs to the office group named ``office``.
+
+        ``office`` is an office name as used by ``office_q`` (``"director"``,
+        ``"treasurer"``, ...).
+        """
+        from members.role_definitions import OFFICE_FLAG_ROLE_KEYS
+
+        return OFFICE_FLAG_ROLE_KEYS[office] in self.office_role_keys()
+
+    def set_role(self, role_key, held=True, *, actor=None):
+        """Add this saved member to, or remove them from, a role's list."""
+        from members.roles import assign_role, builtin_role, remove_role
+
+        if held:
+            assign_role(self, builtin_role(role_key), actor=actor)
+        else:
+            remove_role(self, builtin_role(role_key), actor=actor)
+        self.clear_role_cache()
+
+    def set_office(self, office, held=True, *, actor=None):
+        """Add this saved member to, or remove them from, an office group."""
+        from members.office_roles import apply_office_flags
+
+        apply_office_flags(self, {office: bool(held)}, actor=actor)
+
+    def set_initial_roles(self, *, roles=(), offices=(), actor=None):
+        """Give this saved member ``roles`` (keys) and ``offices`` (names)."""
+        if offices:
+            from members.office_roles import apply_office_flags
+
+            apply_office_flags(self, {office: True for office in offices}, actor=actor)
+        for role_key in roles:
+            self.set_role(role_key, actor=actor)
 
     def office_role_keys(self):
         """Return the role keys of every Group this member belongs to.
@@ -721,9 +733,6 @@ class Member(AbstractUser):
         super().refresh_from_db(*args, **kwargs)
         self.clear_office_cache()
         self.clear_role_cache()
-        # Unsaved office and role changes are discarded like other fields.
-        self.__dict__.pop("_pending_office_flags", None)
-        self.__dict__.pop("_pending_role_flags", None)
 
     joined_club = models.DateField(blank=True, null=True)
     emergency_contact = models.TextField(blank=True, null=True)
@@ -913,18 +922,6 @@ class Member(AbstractUser):
             or router.db_for_write(type(self), instance=self)
         )
         update_fields = kwargs.get("update_fields")
-        if update_fields is not None:
-            from members.role_definitions import OFFICE_FLAGS
-            from members.roles import ROLE_FLAGS
-
-            # Office and role flags are not columns; their pending values are
-            # applied as group membership and role lists after the row is saved.
-            update_fields = [
-                f
-                for f in update_fields
-                if f not in OFFICE_FLAGS and f not in ROLE_FLAGS
-            ]
-            kwargs["update_fields"] = update_fields
         previous_status = None
         persisted_member = False
         if self.pk:
@@ -977,23 +974,7 @@ class Member(AbstractUser):
                 kwargs["update_fields"] = set(update_fields) | {"is_active"}
 
         # 3) persist first so generated media can use the member's immutable PK.
-        # 3b) write any office changes (member.director = True, ...) as Group
-        # membership in the same transaction, so a failed office write does
-        # not leave the row saved with staff access but no membership.
-        pending_offices = self.__dict__.get("_pending_office_flags")
-        pending_roles = self.__dict__.get("_pending_role_flags")
-        with transaction.atomic(using=using):
-            super().save(*args, **kwargs)
-            if pending_offices:
-                from members.office_roles import apply_office_flags
-
-                apply_office_flags(self, pending_offices)
-            if pending_roles:
-                from members.roles import apply_role_flags
-
-                apply_role_flags(self, pending_roles)
-        self.__dict__.pop("_pending_office_flags", None)
-        self.__dict__.pop("_pending_role_flags", None)
+        super().save(*args, **kwargs)
 
         # 4) Generate an avatar only for members without a profile photo. Existing
         # generated avatars are migrated by copying their bytes, never regenerated.

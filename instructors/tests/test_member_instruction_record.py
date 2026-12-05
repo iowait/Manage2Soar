@@ -38,7 +38,7 @@ class TestMemberInstructionRecordDailyDedup:
             last_name="Instructor",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
 
         phase = TrainingPhase.objects.create(number=1, name="Phase 1")
@@ -171,7 +171,7 @@ class TestMemberInstructionRecordEmptyEssayEdit:
             last_name="Instructor",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
         self.other_instructor = Member.objects.create_user(
             username="other_empty_essay_instructor",
@@ -180,7 +180,7 @@ class TestMemberInstructionRecordEmptyEssayEdit:
             last_name="Instructor",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
 
     def test_owner_sees_edit_link_for_empty_essay_within_7_days(self, client):

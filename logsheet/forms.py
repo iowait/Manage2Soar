@@ -247,7 +247,7 @@ class FlightForm(forms.ModelForm):
                     "Ticket number is required for commercial rides.",
                 )
 
-            if pilot and not pilot.commercial_pilot:
+            if pilot and not pilot.has_role("commercial_pilot"):
                 self.add_error(
                     "pilot",
                     "Commercial rides require a pilot who holds the Commercial "

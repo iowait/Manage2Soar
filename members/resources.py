@@ -27,18 +27,8 @@ MEMBER_CSV_FIELDS = (
     "membership_status",
     "date_joined",
     "private_glider_checkride_date",
-    "instructor",
-    "towpilot",
-    "duty_officer",
-    "assistant_duty_officer",
-    "director",
-    "member_manager",
-    "rostermeister",
-    "webmaster",
-    "secretary",
-    "treasurer",
-    "stats_monger",
-    "safety_officer",
+    "roles",
+    "offices",
     "address",
     "city",
     "state_code",
@@ -64,18 +54,8 @@ MEMBER_CSV_PRIVILEGE_FIELDS = frozenset(
         "groups",
         "user_permissions",
         "membership_status",
-        "instructor",
-        "towpilot",
-        "duty_officer",
-        "assistant_duty_officer",
-        "director",
-        "member_manager",
-        "rostermeister",
-        "webmaster",
-        "secretary",
-        "treasurer",
-        "stats_monger",
-        "safety_officer",
+        "roles",
+        "offices",
     }
 )
 SAFE_MEMBER_CSV_FIELDS = tuple(
@@ -190,34 +170,124 @@ def parse_contact_visibility(raw_value):
     return _validate_contact_visibility(visibility)
 
 
-def _office_flag_field(flag):
-    # Office flags are properties backed by Group membership, not model
-    # columns, so import-export needs them declared explicitly.
-    # A blank cell leaves the office unchanged rather than revoking it.
-    return fields.Field(
-        attribute=flag,
-        column_name=flag,
-        widget=widgets.BooleanWidget(),
-        saves_null_values=False,
+# Duty roles and offices in the member CSV. Neither is a member column: a role
+# is the role's list of holders and an office is group membership. Each is one
+# column listing keys separated by semicolons, for example
+# "instructor;towpilot" or "director;treasurer". On import a blank cell leaves
+# them unchanged and "none" clears them. Files that still use the legacy
+# one-column-per-role layout are imported with the import_legacy_member_csv
+# command.
+CSV_LIST_SEPARATOR = ";"
+CSV_CLEAR_TOKEN = "none"
+
+
+def _office_names():
+    from members.role_definitions import OFFICE_FLAGS
+
+    return OFFICE_FLAGS
+
+
+def member_csv_roles(member):
+    return CSV_LIST_SEPARATOR.join(sorted(member.held_role_keys()))
+
+
+def member_csv_offices(member):
+    return CSV_LIST_SEPARATOR.join(
+        office for office in _office_names() if member.in_office(office)
     )
+
+
+def member_csv_value(member, column):
+    """Return the CSV value of ``column`` for ``member``."""
+    if column == "roles":
+        return member_csv_roles(member)
+    if column == "offices":
+        return member_csv_offices(member)
+    return getattr(member, column, "")
+
+
+def parse_csv_list(raw_value):
+    """Return the keys in a roles/offices cell, ``[]`` for "none", or None."""
+    if raw_value is None:
+        return None
+    text = str(raw_value).strip()
+    if not text:
+        return None
+    if text.lower() == CSV_CLEAR_TOKEN:
+        return []
+    return [part.strip() for part in text.split(CSV_LIST_SEPARATOR) if part.strip()]
+
+
+def apply_member_roles(member, role_keys):
+    """Make ``member`` hold exactly ``role_keys`` (any active role)."""
+    from members.models import Role
+    from members.roles import assign_role, remove_role
+
+    wanted = set(role_keys)
+    known = {role.key: role for role in Role.objects.filter(is_active=True)}
+    unknown = wanted - set(known)
+    if unknown:
+        raise ValueError(f"Unknown role(s): {', '.join(sorted(unknown))}.")
+    held = member.held_role_keys()
+    for key in sorted(wanted - held):
+        assign_role(member, known[key])
+    for key in sorted(held - wanted):
+        if key in known:
+            remove_role(member, known[key])
+    member.clear_role_cache()
+
+
+def apply_member_offices(member, offices):
+    """Make ``member`` belong to exactly ``offices`` among the office groups."""
+    from members.office_roles import apply_office_flags
+
+    names = _office_names()
+    unknown = set(offices) - set(names)
+    if unknown:
+        raise ValueError(f"Unknown office(s): {', '.join(sorted(unknown))}.")
+    apply_office_flags(member, {name: name in offices for name in names})
+
+
+class MembershipListField(fields.Field):
+    """The roles or offices column: read from, and written through, services.
+
+    Imported values are validated, collected on the instance, and applied by
+    :meth:`MemberResource.after_save_instance` once the member is saved.
+    """
+
+    def __init__(self, column):
+        super().__init__(attribute=column, column_name=column)
+
+    def get_value(self, instance):
+        return member_csv_value(instance, self.column_name)
+
+    def save(self, instance, row, is_m2m=False, **kwargs):
+        keys = parse_csv_list(row.get(self.column_name))
+        if keys is None:
+            return
+        if self.column_name == "offices":
+            unknown = set(keys) - set(_office_names())
+            if unknown:
+                raise ValueError(f"Unknown office(s): {', '.join(sorted(unknown))}.")
+        else:
+            from members.models import Role
+
+            known = set(
+                Role.objects.filter(is_active=True).values_list("key", flat=True)
+            )
+            unknown = set(keys) - known
+            if unknown:
+                raise ValueError(f"Unknown role(s): {', '.join(sorted(unknown))}.")
+        instance.__dict__.setdefault("_csv_membership_changes", {})[
+            self.column_name
+        ] = keys
 
 
 class MemberResource(resources.ModelResource):
     """Normalize imported member fields before persistence."""
 
-    # Duty roles are role lists, not columns; declared the same way.
-    instructor = _office_flag_field("instructor")
-    towpilot = _office_flag_field("towpilot")
-    duty_officer = _office_flag_field("duty_officer")
-    assistant_duty_officer = _office_flag_field("assistant_duty_officer")
-    director = _office_flag_field("director")
-    member_manager = _office_flag_field("member_manager")
-    rostermeister = _office_flag_field("rostermeister")
-    webmaster = _office_flag_field("webmaster")
-    secretary = _office_flag_field("secretary")
-    treasurer = _office_flag_field("treasurer")
-    stats_monger = _office_flag_field("stats_monger")
-    safety_officer = _office_flag_field("safety_officer")
+    roles = MembershipListField("roles")
+    offices = MembershipListField("offices")
 
     emergency_contacts = fields.Field(
         column_name="emergency_contacts",
@@ -465,6 +535,17 @@ class MemberResource(resources.ModelResource):
                 row["contact_visibility"]
             )
             member.save(update_fields=["contact_visibility"])
+
+    def after_save_instance(self, instance, row, **kwargs):
+        """Apply imported roles and offices columns through the services."""
+        super().after_save_instance(instance, row, **kwargs)
+        changes = instance.__dict__.pop("_csv_membership_changes", None)
+        if not changes:
+            return
+        if "offices" in changes:
+            apply_member_offices(instance, changes["offices"])
+        if "roles" in changes:
+            apply_member_roles(instance, changes["roles"])
 
     def before_save_instance(self, instance, row, **kwargs):
         """Enforce NULL (not empty string) for missing values on final save path."""

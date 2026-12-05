@@ -35,7 +35,7 @@ class ApplicationSubmissionEmailTests(TestCase):
             first_name="Manager",
             last_name="One",
         )
-        self.member_manager_1.member_manager = True
+        self.member_manager_1.set_office("member_manager", True)
         self.member_manager_1.membership_status = "Full Member"
         self.member_manager_1.save()
 
@@ -45,7 +45,7 @@ class ApplicationSubmissionEmailTests(TestCase):
             first_name="Manager",
             last_name="Two",
         )
-        self.member_manager_2.member_manager = True
+        self.member_manager_2.set_office("member_manager", True)
         self.member_manager_2.membership_status = "Full Member"
         self.member_manager_2.save()
 
@@ -159,8 +159,7 @@ class ApplicationSubmissionEmailTests(TestCase):
         # Remove member manager privilege
         for flag in ("member_manager", "webmaster"):
             for officer in Member.objects.filter(office_q(flag)):
-                setattr(officer, flag, False)
-                officer.save()
+                officer.set_office(flag, False)
 
         application = MembershipApplication.objects.create(
             first_name="No",

@@ -25,7 +25,7 @@ class TestSafetyDashboardE2E(DjangoPlaywrightTestCase):
         member = self.create_test_member(
             username="safetyofficer",
             is_superuser=False,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
         member.user_permissions.add(
             Permission.objects.get(

@@ -50,7 +50,7 @@ def _make_logsheet(airfield, user, when=None):
 
 class LogsheetTowplaneModelTests(TestCase):
     def setUp(self):
-        self.member = _make_member("roster_pilot", towpilot=True)
+        self.member = _make_member("roster_pilot", roles=["towpilot"])
         self.towplane = Towplane.objects.create(
             name="Husky", n_number="N6085S", is_active=True, club_owned=True
         )
@@ -164,7 +164,7 @@ class LogsheetTowplaneModelTests(TestCase):
         self.assertEqual(tach_map[self.towplane.pk], Decimal("123.45"))
 
     def test_set_null_on_member_delete(self):
-        other = _make_member("other_pilot", towpilot=True)
+        other = _make_member("other_pilot", roles=["towpilot"])
         row = LogsheetTowplane.objects.create(
             logsheet=self.logsheet, towplane=self.towplane, tow_pilot=other
         )
@@ -207,7 +207,7 @@ class LogsheetTowplaneFormTests(TestCase):
             first_name="Real",
             last_name="Pilot",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             email="rp@example.com",
         )
         form = LogsheetTowplaneForm()
@@ -220,10 +220,10 @@ class LogsheetTowplaneFormTests(TestCase):
     def test_existing_inactive_towplane_and_pilot_remain_selectable(self):
         from logsheet.forms import LogsheetTowplaneForm
 
-        member = _make_member("inactive_roster_pilot", towpilot=True)
+        member = _make_member("inactive_roster_pilot", roles=["towpilot"])
         member.membership_status = "Inactive"
-        member.towpilot = False
-        member.save(update_fields=["membership_status", "towpilot"])
+        member.set_role("towpilot", False)
+        member.save(update_fields=["membership_status"])
         airfield = Airfield.objects.create(
             name="Inactive Field", identifier="INA", is_active=True
         )
@@ -246,7 +246,7 @@ class LogsheetTowplaneFormTests(TestCase):
         airfield = Airfield.objects.create(
             name="Grounded Closeout Field", identifier="GCF", is_active=True
         )
-        member = _make_member("grounded_closeout_pilot", towpilot=True)
+        member = _make_member("grounded_closeout_pilot", roles=["towpilot"])
         logsheet = _make_logsheet(airfield, member)
         row = LogsheetTowplane.objects.create(logsheet=logsheet, towplane=self.towplane)
         MaintenanceIssue.objects.create(
@@ -304,7 +304,7 @@ class LogsheetTowplaneFormTests(TestCase):
         airfield = Airfield.objects.create(
             name="Grounded Field", identifier="GRD", is_active=True
         )
-        member = _make_member("ground_roster_pilot", towpilot=True)
+        member = _make_member("ground_roster_pilot", roles=["towpilot"])
         logsheet = _make_logsheet(airfield, member)
         row = LogsheetTowplane.objects.create(logsheet=logsheet, towplane=self.towplane)
         MaintenanceIssue.objects.create(
@@ -381,7 +381,7 @@ class TowplaneCloseoutModelTests(TestCase):
 
 class CreateLogsheetRosterViewTests(TestCase):
     def setUp(self):
-        self.member = _make_member("op1", towpilot=True)
+        self.member = _make_member("op1", roles=["towpilot"])
         self.towplane = Towplane.objects.create(
             name="Husky", n_number="N6085S", is_active=True, club_owned=True
         )
@@ -555,7 +555,7 @@ class CreateLogsheetRosterViewTests(TestCase):
 
 class AddTowplaneCloseoutRosterViewTests(TestCase):
     def setUp(self):
-        self.member = _make_member("biff", towpilot=True)
+        self.member = _make_member("biff", roles=["towpilot"])
         self.towplane = Towplane.objects.create(
             name="Husky", n_number="N6085S", is_active=True, club_owned=True
         )
@@ -684,8 +684,8 @@ class EditLogsheetCloseoutRosterViewTests(TestCase):
             domain_name="test.com",
             club_abbreviation="TSC",
         )
-        self.member = _make_member("operator", towpilot=True)
-        self.other = _make_member("other", towpilot=True)
+        self.member = _make_member("operator", roles=["towpilot"])
+        self.other = _make_member("other", roles=["towpilot"])
         self.towplane = Towplane.objects.create(
             name="Husky", n_number="N6085S", is_active=True, club_owned=True
         )
@@ -1301,7 +1301,7 @@ class EditLogsheetCloseoutRosterViewTests(TestCase):
 
 class TowplaneStartTachApiTests(TestCase):
     def setUp(self):
-        self.member = _make_member("api_operator", towpilot=True)
+        self.member = _make_member("api_operator", roles=["towpilot"])
         self.towplane = Towplane.objects.create(
             name="Husky", n_number="N7000S", is_active=True, club_owned=True
         )

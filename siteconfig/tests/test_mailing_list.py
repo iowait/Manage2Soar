@@ -139,7 +139,7 @@ def instructor_member(membership_status):
         last_name="Member",
         membership_status="Full Member",
         is_active=True,
-        instructor=True,
+        roles=["instructor"],
     )
 
 
@@ -153,7 +153,7 @@ def towpilot_member(membership_status):
         last_name="Pilot",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 
@@ -167,7 +167,7 @@ def duty_officer_member(membership_status):
         last_name="Officer",
         membership_status="Full Member",
         is_active=True,
-        duty_officer=True,
+        roles=["duty_officer"],
     )
 
 
@@ -181,7 +181,7 @@ def director_member(membership_status):
         last_name="Director",
         membership_status="Full Member",
         is_active=True,
-        director=True,
+        offices=["director"],
     )
 
 
@@ -426,7 +426,7 @@ class TestMailingListSubscribers:
             last_name="Email",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
         ml = MailingList.objects.create(
             name="instructors",
@@ -739,7 +739,7 @@ def secretary_member(membership_status):
         last_name="Secretary",
         membership_status="Full Member",
         is_active=True,
-        secretary=True,
+        offices=["secretary"],
     )
 
 
@@ -753,7 +753,7 @@ def treasurer_member(membership_status):
         last_name="Treasurer",
         membership_status="Full Member",
         is_active=True,
-        treasurer=True,
+        offices=["treasurer"],
     )
 
 
@@ -767,7 +767,7 @@ def webmaster_member(membership_status):
         last_name="Webmaster",
         membership_status="Full Member",
         is_active=True,
-        webmaster=True,
+        offices=["webmaster"],
     )
 
 
@@ -781,7 +781,7 @@ def member_manager_member(membership_status):
         last_name="Manager",
         membership_status="Full Member",
         is_active=True,
-        member_manager=True,
+        offices=["member_manager"],
     )
 
 
@@ -795,7 +795,7 @@ def rostermeister_member(membership_status):
         last_name="Meister",
         membership_status="Full Member",
         is_active=True,
-        rostermeister=True,
+        offices=["rostermeister"],
     )
 
 
@@ -809,7 +809,7 @@ def ado_member(membership_status):
         last_name="DutyOfficer",
         membership_status="Full Member",
         is_active=True,
-        assistant_duty_officer=True,
+        roles=["assistant_duty_officer"],
     )
 
 

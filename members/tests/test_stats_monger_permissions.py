@@ -31,8 +31,7 @@ def stats_member(db):
 
 
 def sync_stats_flag(member, enabled):
-    member.stats_monger = enabled
-    member.save()
+    member.set_office("stats_monger", enabled)
     member._sync_groups()
 
 
@@ -85,7 +84,7 @@ def test_clearing_stats_monger_removes_group_membership(stats_member, stats_perm
     group.permissions.add(stats_permission)
     set_manual_role(stats_member, group, enabled=True, source_key="committee")
     stats_member.refresh_from_db()
-    assert stats_member.stats_monger is True
+    assert stats_member.in_office("stats_monger") is True
 
     sync_stats_flag(stats_member, False)
 

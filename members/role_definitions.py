@@ -61,9 +61,8 @@ def mailing_list_role_label(role):
     return MAILING_LIST_ROLE_LABELS.get(role.key, role.display_name)
 
 
-# Office "flags" (member.director, member.treasurer, ...) are no longer stored
-# on the member. Each one is a read/write view of membership in the office
-# Group with this stable role key; group membership is the only record.
+# Office names (as used by office_q and member.in_office) and the stable role
+# key of each office Group; group membership is the only record.
 OFFICE_FLAG_ROLE_KEYS = {
     "director": "directors",
     "treasurer": "treasurer",

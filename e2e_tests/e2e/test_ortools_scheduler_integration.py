@@ -43,12 +43,9 @@ class TestORToolsSchedulerIntegration(DjangoPlaywrightTestCase):
         self.rostermeister = self.create_test_member(
             username="rostermeister",
             email="roster@example.com",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
+            offices=["rostermeister"],
             is_superuser=False,
-            rostermeister=True,
         )
         from django.contrib.auth.models import Group
 
@@ -61,10 +58,16 @@ class TestORToolsSchedulerIntegration(DjangoPlaywrightTestCase):
             member = self.create_test_member(
                 username=f"pilot{i}",
                 email=f"pilot{i}@example.com",
-                instructor=(i % 2 == 0),
-                towpilot=(i % 3 == 0),
-                duty_officer=(i % 4 == 0),
-                assistant_duty_officer=(i % 5 == 0),
+                roles=[
+                    role
+                    for role, held in (
+                        ("instructor", i % 2 == 0),
+                        ("towpilot", i % 3 == 0),
+                        ("duty_officer", i % 4 == 0),
+                        ("assistant_duty_officer", i % 5 == 0),
+                    )
+                    if held
+                ],
             )
             self.members.append(member)
 
@@ -73,10 +76,10 @@ class TestORToolsSchedulerIntegration(DjangoPlaywrightTestCase):
                 member=member,
                 dont_schedule=False,
                 max_assignments_per_month=4,
-                instructor_percent=80 if member.instructor else 0,
-                duty_officer_percent=80 if member.duty_officer else 0,
-                ado_percent=80 if member.assistant_duty_officer else 0,
-                towpilot_percent=80 if member.towpilot else 0,
+                instructor_percent=80 if member.has_role("instructor") else 0,
+                duty_officer_percent=80 if member.has_role("duty_officer") else 0,
+                ado_percent=80 if member.has_role("assistant_duty_officer") else 0,
+                towpilot_percent=80 if member.has_role("towpilot") else 0,
             )
 
     def test_roster_generation_with_legacy_scheduler(self):

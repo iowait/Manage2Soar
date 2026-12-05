@@ -42,7 +42,7 @@ class TestQuestionUpdateNotifications(TestCase):
             last_name="Instructor",
             membership_status="Full Member",
         )
-        self.instructor1.instructor = True
+        self.instructor1.set_role("instructor", True)
         self.instructor1.save()
 
         self.instructor2 = Member.objects.create_user(
@@ -52,7 +52,7 @@ class TestQuestionUpdateNotifications(TestCase):
             last_name="Teacher",
             membership_status="Full Member",
         )
-        self.instructor2.instructor = True
+        self.instructor2.set_role("instructor", True)
         self.instructor2.save()
 
         self.regular_member = Member.objects.create_user(

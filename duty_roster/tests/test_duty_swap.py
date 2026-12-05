@@ -83,7 +83,7 @@ def alice(db):
         last_name="Requester",
         email="alice@example.com",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 
@@ -96,7 +96,7 @@ def bob(db):
         last_name="Offerer",
         email="bob@example.com",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 
@@ -109,7 +109,7 @@ def charlie(db):
         last_name="Helper",
         email="charlie@example.com",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 
@@ -122,7 +122,7 @@ def ado_requester(db):
         last_name="Requester",
         email="ado_requester@example.com",
         membership_status="Full Member",
-        assistant_duty_officer=True,
+        roles=["assistant_duty_officer"],
     )
 
 
@@ -135,7 +135,7 @@ def ado_helper_probationary(db):
         last_name="Helper",
         email="ado_probationary@example.com",
         membership_status="Probationary Member",
-        assistant_duty_officer=True,
+        roles=["assistant_duty_officer"],
     )
 
 
@@ -148,7 +148,6 @@ def ado_non_qualified(db):
         last_name="Qualified",
         email="ado_non_qualified@example.com",
         membership_status="Full Member",
-        assistant_duty_officer=False,
     )
 
 
@@ -161,7 +160,7 @@ def ado_inactive(db):
         last_name="Helper",
         email="ado_inactive@example.com",
         membership_status="Inactive",
-        assistant_duty_officer=True,
+        roles=["assistant_duty_officer"],
     )
 
 
@@ -580,8 +579,6 @@ class TestDutySwapOfferForm:
         self, site_config, alice, bob
     ):
         """Dynamic swap date choices should include only scheduled assignments."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -693,8 +690,6 @@ class TestSwapViewAccess:
         self, client, alice, bob, site_config
     ):
         """Dynamic open requests are filtered by role-key eligibility."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         eligible_role = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -802,8 +797,6 @@ class TestSwapRequestCreation:
         self, client, alice, alice_duty_assignment, site_config
     ):
         """Posting a valid dynamic-role swap request creates it with role metadata."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1029,8 +1022,6 @@ class TestSwapOfferWorkflow:
         self, site_config, alice, bob
     ):
         """Dynamic helper eligibility should include only members who meet role requirements."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1043,10 +1034,8 @@ class TestSwapOfferWorkflow:
         role_definition.role = Role.objects.get(key="instructor")
         role_definition.save(update_fields=["role"])
 
-        alice.instructor = True
-        alice.save(update_fields=["instructor"])
-        bob.instructor = False
-        bob.save(update_fields=["instructor"])
+        alice.set_role("instructor", True)
+        bob.set_role("instructor", False)
 
         eligible = get_eligible_members_for_role(
             "DYNAMIC",
@@ -1061,8 +1050,6 @@ class TestSwapOfferWorkflow:
         self, client, site_config, alice, bob
     ):
         """Dynamic swap offers are unavailable when offerer has no eligible scheduled date."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         original_date = date.today() + timedelta(days=10)
         proposed_swap_date = date.today() + timedelta(days=17)
@@ -1120,8 +1107,6 @@ class TestSwapOfferWorkflow:
         self, client, site_config, alice, bob
     ):
         """Dynamic swap offers are allowed when offerer has same role on proposed date."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         original_date = date.today() + timedelta(days=11)
         proposed_swap_date = date.today() + timedelta(days=18)
@@ -1303,8 +1288,6 @@ class TestCancelAndConvert:
         site_config,
     ):
         """Dynamic direct requests should notify only the selected member."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1359,8 +1342,6 @@ class TestCancelAndConvert:
         site_config,
     ):
         """Converting dynamic direct requests broadcasts to all eligible members."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1413,8 +1394,6 @@ class TestDynamicAssignmentUpdateEdgeCases:
         self, alice, bob, site_config
     ):
         """Missing original dynamic role row should be recreated and assignments updated."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1485,8 +1464,6 @@ class TestDynamicAssignmentUpdateEdgeCases:
         self, alice, bob, site_config
     ):
         """Dynamic swap should create missing role row on swap date and sync legacy field."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1553,8 +1530,6 @@ class TestDynamicAssignmentUpdateEdgeCases:
         self, alice, bob, site_config
     ):
         """Existing swap rows missing metadata should be backfilled before legacy sync."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         role_definition = DutyRoleDefinition.objects.create(
             site_configuration=site_config,
@@ -1630,8 +1605,6 @@ class TestDynamicAssignmentUpdateEdgeCases:
         self, alice, bob, site_config
     ):
         """Acceptance should rollback request/offer status if dynamic assignment update fails."""
-        site_config.enable_dynamic_duty_roles = True
-        site_config.save(update_fields=["enable_dynamic_duty_roles"])
 
         original_date = date.today() + timedelta(days=18)
         DutyRoleDefinition.objects.create(
@@ -2211,8 +2184,7 @@ class TestOpenSwapPeriodicReminders:
         self, site_config, alice, bob, charlie
     ):
         today = date(2026, 6, 18)
-        charlie.rostermeister = True
-        charlie.save(update_fields=["rostermeister"])
+        charlie.set_office("rostermeister", True)
 
         Member.objects.create(
             username="no_email_helper",
@@ -2220,7 +2192,7 @@ class TestOpenSwapPeriodicReminders:
             last_name="Email",
             email="",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         swap_request = DutySwapRequest.objects.create(
@@ -2429,8 +2401,7 @@ class TestOpenSwapPeriodicReminders:
         self, site_config, alice, charlie, monkeypatch
     ):
         today = date(2026, 6, 18)
-        charlie.rostermeister = True
-        charlie.save(update_fields=["rostermeister"])
+        charlie.set_office("rostermeister", True)
         for offset in (3, 7):
             DutySwapRequest.objects.create(
                 requester=alice,
@@ -2553,8 +2524,7 @@ class TestVolunteerOpportunitiesEdgeCases:
             username="multi_instr_tow",
             email="multi_it@example.com",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         future = date.today() + timedelta(days=8)
         DutyAssignment.objects.create(
@@ -2592,8 +2562,7 @@ class TestVolunteerOpportunitiesEdgeCases:
             username="multi_tow_instr",
             email="multi_ti@example.com",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
         )
         future = date.today() + timedelta(days=9)
         DutyAssignment.objects.create(
@@ -2893,7 +2862,7 @@ class TestSwapVisibilityInCalendar:
             last_name="Viewer",
             email="roster-viewer@example.com",
             membership_status="Full Member",
-            rostermeister=True,
+            offices=["rostermeister"],
         )
         rostermeister.groups.add(Group.objects.get(name="Rostermeisters"))
         DutySwapRequest.objects.create(
@@ -3049,7 +3018,7 @@ class TestReminderRecipientFiltering:
             last_name="Rostermeister",
             email="inactive-rm@example.com",
             membership_status="Full Member",
-            rostermeister=True,
+            offices=["rostermeister"],
         )
         Member.objects.filter(pk=inactive_rostermeister.pk).update(is_active=False)
         inactive_rostermeister.refresh_from_db(fields=["is_active"], from_queryset=None)
@@ -3078,7 +3047,7 @@ class TestReminderRecipientFiltering:
             last_name="Helper",
             email="unrelated-helper@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         swap_request = DutySwapRequest.objects.create(

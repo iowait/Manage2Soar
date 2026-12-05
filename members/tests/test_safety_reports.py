@@ -43,7 +43,7 @@ def safety_officer(db):
         last_name="Officer",
         membership_status="Full Member",
         is_active=True,
-        safety_officer=True,
+        offices=["safety_officer"],
     )
 
 
@@ -210,7 +210,7 @@ class TestSafetyOfficerField(TestCase):
             email="new@example.com",
             password="testpass123",
         )
-        assert member.safety_officer is False
+        assert member.in_office("safety_officer") is False
 
     def test_member_can_be_safety_officer(self):
         """Test that a member can be designated as a safety officer."""
@@ -218,9 +218,9 @@ class TestSafetyOfficerField(TestCase):
             username="safetytest",
             email="safetytest@example.com",
             password="testpass123",
-            safety_officer=True,
+            offices=["safety_officer"],
         )
-        assert member.safety_officer is True
+        assert member.in_office("safety_officer") is True
 
     def test_filter_safety_officers(self):
         """Test filtering members by safety_officer flag."""
@@ -229,14 +229,13 @@ class TestSafetyOfficerField(TestCase):
             username="regular",
             email="regular@example.com",
             password="testpass123",
-            safety_officer=False,
         )
         # Create safety officer
         Member.objects.create_user(
             username="officer",
             email="officer@example.com",
             password="testpass123",
-            safety_officer=True,
+            offices=["safety_officer"],
         )
 
         safety_officers = Member.objects.filter(office_q("safety_officer"))
@@ -267,7 +266,7 @@ class TestSafetyReportNotifications:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
 
         client.login(username="testmember", password="testpass123")
@@ -334,7 +333,7 @@ class TestSafetyReportNotifications:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
 
         # Safety officer without email
@@ -344,7 +343,7 @@ class TestSafetyReportNotifications:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
 
         client.login(username="testmember", password="testpass123")
@@ -372,7 +371,7 @@ class TestSafetyReportNotifications:
             password="testpass123",
             membership_status="Full Member",
             is_active=True,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
 
         client.login(username="testmember", password="testpass123")

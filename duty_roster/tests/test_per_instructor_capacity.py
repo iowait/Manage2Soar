@@ -41,13 +41,12 @@ def _make_site_config(
     )
 
 
-def _make_member(django_user_model, username, instructor=False, **extra):
+def _make_member(django_user_model, username, **extra):
     extra.setdefault("email", f"{username}@example.com")
     return django_user_model.objects.create_user(
         username=username,
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
         **extra,
     )
 
@@ -82,8 +81,8 @@ def test_signup_creates_unassigned_slot_when_both_instructors_present(
 ):
     """When both primary and surge are assigned, new sign-up slot has instructor=None."""
     _make_site_config()
-    primary = _make_member(django_user_model, "cp_p1", instructor=True)
-    surge = _make_member(django_user_model, "cp_s1", instructor=True)
+    primary = _make_member(django_user_model, "cp_p1", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_s1", roles=["instructor"])
     student = _make_member(django_user_model, "cp_st1")
     assignment = _make_assignment(primary, date_offset=60, surge=surge)
 
@@ -101,7 +100,7 @@ def test_signup_creates_unassigned_slot_when_both_instructors_present(
 def test_signup_assigns_primary_when_no_surge(django_user_model):
     """When only the primary instructor is assigned, slot.instructor = primary."""
     _make_site_config()
-    primary = _make_member(django_user_model, "cp_p2", instructor=True)
+    primary = _make_member(django_user_model, "cp_p2", roles=["instructor"])
     student = _make_member(django_user_model, "cp_st2")
     assignment = _make_assignment(primary, date_offset=61)  # no surge
 
@@ -119,7 +118,7 @@ def test_signup_assigns_primary_when_no_surge(django_user_model):
 def test_signup_assigns_surge_when_only_surge_present(django_user_model):
     """Edge case: only surge instructor assigned (no primary) → slot.instructor = surge."""
     _make_site_config()
-    surge = _make_member(django_user_model, "cp_s2", instructor=True)
+    surge = _make_member(django_user_model, "cp_s2", roles=["instructor"])
     student = _make_member(django_user_model, "cp_st3")
     # Create assignment with no primary; set surge manually
     test_date = date.today() + timedelta(days=62)
@@ -146,8 +145,8 @@ def test_signup_assigns_surge_when_only_surge_present(django_user_model):
 def test_signup_blocked_when_both_instructors_at_capacity(django_user_model):
     """Student cannot sign up when total accepted == 2 * threshold (both instructors full)."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_p3", instructor=True)
-    surge = _make_member(django_user_model, "cp_s3", instructor=True)
+    primary = _make_member(django_user_model, "cp_p3", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_s3", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=63, surge=surge)
 
     # Fill both instructors' combined capacity (2 * 2 = 4 accepted slots)
@@ -171,8 +170,8 @@ def test_signup_blocked_when_both_instructors_at_capacity(django_user_model):
 def test_signup_allowed_when_surge_present_and_capacity_not_reached(django_user_model):
     """Student can sign up if total accepted < 2 * threshold, even if primary is full."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_p4", instructor=True)
-    surge = _make_member(django_user_model, "cp_s4", instructor=True)
+    primary = _make_member(django_user_model, "cp_p4", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_s4", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=64, surge=surge)
 
     # Fill only primary (2 accepted); surge still has room → total = 2 < 4
@@ -193,7 +192,7 @@ def test_signup_allowed_when_surge_present_and_capacity_not_reached(django_user_
 def test_signup_blocked_when_single_instructor_at_capacity(django_user_model):
     """Student cannot sign up when single instructor has accepted >= threshold."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_p5", instructor=True)
+    primary = _make_member(django_user_model, "cp_p5", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=65)  # no surge
 
     for i in range(2):
@@ -220,8 +219,8 @@ def test_signup_blocked_when_single_instructor_at_capacity(django_user_model):
 def test_instructor_blocked_when_at_own_capacity_with_surge(client, django_user_model):
     """Primary instructor cannot accept a student once their own queue is full."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_vp1", instructor=True)
-    surge = _make_member(django_user_model, "cp_vs1", instructor=True)
+    primary = _make_member(django_user_model, "cp_vp1", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_vs1", roles=["instructor"])
     new_student = _make_member(django_user_model, "cp_vst2")
     assignment = _make_assignment(primary, date_offset=66, surge=surge)
 
@@ -255,8 +254,8 @@ def test_instructor_can_accept_when_under_capacity_with_surge(
 ):
     """Primary instructor can accept a student when below their own capacity."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_vp2", instructor=True)
-    surge = _make_member(django_user_model, "cp_vs2", instructor=True)
+    primary = _make_member(django_user_model, "cp_vp2", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_vs2", roles=["instructor"])
     student = _make_member(django_user_model, "cp_vst3")
     assignment = _make_assignment(primary, date_offset=67, surge=surge)
 
@@ -284,8 +283,8 @@ def test_instructor_can_accept_when_under_capacity_with_surge(
 def test_surge_instructor_blocked_when_at_own_capacity(client, django_user_model):
     """Surge instructor cannot accept once their own queue is full."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_vp3", instructor=True)
-    surge = _make_member(django_user_model, "cp_vs3", instructor=True)
+    primary = _make_member(django_user_model, "cp_vp3", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_vs3", roles=["instructor"])
     new_student = _make_member(django_user_model, "cp_vst4")
     assignment = _make_assignment(primary, date_offset=68, surge=surge)
 
@@ -315,7 +314,7 @@ def test_surge_instructor_blocked_when_at_own_capacity(client, django_user_model
 def test_capacity_limit_applies_without_surge(client, django_user_model):
     """Per-instructor cap still applies when there is no surge instructor."""
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_vp4", instructor=True)
+    primary = _make_member(django_user_model, "cp_vp4", roles=["instructor"])
     student = _make_member(django_user_model, "cp_vst5")
     # Fill 'capacity' but no surge assigned
     assignment = _make_assignment(primary, date_offset=69)  # no surge
@@ -354,8 +353,8 @@ def test_surge_check_does_not_notify_when_surge_already_assigned(django_user_mod
     from duty_roster.views import _check_surge_instructor_needed
 
     _make_site_config(instruction_surge_threshold=2)
-    primary = _make_member(django_user_model, "cp_chk1", instructor=True)
-    surge = _make_member(django_user_model, "cp_chk2", instructor=True)
+    primary = _make_member(django_user_model, "cp_chk1", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_chk2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=70, surge=surge)
 
     # 3 accepted students — would normally trigger surge notification
@@ -377,7 +376,7 @@ def test_signup_allows_requests_beyond_surge_threshold_when_max_higher(
         instruction_surge_threshold=2,
         instruction_max_students_per_instructor=5,
     )
-    primary = _make_member(django_user_model, "cp_decouple_p1", instructor=True)
+    primary = _make_member(django_user_model, "cp_decouple_p1", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=71)
 
     for i in range(2):
@@ -402,8 +401,8 @@ def test_instructor_blocked_at_configured_max_even_when_surge_threshold_lower(
         instruction_surge_threshold=2,
         instruction_max_students_per_instructor=3,
     )
-    primary = _make_member(django_user_model, "cp_decouple_p2", instructor=True)
-    surge = _make_member(django_user_model, "cp_decouple_s2", instructor=True)
+    primary = _make_member(django_user_model, "cp_decouple_p2", roles=["instructor"])
+    surge = _make_member(django_user_model, "cp_decouple_s2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=72, surge=surge)
 
     for i in range(3):

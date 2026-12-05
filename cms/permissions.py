@@ -1,6 +1,7 @@
 """Authorization helpers for CMS page capabilities."""
 
 from members.authorization import has_webmaster_compatibility_access
+from members.office_roles import in_office
 from members.utils.membership import is_active_member
 
 CMS_VIEW_PERMISSION = "cms.view_page"
@@ -46,7 +47,7 @@ def has_legacy_cms_officer_access(user):
     if not getattr(user, "is_active", False):
         return False
     return bool(
-        getattr(user, "director", False)
-        or getattr(user, "secretary", False)
-        or getattr(user, "webmaster", False)
+        in_office(user, "director")
+        or in_office(user, "secretary")
+        or in_office(user, "webmaster")
     )

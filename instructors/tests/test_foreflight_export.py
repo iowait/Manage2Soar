@@ -120,7 +120,7 @@ def test_structure_matches_reference_template(client):
 @pytest.mark.django_db
 def test_glider_flight_row_values(client):
     pilot = _make_member("ff_values_pilot")
-    instructor = _make_member("ff_values_instructor", instructor=True)
+    instructor = _make_member("ff_values_instructor", roles=["instructor"])
     glider, logsheet = _setup(pilot)
     Flight.objects.create(
         logsheet=logsheet,
@@ -179,7 +179,7 @@ def test_very_short_flight_keeps_hundredths_precision(client):
 @pytest.mark.django_db
 def test_instruction_given_maps_student_to_person_not_instructor_name(client):
     student = _make_member("ff_given_student")
-    instructor = _make_member("ff_given_instructor", instructor=True)
+    instructor = _make_member("ff_given_instructor", roles=["instructor"])
     glider, logsheet = _setup(student)
     Flight.objects.create(
         logsheet=logsheet,
@@ -233,7 +233,7 @@ def test_passenger_flight_is_kept_without_time_or_landings(client):
 def test_passenger_row_labels_pilot_as_student_when_instructor_present(client):
     member = _make_member("ff_dual_passenger")
     pilot = _make_member("ff_dual_pilot")
-    instructor = _make_member("ff_dual_instructor", instructor=True)
+    instructor = _make_member("ff_dual_instructor", roles=["instructor"])
     glider, logsheet = _setup(pilot)
     Flight.objects.create(
         logsheet=logsheet,
@@ -279,7 +279,7 @@ def test_legacy_passenger_name_fallback_is_exported(client):
 @pytest.mark.django_db
 def test_ground_sessions_received_given_and_zero_duration_are_kept(client):
     student = _make_member("ff_ground_student")
-    instructor = _make_member("ff_ground_instructor", instructor=True)
+    instructor = _make_member("ff_ground_instructor", roles=["instructor"])
     GroundInstruction.objects.create(
         student=student,
         instructor=instructor,
@@ -321,7 +321,7 @@ def test_ground_sessions_received_given_and_zero_duration_are_kept(client):
 @pytest.mark.django_db
 def test_ground_session_notes_with_multiple_paragraphs_are_preserved(client):
     student = _make_member("ff_ground_multi")
-    instructor = _make_member("ff_ground_multi_inst", instructor=True)
+    instructor = _make_member("ff_ground_multi_inst", roles=["instructor"])
     GroundInstruction.objects.create(
         student=student,
         instructor=instructor,
@@ -340,7 +340,7 @@ def test_ground_session_notes_with_multiple_paragraphs_are_preserved(client):
 
 @pytest.mark.django_db
 def test_tow_day_with_two_towplanes_yields_one_row_per_towplane(client):
-    tow_pilot = _make_member("ff_tow_pilot", towpilot=True)
+    tow_pilot = _make_member("ff_tow_pilot", roles=["towpilot"])
     glider_pilot = _make_member("ff_tow_glider_pilot")
     glider, logsheet = _setup(tow_pilot)
     plane_a = Towplane.objects.create(n_number="N1TA", make="Piper", model="PA-25")

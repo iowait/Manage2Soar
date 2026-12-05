@@ -56,7 +56,7 @@ def instructor_user(db, membership_statuses):
         first_name="Test",
         last_name="Instructor",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     return user
 
@@ -71,7 +71,7 @@ def surge_instructor_user(db, membership_statuses):
         first_name="Surge",
         last_name="Instructor",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     return user
 

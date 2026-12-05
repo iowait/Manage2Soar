@@ -23,7 +23,7 @@ class TestInstructorQualificationVisibility:
             last_name="Ructor",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
+            roles=["instructor"],
         )
         self.student = Member.objects.create_user(
             username="qual_student",

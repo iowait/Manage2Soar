@@ -35,21 +35,20 @@ class TestMemberListFilters(DjangoPlaywrightTestCase):
             first_name="Manager",
             last_name="Active",
             membership_status="Aero Member",
-            member_manager=True,
+            offices=["member_manager"],
         )
         self.create_test_member(
             username="regularactive",
             first_name="Regular",
             last_name="Active",
             membership_status="Aero Member",
-            member_manager=False,
         )
         self.create_test_member(
             username="guestinactive",
             first_name="Guest",
             last_name="Inactive",
             membership_status="Guest Pilot",
-            member_manager=True,
+            offices=["member_manager"],
         )
 
         self.login(username="memberviewer")

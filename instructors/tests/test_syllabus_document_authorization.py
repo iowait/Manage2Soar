@@ -47,7 +47,7 @@ def test_syllabus_document_edit_keeps_explicit_and_legacy_access(client, grant):
         username=f"syllabus-editor-{grant}",
         password="test-password",
         membership_status="Syllabus editor active",
-        instructor=grant == "legacy_instructor",
+        roles=["instructor"] if grant == "legacy_instructor" else [],
     )
     if grant == "model_permission":
         permission = Permission.objects.get(

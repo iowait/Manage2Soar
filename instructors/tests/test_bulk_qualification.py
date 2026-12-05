@@ -72,7 +72,7 @@ class TestBulkQualificationAssignForm(TestCase):
             email="instr@example.com",
             password="testpass123",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
 
     def test_form_valid_with_members_selected(self):
@@ -240,7 +240,7 @@ class TestBulkAssignQualificationView(TestCase):
             email="instr@example.com",
             password="testpass123",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         cls.record_only_member = Member.objects.create_user(
             username="record_only",
@@ -271,7 +271,7 @@ class TestBulkAssignQualificationView(TestCase):
             email="safety@example.com",
             password="testpass123",
             membership_status="Full Member",
-            safety_officer=True,
+            offices=["safety_officer"],
         )
         cls.safety_officer.user_permissions.add(
             Permission.objects.get(

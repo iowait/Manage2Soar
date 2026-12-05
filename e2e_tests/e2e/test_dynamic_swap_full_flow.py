@@ -40,7 +40,6 @@ class TestDynamicSwapFullFlow(DjangoPlaywrightTestCase):
             schedule_duty_officers=True,
             schedule_instructors=True,
             schedule_assistant_duty_officers=True,
-            enable_dynamic_duty_roles=True,
         )
 
     def test_dynamic_swap_flow_request_offer_accept_updates_assignments(self):
@@ -48,13 +47,13 @@ class TestDynamicSwapFullFlow(DjangoPlaywrightTestCase):
             username="dynamic_requester",
             email="dynamic_requester@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
         offerer = self.create_test_member(
             username="dynamic_offerer",
             email="dynamic_offerer@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         role_definition = DutyRoleDefinition.objects.create(

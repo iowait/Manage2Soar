@@ -37,7 +37,7 @@ class VisitingPilotNotificationTests(TestCase):
             first_name="Manager",
             last_name="One",
         )
-        self.member_manager_1.member_manager = True
+        self.member_manager_1.set_office("member_manager", True)
         self.member_manager_1.membership_status = "Full Member"
         self.member_manager_1.save()
 
@@ -47,7 +47,7 @@ class VisitingPilotNotificationTests(TestCase):
             first_name="Manager",
             last_name="Two",
         )
-        self.member_manager_2.member_manager = True
+        self.member_manager_2.set_office("member_manager", True)
         self.member_manager_2.membership_status = "Full Member"
         self.member_manager_2.save()
 
@@ -58,7 +58,7 @@ class VisitingPilotNotificationTests(TestCase):
             first_name="Web",
             last_name="Master",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.membership_status = "Full Member"
         self.webmaster.save()
 
@@ -285,14 +285,14 @@ class VisitingPilotNotificationTests(TestCase):
         for notification in notifications:
             self.assertIn("Visiting Pilot", notification.message)
             self.assertIn("Remote Soaring Club", notification.message)
-            self.assertTrue(notification.user.member_manager)
+            self.assertTrue(notification.user.in_office("member_manager"))
 
     def test_fallback_to_webmasters_when_no_member_managers(self):
         """Test fallback to webmasters when no member managers exist."""
         # Remove member manager privilege from both managers
-        self.member_manager_1.member_manager = False
+        self.member_manager_1.set_office("member_manager", False)
         self.member_manager_1.save()
-        self.member_manager_2.member_manager = False
+        self.member_manager_2.set_office("member_manager", False)
         self.member_manager_2.save()
 
         visiting_pilot = Member.objects.create_user(
@@ -318,8 +318,7 @@ class VisitingPilotNotificationTests(TestCase):
         # Remove privileges from all users
         for flag in ("member_manager", "webmaster"):
             for officer in Member.objects.filter(office_q(flag)):
-                setattr(officer, flag, False)
-                officer.save()
+                officer.set_office(flag, False)
 
         visiting_pilot = Member.objects.create_user(
             username="visitor@test.com",

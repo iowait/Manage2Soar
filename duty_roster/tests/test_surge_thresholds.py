@@ -445,7 +445,7 @@ def test_maybe_notify_surge_towpilot_uses_surge_copy_with_primary_towpilot(
         email="primary_towpilot@example.com",
         password="password",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
     requesting_user = django_user_model.objects.create_user(
         username="requesting_pilot",

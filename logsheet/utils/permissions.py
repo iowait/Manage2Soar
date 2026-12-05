@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Optional, Union
 
 from logsheet.permissions import UNFINALIZE_PERMISSION
 from members.authorization import has_webmaster_compatibility_access
+from members.office_roles import in_office
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
@@ -44,7 +45,7 @@ def can_unfinalize_logsheet(
         return True
 
     # Treasurers can unfinalize any logsheet to correct errors
-    if user.has_perm(UNFINALIZE_PERMISSION) or getattr(user, "treasurer", False):
+    if user.has_perm(UNFINALIZE_PERMISSION) or in_office(user, "treasurer"):
         return True
 
     # Webmasters can unfinalize any logsheet for administrative purposes

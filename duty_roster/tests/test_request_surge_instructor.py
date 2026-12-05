@@ -20,13 +20,12 @@ from siteconfig.models import SiteConfiguration
 # ---------------------------------------------------------------------------
 
 
-def _make_member(django_user_model, username, instructor=False, **extra):
+def _make_member(django_user_model, username, **extra):
     return django_user_model.objects.create_user(
         username=username,
         email=f"{username}@example.com",
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
         **extra,
     )
 
@@ -65,7 +64,7 @@ def test_primary_instructor_can_send_surge_request(client, django_user_model):
         club_abbreviation="SC",
         instructors_email="instructors@sky.org",
     )
-    instructor = _make_member(django_user_model, "primary_instr", instructor=True)
+    instructor = _make_member(django_user_model, "primary_instr", roles=["instructor"])
     assignment = _make_assignment(instructor, date_offset=30)
     _make_accepted_students(django_user_model, assignment, count=4)
     client.force_login(instructor)
@@ -97,8 +96,8 @@ def test_primary_instructor_can_send_surge_request(client, django_user_model):
 def test_surge_instructor_cannot_send_surge_request(client, django_user_model):
     """A member acting as surge_instructor (not primary) is rejected with HTTP 403
     Forbidden; no email is sent."""
-    primary = _make_member(django_user_model, "primary2", instructor=True)
-    surge = _make_member(django_user_model, "surge2", instructor=True)
+    primary = _make_member(django_user_model, "primary2", roles=["instructor"])
+    surge = _make_member(django_user_model, "surge2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=31)
     assignment.surge_instructor = surge
     assignment.save(update_fields=["surge_instructor"])
@@ -121,8 +120,8 @@ def test_surge_instructor_cannot_send_surge_request(client, django_user_model):
 @pytest.mark.django_db
 def test_unrelated_member_cannot_send_surge_request(client, django_user_model):
     """A member who is not assigned to the day at all gets an error."""
-    instructor = _make_member(django_user_model, "instr3", instructor=True)
-    other = _make_member(django_user_model, "other3", instructor=True)
+    instructor = _make_member(django_user_model, "instr3", roles=["instructor"])
+    other = _make_member(django_user_model, "other3", roles=["instructor"])
     assignment = _make_assignment(instructor, date_offset=32)
 
     client.force_login(other)
@@ -149,7 +148,7 @@ def test_surge_request_shows_error_when_no_instructors_email(client, django_user
         club_abbreviation="SC",
         instructors_email="",  # misconfigured
     )
-    instructor = _make_member(django_user_model, "instr4", instructor=True)
+    instructor = _make_member(django_user_model, "instr4", roles=["instructor"])
     assignment = _make_assignment(instructor, date_offset=33)
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -178,7 +177,7 @@ def test_resend_surge_request_sends_email_even_when_already_notified(
         club_abbreviation="SC",
         instructors_email="instructors@sky.org",
     )
-    instructor = _make_member(django_user_model, "instr5", instructor=True)
+    instructor = _make_member(django_user_model, "instr5", roles=["instructor"])
     # Pre-set surge_notified=True (simulates a previous notification)
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=34),
@@ -208,7 +207,7 @@ def test_resend_surge_request_sends_email_even_when_already_notified(
 def test_unauthenticated_user_is_redirected(client, django_user_model):
     """An unauthenticated POST is redirected to the login page by the
     @active_member_required decorator."""
-    instructor = _make_member(django_user_model, "instr6", instructor=True)
+    instructor = _make_member(django_user_model, "instr6", roles=["instructor"])
     assignment = _make_assignment(instructor, date_offset=35)
 
     url = reverse(
@@ -224,7 +223,7 @@ def test_unauthenticated_user_is_redirected(client, django_user_model):
 @pytest.mark.django_db
 def test_invalid_assignment_id_returns_404(client, django_user_model):
     """A POST with a non-existent assignment_id returns 404 via get_object_or_404."""
-    instructor = _make_member(django_user_model, "instr7", instructor=True)
+    instructor = _make_member(django_user_model, "instr7", roles=["instructor"])
     client.force_login(instructor)
 
     url = reverse(
@@ -240,7 +239,7 @@ def test_invalid_assignment_id_returns_404(client, django_user_model):
 def test_get_request_returns_405(client, django_user_model):
     """A GET request to the view returns 405 Method Not Allowed, enforced by
     the @require_POST decorator."""
-    instructor = _make_member(django_user_model, "instr8", instructor=True)
+    instructor = _make_member(django_user_model, "instr8", roles=["instructor"])
     assignment = _make_assignment(instructor, date_offset=36)
     client.force_login(instructor)
 
@@ -268,7 +267,7 @@ def test_template_shows_request_button_to_primary_instructor(client, django_user
         club_abbreviation="SC",
         instructors_email="instructors@sky.org",
     )
-    instructor = _make_member(django_user_model, "tmpl_instr1", instructor=True)
+    instructor = _make_member(django_user_model, "tmpl_instr1", roles=["instructor"])
     assignment = _make_assignment(instructor, date_offset=40)
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -293,7 +292,7 @@ def test_template_shows_resend_button_when_surge_already_notified(
         club_abbreviation="SC",
         instructors_email="instructors@sky.org",
     )
-    instructor = _make_member(django_user_model, "tmpl_instr2", instructor=True)
+    instructor = _make_member(django_user_model, "tmpl_instr2", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=41),
         instructor=instructor,
@@ -322,11 +321,11 @@ def test_template_shows_assigned_message_when_surge_instructor_set(
         club_abbreviation="SC",
         instructors_email="instructors@sky.org",
     )
-    instructor = _make_member(django_user_model, "tmpl_instr3", instructor=True)
+    instructor = _make_member(django_user_model, "tmpl_instr3", roles=["instructor"])
     surge = _make_member(
         django_user_model,
         "tmpl_surge3",
-        instructor=True,
+        roles=["instructor"],
         first_name="Surge",
         last_name="Pilot",
     )
@@ -360,11 +359,11 @@ def test_template_shows_static_text_to_non_primary_instructor(
 ):
     """When the logged-in instructor is the surge instructor (not primary), the
     block shows static advisory text, not a request button."""
-    primary = _make_member(django_user_model, "tmpl_primary4", instructor=True)
+    primary = _make_member(django_user_model, "tmpl_primary4", roles=["instructor"])
     surge = _make_member(
         django_user_model,
         "tmpl_surge4",
-        instructor=True,
+        roles=["instructor"],
         first_name="Surge",
         last_name="Pilot",
     )
@@ -402,8 +401,8 @@ def test_surge_request_blocked_when_surge_instructor_already_assigned(
         club_abbreviation="SC",
         instructors_email="instructors@sky.org",
     )
-    primary = _make_member(django_user_model, "instr_blk", instructor=True)
-    surge = _make_member(django_user_model, "surge_blk", instructor=True)
+    primary = _make_member(django_user_model, "instr_blk", roles=["instructor"])
+    surge = _make_member(django_user_model, "surge_blk", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=50),
         instructor=primary,

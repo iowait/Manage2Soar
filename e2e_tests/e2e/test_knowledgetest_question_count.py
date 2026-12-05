@@ -32,7 +32,7 @@ class TestKnowledgeTestQuestionCount(DjangoPlaywrightTestCase):
         self._create_category_with_questions("AAA", "Category AAA", 10)
 
         self.create_test_member(
-            username="instructor1", is_superuser=True, instructor=True
+            username="instructor1", is_superuser=True, roles=["instructor"]
         )
         self.login(username="instructor1")
 

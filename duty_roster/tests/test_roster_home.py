@@ -115,7 +115,7 @@ def test_roster_home_anonymous_shows_sign_in(client):
 def test_roster_home_lists_qualified_instructor(client, django_user_model):
     """Qualified instructor sees the open instructor slot."""
     _make_config(schedule_instructors=True)
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -149,7 +149,7 @@ def test_roster_home_lists_qualified_instructor(client, django_user_model):
 def test_roster_home_lists_qualified_tow_pilot(client, django_user_model):
     """Qualified tow pilot sees the open tow-pilot slot."""
     _make_config(schedule_tow_pilots=True)
-    user = _make_user(django_user_model, towpilot=True)
+    user = _make_user(django_user_model, roles=["towpilot"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -170,7 +170,7 @@ def test_roster_home_lists_qualified_tow_pilot(client, django_user_model):
 def test_roster_home_hides_unqualified_role(client, django_user_model):
     """Member without instructor qualification does not see the instructor hole."""
     _make_config(schedule_instructors=True)
-    user = _make_user(django_user_model, instructor=False, towpilot=False)
+    user = _make_user(django_user_model)
     _future_assignment()
 
     client.force_login(user)
@@ -192,7 +192,7 @@ def test_roster_home_lists_holes_when_flag_off(client, django_user_model):
     hole on roster_home when schedule_instructors is OFF.
     """
     _make_config(schedule_instructors=False)
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -218,13 +218,15 @@ def test_roster_home_lists_holes_when_flag_off(client, django_user_model):
 def test_roster_home_hides_filled_role(client, django_user_model):
     """A filled slot does not appear as an opportunity."""
     _make_config(schedule_instructors=True)
-    filler = _make_user(django_user_model, username="filler", instructor=True)
+    filler = _make_user(django_user_model, username="filler", roles=["instructor"])
     assignment = _future_assignment()
     assignment.instructor = filler
     assignment.save(update_fields=["instructor"])
 
     # Volunteer is a different qualified instructor
-    volunteer = _make_user(django_user_model, username="volunteer", instructor=True)
+    volunteer = _make_user(
+        django_user_model, username="volunteer", roles=["instructor"]
+    )
     client.force_login(volunteer)
     response = client.get(_home_url())
 
@@ -247,7 +249,7 @@ def test_roster_home_passes_local_date_not_utc(client, django_user_model):
     from unittest.mock import patch
 
     _make_config(schedule_instructors=True)
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     _future_assignment()
 
     client.force_login(user)
@@ -278,7 +280,7 @@ def test_roster_home_hides_commercial_when_flags_off(client, django_user_model):
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     _future_assignment()
 
@@ -300,7 +302,7 @@ def test_roster_home_hides_commercial_when_one_flag_off(client, django_user_mode
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     _future_assignment()
 
@@ -322,7 +324,7 @@ def test_roster_home_lists_commercial_when_both_flags_on(client, django_user_mod
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 

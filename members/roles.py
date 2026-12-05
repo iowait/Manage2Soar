@@ -10,9 +10,7 @@ midnight without waiting for a job.
 
 Use:
 
-- ``member.instructor`` (and the other built-in role attributes): held and
-  eligible today. Assigning ``member.instructor = True`` and saving adds the
-  member to the role's list.
+- ``member.has_role("instructor")``: held and eligible today.
 - :func:`role_q` to filter members, for example
   ``Member.objects.filter(role_q("towpilot"))``.
 - :func:`has_role` and :func:`members_with_role` elsewhere.
@@ -287,17 +285,6 @@ def builtin_role(role_key):
     raise ValueError(f"Unknown role: {role_key!r}")
 
 
-def apply_role_flags(member, changes, *, actor=None):
-    """Write pending ``member.<role> = bool`` values to the role lists."""
-    for role_key, enabled in changes.items():
-        role = builtin_role(role_key)
-        if enabled:
-            assign_role(member, role, actor=actor)
-        else:
-            remove_role(member, role, actor=actor)
-    member.clear_role_cache()
-
-
 def role_permission_names(role_keys):
     """``app_label.codename`` permissions granted by the given roles."""
     from members.models import Role
@@ -336,6 +323,23 @@ def flag_q(flag, prefix=""):
     if flag in ROLE_FLAGS:
         return role_q(flag, prefix)
     return Q(**{f"{prefix}{flag}": True})
+
+
+def has_flag(user, flag):
+    """Whether ``user`` holds the office or role named ``flag``.
+
+    For code that handles office and role names together (CMS page roles,
+    badges): offices are office group membership, roles are eligible holders.
+    """
+    from members.role_definitions import OFFICE_FLAGS
+
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if flag in OFFICE_FLAGS:
+        return user.in_office(flag)
+    if flag in ROLE_FLAGS:
+        return user.has_role(flag)
+    return bool(getattr(user, flag, False))
 
 
 # ``limit_choices_to`` callables for foreign keys to Member (eligible holders).

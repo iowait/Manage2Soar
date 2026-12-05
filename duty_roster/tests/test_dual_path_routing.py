@@ -29,10 +29,7 @@ class DualPathRoutingTests(TestCase):
             email="test1@example.com",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
         )
         self.member2 = Member.objects.create(
             username="test_member2",
@@ -41,10 +38,7 @@ class DualPathRoutingTests(TestCase):
             email="test2@example.com",
             membership_status="Full Member",
             is_active=True,
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
         )
 
         # Create site configuration

@@ -48,7 +48,7 @@ class EditingPermissionFunctionTests(TestCase):
             email="director@test.com",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
         self.webmaster = User.objects.create_user(
@@ -56,7 +56,7 @@ class EditingPermissionFunctionTests(TestCase):
             email="webmaster@test.com",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
     def test_can_edit_page_anonymous_user(self):
@@ -199,7 +199,7 @@ class EditPageViewTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
         self.director = User.objects.create_user(
@@ -208,7 +208,7 @@ class EditPageViewTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
     def test_edit_page_requires_authentication(self):
@@ -313,7 +313,7 @@ class CreatePageViewTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
         self.director = User.objects.create_user(
@@ -322,7 +322,7 @@ class CreatePageViewTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
     def test_create_page_requires_authentication(self):
@@ -443,7 +443,7 @@ class RoleBasedEditingIntegrationTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
     def test_role_required_for_editing(self):
@@ -502,7 +502,7 @@ class WebmasterAdminPermissionTests(TestCase):
             is_staff=True,
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
         self.superuser = User.objects.create_user(
@@ -703,7 +703,7 @@ class MemberSpecificPermissionTests(TestCase):
             email="director489@test.com",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
         self.webmaster = User.objects.create_user(
@@ -711,7 +711,7 @@ class MemberSpecificPermissionTests(TestCase):
             email="webmaster489@test.com",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
     def test_member_permission_grants_access(self):
