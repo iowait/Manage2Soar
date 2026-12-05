@@ -25,10 +25,10 @@
             <strong>{{ assignment.date|date:"l, F j, Y" }}</strong>.
           </p>
 
-          {% if assignment.tow_pilot %}
+          {% if assignment.crew.towpilot %}
           <p class="text-muted mb-4">
             The primary tow pilot for this day is
-            <strong>{{ assignment.tow_pilot.get_full_name|default:assignment.tow_pilot.username }}</strong>.
+            <strong>{{ assignment.crew.towpilot.get_full_name|default:assignment.crew.towpilot.username }}</strong>.
           </p>
           {% endif %}
 

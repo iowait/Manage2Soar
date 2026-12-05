@@ -84,6 +84,7 @@ from .roster_generator import (
 from .utils.positions import (
     SWAP_CODE_TO_KEY,
     hole_builtin_roles,
+    minimum_crew_present,
     roster_positions_enabled,
     scheduled_builtin_roles,
 )
@@ -240,14 +241,8 @@ def _get_dynamic_role_assignments(
 
         swap_role_code = legacy_to_swap_role.get(legacy_role_key)
         if swap_role_code:
-            # The current swap workflow enforces legacy duty-field assignment ownership.
-            legacy_field_name = DutyAssignment.LEGACY_ROLE_TO_FIELD.get(legacy_role_key)
-            assigned_legacy_member = (
-                getattr(assignment, legacy_field_name, None)
-                if legacy_field_name
-                else None
-            )
-            if assigned_legacy_member != member:
+            # Swaps are offered only to whoever holds the built-in position.
+            if assignment.member_for(legacy_role_key) != member:
                 swap_role_code = None
 
         presentation = _get_dynamic_role_presentation(legacy_role_key)
@@ -829,7 +824,11 @@ def _build_agenda_quick_actions(
     # Request Instruction
     instruction_reason = ""
     has_instructor_assigned = bool(
-        assignment and (assignment.instructor_id or assignment.surge_instructor_id)
+        assignment
+        and (
+            assignment.member_id_for("instructor")
+            or assignment.member_id_for("surge_instructor")
+        )
     )
     too_early, opens_on = _check_instruction_request_window(day_date)
     if is_past:
@@ -913,13 +912,13 @@ def _build_agenda_quick_actions(
     # Request Swap (only if this user is assigned to one or more scheduled roles)
     assigned_roles = []
     if assignment and is_authenticated:
-        if assignment.instructor_id == request.user.id:
+        if assignment.member_id_for("instructor") == request.user.id:
             assigned_roles.append(("INSTRUCTOR", get_role_title("instructor")))
-        if assignment.tow_pilot_id == request.user.id:
+        if assignment.member_id_for("towpilot") == request.user.id:
             assigned_roles.append(("TOW", get_role_title("towpilot")))
-        if assignment.duty_officer_id == request.user.id:
+        if assignment.member_id_for("duty_officer") == request.user.id:
             assigned_roles.append(("DO", get_role_title("duty_officer")))
-        if assignment.assistant_duty_officer_id == request.user.id:
+        if assignment.member_id_for("assistant_duty_officer") == request.user.id:
             assigned_roles.append(("ADO", get_role_title("assistant_duty_officer")))
 
     scheduled_builtins = scheduled_builtin_roles(site_config)
@@ -1391,7 +1390,10 @@ def calendar_day_detail(request, year, month, day):
         if (
             not user_has_instruction_request
             and not instruction_request_too_early
-            and (assignment.instructor or assignment.surge_instructor)
+            and (
+                assignment.member_for("instructor")
+                or assignment.member_for("surge_instructor")
+            )
             and day_date >= date.today()
         ):
             instruction_request_form = InstructionRequestForm(
@@ -1521,13 +1523,13 @@ def calendar_day_detail(request, year, month, day):
                 # Cross-role exclusion (Issue #1120): a member cannot hold
                 # both the instructor and tow-pilot roles on the same day, so
                 # hide the conflicting volunteer action from the modal.
-                if hole_role == "instructor" and assignment.tow_pilot_id == (
-                    request.user.id
-                ):
+                if hole_role == "instructor" and assignment.member_id_for(
+                    "towpilot"
+                ) == (request.user.id):
                     continue
-                if hole_role == "tow_pilot" and assignment.instructor_id == (
-                    request.user.id
-                ):
+                if hole_role == "tow_pilot" and assignment.member_id_for(
+                    "instructor"
+                ) == (request.user.id):
                     continue
                 qual_attr = _HOLE_FILL_ROLE_MAP[hole_role][0]
                 is_qualified = (
@@ -1597,7 +1599,11 @@ def calendar_day_detail(request, year, month, day):
             "instruction_request_too_early": instruction_request_too_early,
             "instruction_request_opens_on": instruction_request_opens_on,
             "has_instructor_assigned": bool(
-                assignment and (assignment.instructor or assignment.surge_instructor)
+                assignment
+                and (
+                    assignment.member_for("instructor")
+                    or assignment.member_for("surge_instructor")
+                )
             ),
             "scheduled_holes": scheduled_holes,
             "volunteerable_holes": volunteerable_holes,
@@ -1609,18 +1615,18 @@ def calendar_day_detail(request, year, month, day):
                 and day_date >= date.today()
                 and request.user.is_authenticated
                 and has_role(request.user, "instructor")
-                and assignment.instructor_id is not None
-                and assignment.surge_instructor_id is None
-                and request.user.id != assignment.instructor_id
+                and assignment.member_id_for("instructor") is not None
+                and assignment.member_id_for("surge_instructor") is None
+                and request.user.id != assignment.member_id_for("instructor")
             ),
             "can_volunteer_surge_tow_pilot": bool(
                 assignment
                 and day_date >= date.today()
                 and request.user.is_authenticated
                 and has_role(request.user, "towpilot")
-                and assignment.tow_pilot_id is not None
-                and assignment.surge_tow_pilot_id is None
-                and request.user.id != assignment.tow_pilot_id
+                and assignment.member_id_for("towpilot") is not None
+                and assignment.member_id_for("surge_towpilot") is None
+                and request.user.id != assignment.member_id_for("towpilot")
             ),
             "reservation_enabled": reservation_enabled,
             "reservation_feature_enabled": reservation_feature_enabled,
@@ -1717,8 +1723,8 @@ def ops_intent_toggle(request, year, month, day):
         )
 
         assignment, _ = DutyAssignment.objects.get_or_create(date=day_date)
-        duty_inst = assignment.instructor
-        surge_inst = assignment.surge_instructor
+        duty_inst = assignment.member_for("instructor")
+        surge_inst = assignment.member_for("surge_instructor")
 
         notify_keys = {"club_single", "club_two", "guest", "club"}
         should_notify_instructors = any(k in notify_keys for k in available_as)
@@ -1784,7 +1790,7 @@ def ops_intent_toggle(request, year, month, day):
         # only email cancellation if they had previously requested instruction
         if "instruction" in old_available:
             assignment, _ = DutyAssignment.objects.get_or_create(date=day_date)
-            duty_inst = assignment.instructor
+            duty_inst = assignment.member_for("instructor")
             if duty_inst and duty_inst.email:
                 # Prepare template context
                 email_config = get_email_config()
@@ -1933,7 +1939,7 @@ def maybe_notify_surge_towpilot(day_date):
         recipient_list = get_mailing_list(
             "TOWPILOTS_MAILING_LIST", "towpilots", email_config["config"]
         )
-        use_calendar_fallback = not assignment.tow_pilot_id
+        use_calendar_fallback = not assignment.member_id_for("towpilot")
         volunteer_url = build_absolute_url(
             reverse(
                 "duty_roster:volunteer_surge_tow_pilot",
@@ -2021,6 +2027,7 @@ def assignment_save_form(request, year, month, day):
 
         # Check for tow pilot to confirm ad-hoc day
         if not assignment.is_confirmed and not assignment.is_scheduled:
+            # The form has set the columns but not saved yet, so read them.
             if assignment.tow_pilot and assignment.duty_officer:
                 assignment.is_confirmed = True
 
@@ -2126,7 +2133,7 @@ def calendar_tow_signup(request, year, month, day):
 
         # For ad-hoc days, prevent dual signup as both towpilot and instructor
         if not assignment.is_scheduled:
-            if assignment.instructor == member:
+            if assignment.holds(member, "instructor"):
                 title = get_role_title("instructor") or "Instructor"
                 return HttpResponseForbidden(
                     f"You are already signed up as {title} for this day. "
@@ -2134,10 +2141,7 @@ def calendar_tow_signup(request, year, month, day):
                 )
 
         # Assign as tow pilot if none already assigned
-        if not assignment.tow_pilot:
-            assignment.tow_pilot = member
-            assignment.save()
-            assignment_changed = True
+        assignment_changed = assignment.claim("towpilot", member)
 
     # Notify after transaction completes to avoid holding row lock during email sends
     # Only notify if assignment was actually changed
@@ -2161,10 +2165,7 @@ def calendar_dutyofficer_signup(request, year, month, day):
         title = get_role_title("duty_officer") or "Duty Officer"
         return HttpResponseForbidden(f"You are not a {title.lower()}.")
 
-    if not assignment.duty_officer:
-        assignment.duty_officer = member
-
-        assignment.save()
+    if assignment.claim("duty_officer", member):
         notify_ops_status(assignment)
 
     # Return HTMX response to refresh calendar body with specific month context
@@ -2192,17 +2193,14 @@ def calendar_instructor_signup(request, year, month, day):
 
         # For ad-hoc days, prevent dual signup as both towpilot and instructor
         if not assignment.is_scheduled:
-            if assignment.tow_pilot == member:
+            if assignment.holds(member, "towpilot"):
                 title = get_role_title("towpilot") or "Tow Pilot"
                 return HttpResponseForbidden(
                     f"You are already signed up as {title} for this day. "
                     "Please rescind that signup first if you want to instruct instead."
                 )
 
-        if not assignment.instructor:
-            assignment.instructor = member
-            assignment.save()
-            assignment_changed = True
+        assignment_changed = assignment.claim("instructor", member)
 
     # Notify after transaction completes to avoid holding row lock during email sends
     # Only notify if assignment was actually changed
@@ -2226,9 +2224,7 @@ def calendar_ado_signup(request, year, month, day):
         title = get_role_title("assistant_duty_officer") or "Assistant Duty Officer"
         return HttpResponseForbidden(f"You are not an {title.lower()}.")
 
-    if not assignment.assistant_duty_officer:
-        assignment.assistant_duty_officer = member
-        assignment.save()
+    if assignment.claim("assistant_duty_officer", member):
         notify_ops_status(assignment)
 
     # Return HTMX response to refresh calendar body with specific month context
@@ -2256,14 +2252,14 @@ def calendar_tow_rescind(request, year, month, day):
             return HttpResponseForbidden("Cannot rescind from scheduled operations.")
 
         # Only allow rescinding if you're the one signed up
-        if assignment.tow_pilot != member:
+        if not assignment.holds(member, "towpilot"):
             return HttpResponseForbidden("You are not the tow pilot for this day.")
 
-        # Remove the signup and recalculate confirmation state
-        # Ad-hoc ops are only confirmed when both tow pilot and duty officer are assigned
-        assignment.tow_pilot = None
-        assignment.is_confirmed = bool(assignment.tow_pilot and assignment.duty_officer)
-        assignment.save()
+        # Remove the signup and recalculate confirmation state: ad-hoc ops
+        # are confirmed only while every required position is filled.
+        assignment.assign("towpilot", None)
+        assignment.is_confirmed = minimum_crew_present(assignment)
+        assignment.save(update_fields=["is_confirmed"])
 
     notify_ops_status(assignment, is_rescind=True)
 
@@ -2292,12 +2288,13 @@ def calendar_instructor_rescind(request, year, month, day):
             return HttpResponseForbidden("Cannot rescind from scheduled operations.")
 
         # Only allow rescinding if you're the one signed up
-        if assignment.instructor != member:
+        if not assignment.holds(member, "instructor"):
             return HttpResponseForbidden("You are not the instructor for this day.")
 
-        # Remove the signup
-        assignment.instructor = None
-        assignment.save()
+        # Remove the signup and recalculate confirmation state.
+        assignment.assign("instructor", None)
+        assignment.is_confirmed = minimum_crew_present(assignment)
+        assignment.save(update_fields=["is_confirmed"])
 
     notify_ops_status(assignment, is_rescind=True)
 
@@ -2326,14 +2323,13 @@ def calendar_dutyofficer_rescind(request, year, month, day):
             return HttpResponseForbidden("Cannot rescind from scheduled operations.")
 
         # Only allow rescinding if you're the one signed up
-        if assignment.duty_officer != member:
+        if not assignment.holds(member, "duty_officer"):
             return HttpResponseForbidden("You are not the duty officer for this day.")
 
-        # Remove the signup and recalculate confirmation state
-        # Ad-hoc ops are only confirmed when both tow pilot and duty officer are assigned
-        assignment.duty_officer = None
-        assignment.is_confirmed = bool(assignment.tow_pilot and assignment.duty_officer)
-        assignment.save()
+        # Remove the signup and recalculate confirmation state.
+        assignment.assign("duty_officer", None)
+        assignment.is_confirmed = minimum_crew_present(assignment)
+        assignment.save(update_fields=["is_confirmed"])
 
     notify_ops_status(assignment, is_rescind=True)
 
@@ -2362,15 +2358,16 @@ def calendar_ado_rescind(request, year, month, day):
             return HttpResponseForbidden("Cannot rescind from scheduled operations.")
 
         # Only allow rescinding if you're the one signed up
-        if assignment.assistant_duty_officer != member:
+        if not assignment.holds(member, "assistant_duty_officer"):
             title = get_role_title("assistant_duty_officer") or "Assistant Duty Officer"
             return HttpResponseForbidden(
                 f"You are not the {title.lower()} for this day."
             )
 
-        # Remove the signup
-        assignment.assistant_duty_officer = None
-        assignment.save()
+        # Remove the signup and recalculate confirmation state.
+        assignment.assign("assistant_duty_officer", None)
+        assignment.is_confirmed = minimum_crew_present(assignment)
+        assignment.save(update_fields=["is_confirmed"])
 
     notify_ops_status(assignment, is_rescind=True)
 
@@ -4115,12 +4112,8 @@ def instructor_requests(request):
             **slot_filter,
         )
         .exclude(status="cancelled")
-        .select_related(
-            "assignment",
-            "assignment__instructor",
-            "assignment__surge_instructor",
-            "student",
-        )
+        .select_related("assignment", "student")
+        .prefetch_related("assignment__role_rows__member")
         .order_by("assignment__date", "created_at")
     )
 
@@ -4130,19 +4123,20 @@ def instructor_requests(request):
             **slot_filter,
         )
         .exclude(status="cancelled")
-        .select_related(
-            "assignment",
-            "assignment__instructor",
-            "assignment__surge_instructor",
-            "student",
-        )
+        .select_related("assignment", "student")
+        .prefetch_related("assignment__role_rows__member")
         .order_by("assignment__date", "created_at")
     )
 
     # Keep assignment-scoped data for the viewer's own duty days where
     # allocation controls are relevant.
-    assigned_assignments = DutyAssignment.objects.filter(**assignment_filter).filter(
-        models.Q(instructor=request.user) | models.Q(surge_instructor=request.user)
+    assigned_assignments = (
+        DutyAssignment.objects.filter(**assignment_filter)
+        .filter(
+            role_rows__role_key__in=("instructor", "surge_instructor"),
+            role_rows__member=request.user,
+        )
+        .distinct()
     )
     assigned_dates = set(assigned_assignments.values_list("date", flat=True))
 
@@ -4151,16 +4145,16 @@ def instructor_requests(request):
     pending_by_date = defaultdict(list)
     for slot in pending_slots:
         slot.is_assigned_to_request_user = request.user.id in (
-            slot.assignment.instructor_id,
-            slot.assignment.surge_instructor_id,
+            slot.assignment.member_id_for("instructor"),
+            slot.assignment.member_id_for("surge_instructor"),
         )
         pending_by_date[slot.assignment.date].append(slot)
 
     accepted_by_date = defaultdict(list)
     for slot in accepted_slots:
         slot.is_assigned_to_request_user = request.user.id in (
-            slot.assignment.instructor_id,
-            slot.assignment.surge_instructor_id,
+            slot.assignment.member_id_for("instructor"),
+            slot.assignment.member_id_for("surge_instructor"),
         )
         accepted_by_date[slot.assignment.date].append(slot)
 
@@ -4172,8 +4166,7 @@ def instructor_requests(request):
     # Build a per-date allocation map for days that have both a primary and surge
     # instructor, so the template can show the three-column split view (Issue #664).
     assignment_by_date = {
-        a.date: a
-        for a in assigned_assignments.select_related("instructor", "surge_instructor")
+        a.date: a for a in assigned_assignments.prefetch_related("role_rows__member")
     }
 
     # Build the allocation map for surge days (primary/surge/unassigned split).
@@ -4186,13 +4179,11 @@ def instructor_requests(request):
     allocation_by_date = {}
     for day, slots in accepted_by_date.items():
         assignment = assignment_by_date.get(day)
-        if assignment and assignment.instructor_id and assignment.surge_instructor_id:
-            primary_slots = [
-                s for s in slots if s.instructor_id == assignment.instructor_id
-            ]
-            surge_slots = [
-                s for s in slots if s.instructor_id == assignment.surge_instructor_id
-            ]
+        primary_id = assignment.member_id_for("instructor") if assignment else None
+        surge_id = assignment.member_id_for("surge_instructor") if assignment else None
+        if primary_id and surge_id:
+            primary_slots = [s for s in slots if s.instructor_id == primary_id]
+            surge_slots = [s for s in slots if s.instructor_id == surge_id]
             # Slots with no instructor assigned or assigned to a third party
             # (should not happen in normal flow, but guard defensively).
             other_slots = [
@@ -4200,14 +4191,13 @@ def instructor_requests(request):
                 for s in slots
                 if (
                     s.instructor_id is None
-                    or s.instructor_id
-                    not in (assignment.instructor_id, assignment.surge_instructor_id)
+                    or s.instructor_id not in (primary_id, surge_id)
                 )
             ]
             allocation_by_date[day] = {
                 "assignment": assignment,
-                "primary": assignment.instructor,
-                "surge": assignment.surge_instructor,
+                "primary": assignment.member_for("instructor"),
+                "surge": assignment.member_for("surge_instructor"),
                 "primary_slots": primary_slots,
                 "surge_slots": surge_slots,
                 "unassigned_slots": other_slots,
@@ -4270,7 +4260,10 @@ def instructor_respond(request, slot_id):
 
     # Verify this instructor is assigned to this day
     assignment = slot.assignment
-    if request.user not in [assignment.instructor, assignment.surge_instructor]:
+    if request.user not in [
+        assignment.member_for("instructor"),
+        assignment.member_for("surge_instructor"),
+    ]:
         return HttpResponseForbidden("You are not the instructor for this day.")
 
     # Check if already responded
@@ -4298,7 +4291,9 @@ def instructor_respond(request, slot_id):
             .count()
         )
         if my_accepted_count >= max_students_per_instructor:
-            if assignment.instructor and assignment.surge_instructor:
+            if assignment.member_for("instructor") and assignment.member_for(
+                "surge_instructor"
+            ):
                 detail = "The other instructor may still accept this student."
             else:
                 detail = (
@@ -4355,7 +4350,10 @@ def revert_instruction_response(request, slot_id):
         )
         return _redirect_instructor_requests_with_days(request)
 
-    if request.user not in [assignment.instructor, assignment.surge_instructor]:
+    if request.user not in [
+        assignment.member_for("instructor"),
+        assignment.member_for("surge_instructor"),
+    ]:
         return HttpResponseForbidden("You are not the instructor for this day.")
 
     if slot.status == "cancelled":
@@ -4426,13 +4424,13 @@ def request_surge_instructor(request, assignment_id):
     assignment = get_object_or_404(DutyAssignment, id=assignment_id)
 
     # Only the primary instructor may trigger this; surge instructors cannot self-request
-    if assignment.instructor != request.user:
+    if assignment.member_for("instructor") != request.user:
         return HttpResponseForbidden(
             "Only the primary instructor for this day can request a surge instructor."
         )
 
     # Guard: if a surge instructor is already assigned, no new notification is needed
-    if assignment.surge_instructor_id:
+    if assignment.member_id_for("surge_instructor"):
         messages.info(
             request,
             "A surge instructor is already assigned for this day; no new request was sent.",
@@ -4507,7 +4505,7 @@ def volunteer_as_surge_instructor(request, assignment_id):
         return redirect("duty_roster:duty_calendar")
 
     # Guard: no primary instructor means surge is not needed.
-    if not assignment.instructor_id:
+    if not assignment.member_id_for("instructor"):
         messages.error(
             request,
             "There is no primary instructor assigned for this day.",
@@ -4515,7 +4513,7 @@ def volunteer_as_surge_instructor(request, assignment_id):
         return redirect("duty_roster:duty_calendar")
 
     # Guard: volunteer cannot be the primary instructor themselves.
-    if assignment.instructor_id == member.id:
+    if assignment.member_id_for("instructor") == member.id:
         messages.info(
             request,
             "You are already the primary instructor for "
@@ -4524,8 +4522,8 @@ def volunteer_as_surge_instructor(request, assignment_id):
         return redirect("duty_roster:duty_calendar")
 
     # If a surge instructor is already assigned, tell the volunteer and bail out.
-    if assignment.surge_instructor_id:
-        if assignment.surge_instructor == member:
+    if assignment.member_id_for("surge_instructor"):
+        if assignment.member_for("surge_instructor") == member:
             messages.info(
                 request,
                 "You are already the surge instructor for "
@@ -4555,7 +4553,7 @@ def volunteer_as_surge_instructor(request, assignment_id):
         # mirroring the tow-pilot surge flow).
         with transaction.atomic():
             locked = DutyAssignment.objects.select_for_update().get(id=assignment_id)
-            if locked.surge_instructor_id:
+            if not locked.claim("surge_instructor", member):
                 messages.info(
                     request,
                     "Someone just volunteered ahead of you for "
@@ -4563,9 +4561,6 @@ def volunteer_as_surge_instructor(request, assignment_id):
                     "Thank you for offering!",
                 )
                 return redirect("duty_roster:duty_calendar")
-
-            locked.surge_instructor = member
-            locked.save(update_fields=["surge_instructor"])
 
         notified = _notify_primary_instructor_surge_filled(locked)
         _notify_instructors_surge_filled(locked)
@@ -4628,7 +4623,7 @@ def volunteer_as_surge_tow_pilot(request, assignment_id):
         return redirect("duty_roster:duty_calendar")
 
     # Guard: no primary tow pilot means surge is not needed
-    if not assignment.tow_pilot_id:
+    if not assignment.member_id_for("towpilot"):
         messages.error(
             request,
             "There is no primary tow pilot assigned for this day.",
@@ -4636,7 +4631,7 @@ def volunteer_as_surge_tow_pilot(request, assignment_id):
         return redirect("duty_roster:duty_calendar")
 
     # Guard: volunteer cannot be the primary tow pilot
-    if assignment.tow_pilot_id == member.id:
+    if assignment.member_id_for("towpilot") == member.id:
         messages.info(
             request,
             "You are already the primary tow pilot for "
@@ -4644,8 +4639,8 @@ def volunteer_as_surge_tow_pilot(request, assignment_id):
         )
         return redirect("duty_roster:duty_calendar")
 
-    if assignment.surge_tow_pilot_id:
-        if assignment.surge_tow_pilot == member:
+    if assignment.member_id_for("surge_towpilot"):
+        if assignment.member_for("surge_towpilot") == member:
             messages.info(
                 request,
                 "You are already the surge tow pilot for "
@@ -4664,7 +4659,7 @@ def volunteer_as_surge_tow_pilot(request, assignment_id):
         # first concurrent volunteer wins (prevents last-write-wins race).
         with transaction.atomic():
             locked = DutyAssignment.objects.select_for_update().get(id=assignment_id)
-            if locked.surge_tow_pilot_id:
+            if not locked.claim("surge_towpilot", member):
                 messages.info(
                     request,
                     "Someone just volunteered ahead of you for "
@@ -4672,9 +4667,6 @@ def volunteer_as_surge_tow_pilot(request, assignment_id):
                     "Thank you for offering!",
                 )
                 return redirect("duty_roster:duty_calendar")
-
-            locked.surge_tow_pilot = member
-            locked.save(update_fields=["surge_tow_pilot"])
 
         notified = _notify_primary_tow_pilot_surge_filled(locked)
         _notify_tow_pilots_surge_filled(locked)
@@ -4722,14 +4714,14 @@ def retract_surge_instructor(request, assignment_id):
         )
         return redirect("duty_roster:duty_calendar")
 
-    if not assignment.surge_instructor_id:
+    if not assignment.member_id_for("surge_instructor"):
         messages.info(
             request,
             "There is no surge instructor assignment to retract for this day.",
         )
         return redirect("duty_roster:duty_calendar")
 
-    if assignment.surge_instructor_id != member.id:
+    if assignment.member_id_for("surge_instructor") != member.id:
         return HttpResponseForbidden(
             "Only the assigned surge instructor can retract this offer."
         )
@@ -4738,21 +4730,20 @@ def retract_surge_instructor(request, assignment_id):
         with transaction.atomic():
             locked = DutyAssignment.objects.select_for_update().get(id=assignment_id)
 
-            if not locked.surge_instructor_id:
+            withdrawn_instructor = locked.member_for("surge_instructor")
+            if withdrawn_instructor is None:
                 messages.info(
                     request,
                     "This surge instructor offer was already retracted.",
                 )
                 return redirect("duty_roster:duty_calendar")
 
-            if locked.surge_instructor_id != member.id:
+            if withdrawn_instructor != member:
                 return HttpResponseForbidden(
                     "Only the assigned surge instructor can retract this offer."
                 )
 
-            withdrawn_instructor = locked.surge_instructor
-            locked.surge_instructor = None
-            locked.save(update_fields=["surge_instructor"])
+            locked.assign("surge_instructor", None)
 
         notified = _notify_primary_instructor_surge_withdrawn(
             locked, withdrawn_instructor
@@ -4800,14 +4791,14 @@ def retract_surge_tow_pilot(request, assignment_id):
         )
         return redirect("duty_roster:duty_calendar")
 
-    if not assignment.surge_tow_pilot_id:
+    if not assignment.member_id_for("surge_towpilot"):
         messages.info(
             request,
             "There is no surge tow pilot assignment to retract for this day.",
         )
         return redirect("duty_roster:duty_calendar")
 
-    if assignment.surge_tow_pilot_id != member.id:
+    if assignment.member_id_for("surge_towpilot") != member.id:
         return HttpResponseForbidden(
             "Only the assigned surge tow pilot can retract this offer."
         )
@@ -4816,21 +4807,20 @@ def retract_surge_tow_pilot(request, assignment_id):
         with transaction.atomic():
             locked = DutyAssignment.objects.select_for_update().get(id=assignment_id)
 
-            if not locked.surge_tow_pilot_id:
+            withdrawn_tow_pilot = locked.member_for("surge_towpilot")
+            if withdrawn_tow_pilot is None:
                 messages.info(
                     request,
                     "This surge tow pilot offer was already retracted.",
                 )
                 return redirect("duty_roster:duty_calendar")
 
-            if locked.surge_tow_pilot_id != member.id:
+            if withdrawn_tow_pilot != member:
                 return HttpResponseForbidden(
                     "Only the assigned surge tow pilot can retract this offer."
                 )
 
-            withdrawn_tow_pilot = locked.surge_tow_pilot
-            locked.surge_tow_pilot = None
-            locked.save(update_fields=["surge_tow_pilot"])
+            locked.assign("surge_towpilot", None)
 
         notified = _notify_primary_tow_pilot_surge_withdrawn(
             locked, withdrawn_tow_pilot
@@ -4879,7 +4869,10 @@ def assign_student_to_instructor(request, slot_id):
     assignment = slot.assignment
 
     # Auth: must be primary or surge instructor for this day
-    if request.user not in (assignment.instructor, assignment.surge_instructor):
+    if request.user not in (
+        assignment.member_for("instructor"),
+        assignment.member_for("surge_instructor"),
+    ):
         return HttpResponseForbidden("You are not an instructor for this day.")
 
     if slot.status == "cancelled":
@@ -4895,7 +4888,7 @@ def assign_student_to_instructor(request, slot_id):
         messages.error(request, "Invalid assignment action.")
         return redirect("duty_roster:instructor_requests")
 
-    if action == "surge" and not assignment.surge_instructor:
+    if action == "surge" and not assignment.member_for("surge_instructor"):
         messages.error(
             request,
             "No surge instructor is assigned for this day; cannot reassign.",
@@ -4903,7 +4896,9 @@ def assign_student_to_instructor(request, slot_id):
         return redirect("duty_roster:instructor_requests")
 
     target_instructor = (
-        assignment.instructor if action == "primary" else assignment.surge_instructor
+        assignment.member_for("instructor")
+        if action == "primary"
+        else assignment.member_for("surge_instructor")
     )
 
     if target_instructor is None:
@@ -5016,7 +5011,9 @@ def _check_surge_instructor_needed(assignment):
     )
 
     # If accepted students reach the configured threshold and no surge instructor yet, notify
-    if accepted_count >= instruction_threshold and not assignment.surge_instructor:
+    if accepted_count >= instruction_threshold and not assignment.member_for(
+        "surge_instructor"
+    ):
         # Only notify once, and only mark surge_notified=True if the email
         # was actually sent (prevents silently swallowing config errors)
         if not assignment.surge_notified:
@@ -5102,7 +5099,7 @@ def _notify_primary_instructor_surge_filled(assignment):
     Returns True if the email was sent, False otherwise (errors are logged).
     """
     try:
-        primary = assignment.instructor
+        primary = assignment.member_for("instructor")
         if not primary or not primary.email:
             logger.warning(
                 "Primary instructor for assignment %s has no email; "
@@ -5111,7 +5108,7 @@ def _notify_primary_instructor_surge_filled(assignment):
             )
             return False
 
-        surge = assignment.surge_instructor
+        surge = assignment.member_for("surge_instructor")
         if not surge:
             return False
 
@@ -5164,7 +5161,7 @@ def _notify_primary_instructor_surge_filled(assignment):
 def _notify_instructors_surge_filled(assignment):
     """Notify the instructors mailing list when a surge instructor slot is filled."""
     try:
-        surge = assignment.surge_instructor
+        surge = assignment.member_for("surge_instructor")
         if not surge:
             return False
 
@@ -5183,7 +5180,7 @@ def _notify_instructors_surge_filled(assignment):
 
         context = {
             "ops_date": ops_date,
-            "primary_instructor": assignment.instructor,
+            "primary_instructor": assignment.member_for("instructor"),
             "surge_instructor": surge,
             "roster_url": email_config["roster_url"],
             "site_url": email_config["site_url"],
@@ -5223,7 +5220,7 @@ def _notify_primary_tow_pilot_surge_filled(assignment):
     Returns True if the email was sent, False otherwise (errors are logged).
     """
     try:
-        primary = assignment.tow_pilot
+        primary = assignment.member_for("towpilot")
         if not primary or not primary.email:
             logger.warning(
                 "Primary tow pilot for assignment %s has no email; "
@@ -5232,7 +5229,7 @@ def _notify_primary_tow_pilot_surge_filled(assignment):
             )
             return False
 
-        surge = assignment.surge_tow_pilot
+        surge = assignment.member_for("surge_towpilot")
         if not surge:
             return False
 
@@ -5277,7 +5274,7 @@ def _notify_primary_tow_pilot_surge_filled(assignment):
 def _notify_tow_pilots_surge_filled(assignment):
     """Notify the tow-pilots mailing list when a surge tow pilot slot is filled."""
     try:
-        surge = assignment.surge_tow_pilot
+        surge = assignment.member_for("surge_towpilot")
         if not surge:
             return False
 
@@ -5290,7 +5287,7 @@ def _notify_tow_pilots_surge_filled(assignment):
 
         context = {
             "ops_date": ops_date,
-            "primary_tow_pilot": assignment.tow_pilot,
+            "primary_tow_pilot": assignment.member_for("towpilot"),
             "surge_tow_pilot": surge,
             "roster_url": email_config["roster_url"],
             "site_url": email_config["site_url"],
@@ -5324,7 +5321,7 @@ def _notify_tow_pilots_surge_filled(assignment):
 def _notify_primary_instructor_surge_withdrawn(assignment, withdrawn_instructor):
     """Notify the primary instructor that the surge instructor has withdrawn."""
     try:
-        primary = assignment.instructor
+        primary = assignment.member_for("instructor")
         if not primary or not primary.email:
             logger.warning(
                 "Primary instructor for assignment %s has no email; "
@@ -5385,7 +5382,7 @@ def _notify_primary_instructor_surge_withdrawn(assignment, withdrawn_instructor)
 def _notify_primary_tow_pilot_surge_withdrawn(assignment, withdrawn_tow_pilot):
     """Notify the primary tow pilot that the surge tow pilot has withdrawn."""
     try:
-        primary = assignment.tow_pilot
+        primary = assignment.member_for("towpilot")
         if not primary or not primary.email:
             logger.warning(
                 "Primary tow pilot for assignment %s has no email; "
@@ -5613,9 +5610,10 @@ def _open_hole_roles(assignment, site_config):
     commercial-ride duty (Issue #1129).
     """
     holes = hole_builtin_roles(site_config)
+    crew = assignment.crew()
     open_roles = []
-    for slug, (_qual, field, _title, _default, key) in _HOLE_FILL_ROLE_MAP.items():
-        if not holes.get(key) or getattr(assignment, f"{field}_id", None):
+    for slug, (_qual, _column, _title, _default, key) in _HOLE_FILL_ROLE_MAP.items():
+        if not holes.get(key) or key in crew:
             continue
         if key == "commercial_pilot" and not commercial_duty_enabled(site_config):
             continue

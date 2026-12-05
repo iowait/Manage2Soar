@@ -36,10 +36,10 @@
             <strong>{{ assignment.date|date:"l, F j, Y" }}</strong>.
           </p>
 
-          {% if assignment.instructor %}
+          {% if assignment.crew.instructor %}
           <p class="text-muted mb-4">
             The primary instructor for this day is
-            <strong>{{ assignment.instructor.get_full_name|default:assignment.instructor.username }}</strong>.
+            <strong>{{ assignment.crew.instructor.get_full_name|default:assignment.crew.instructor.username }}</strong>.
             They will be notified once you confirm.
           </p>
           {% endif %}

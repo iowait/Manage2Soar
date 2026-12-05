@@ -76,6 +76,7 @@ def notify_ops_status(assignment, is_rescind=False):
         return  # Ignore scheduled days
 
     from duty_roster.utils.positions import (
+        minimum_crew_present,
         position_filled,
         required_position_keys,
         required_position_titles,
@@ -86,12 +87,11 @@ def notify_ops_status(assignment, is_rescind=False):
     # Officer). With none required, a day is never confirmed automatically.
     # The emails name the required positions by the club's own titles.
     required = required_position_keys()
-    filled = [key for key in required if position_filled(assignment, key)]
     if required:
-        no_crew = not filled
+        no_crew = not any(position_filled(assignment, key) for key in required)
     else:
         no_crew = not assignment.crew()
-    minimum_crew = bool(required) and len(filled) == len(required)
+    minimum_crew = minimum_crew_present(assignment)
 
     # 1. Ad-hoc day created (no crew yet)
     if no_crew:

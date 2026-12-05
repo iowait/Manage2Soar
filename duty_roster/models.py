@@ -464,19 +464,33 @@ class DutyAssignment(models.Model):
     # working, and reads should use member_for() / crew() instead.
 
     def _crew_rows(self):
-        """Filled role rows, using prefetched rows when they are loaded."""
-        cache = getattr(self, "_prefetched_objects_cache", {})
-        if "role_rows" in cache:
-            return [row for row in cache["role_rows"] if row.member_id]
-        return list(
-            self.role_rows.select_related("member").filter(member__isnull=False)
-        )
+        """Filled role rows, loaded once per instance.
+
+        Reuses rows from prefetch_related("role_rows"); otherwise loads them
+        into the same prefetch cache, which refresh_from_db(), assign() and
+        claim() clear.
+        """
+        if not hasattr(self, "_prefetched_objects_cache"):
+            self._prefetched_objects_cache = {}
+        cache = self._prefetched_objects_cache
+        if "role_rows" not in cache:
+            rows = self.role_rows.select_related("member").all()
+            rows._fetch_all()
+            cache["role_rows"] = rows
+        return [row for row in cache["role_rows"] if row.member_id]
 
     def member_for(self, role_key: str):
         """The member in position ``role_key`` (e.g. ``"towpilot"``), or None."""
         for row in self._crew_rows():
             if row.role_key == role_key:
                 return row.member
+        return None
+
+    def member_id_for(self, role_key: str):
+        """Primary key of the member in position ``role_key``, or None."""
+        for row in self._crew_rows():
+            if row.role_key == role_key:
+                return row.member_id
         return None
 
     def crew(self):
@@ -562,7 +576,7 @@ class DutyAssignment(models.Model):
         )
         if won:
             self._write_legacy_column(role_key, member)
-            self._drop_prefetched_rows()
+        self._drop_prefetched_rows()
         return won
 
     def sync_role_rows_from_legacy_fields(self):
@@ -627,6 +641,9 @@ class DutyAssignment(models.Model):
 
         if rows_to_delete:
             DutyAssignmentRole.objects.filter(pk__in=rows_to_delete).delete()
+
+        if rows_to_create or rows_to_update or rows_to_delete:
+            self._drop_prefetched_rows()
 
 
 class DutyAssignmentRole(models.Model):
