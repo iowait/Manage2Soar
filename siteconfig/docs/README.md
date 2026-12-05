@@ -94,10 +94,14 @@ The app also includes the `MembershipStatus` model which allows clubs to define 
   - Default: `60` (minutes).
   - Behavior: when a member toggles redaction on/off, the system notifies roster managers; this field controls a time-window to avoid spamming the same recipient with repeated notifications for the same member URL.
 
-## Scheduling toggles
+## Roster positions
 
-- `schedule_instructors`, `schedule_tow_pilots`, `schedule_duty_officers`, `schedule_assistant_duty_officers`
-  - Boolean toggles to enable/disable scheduling UI elements for specific roles.
+- The duty-day line-up is the Roster positions table on the Site Configuration page
+  (`duty_roster.DutyRoleDefinition`). Each position is filled from a role and has
+  **Scheduled** (the roster generator fills it), **Shown as a hole** (offered to
+  volunteers when empty) and **Required for operations** (an ad-hoc day is confirmed
+  only when every required position is filled). Every club has a position for each
+  built-in role; these replaced the old `schedule_*` toggles.
 
 ## Notes
 

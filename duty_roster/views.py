@@ -80,7 +80,12 @@ from .roster_generator import (
     is_within_operational_season,
     resolve_roster_date_range,
 )
-from .utils.positions import roster_positions_enabled
+from .utils.positions import (
+    SWAP_CODE_TO_KEY,
+    hole_builtin_roles,
+    roster_positions_enabled,
+    scheduled_builtin_roles,
+)
 from .utils.role_resolution import RoleResolutionService
 from .utils.roles import commercial_duty_enabled, member_is_commercial_pilot
 
@@ -344,27 +349,27 @@ def blackout_manage(request):
 
     site_config = SiteConfiguration.objects.first()
     dynamic_mode_enabled = roster_positions_enabled(site_config)
-    has_active_dynamic_role_definitions = False
     dynamic_roles_by_legacy = {}
     if dynamic_mode_enabled:
         active_dynamic_roles = DutyRoleDefinition.objects.filter(
             site_configuration=site_config,
             is_active=True,
         ).order_by("sort_order", "display_name", "key")
-        has_active_dynamic_role_definitions = active_dynamic_roles.exists()
         for role_def in active_dynamic_roles.filter(
             legacy_role_key__isnull=False,
         ).exclude(legacy_role_key=""):
+            if role_def.key == role_def.legacy_role_key:
+                continue  # the built-in position itself, not a variant
             dynamic_roles_by_legacy.setdefault(role_def.legacy_role_key, []).append(
                 role_def.display_name
             )
 
-    def _is_role_scheduled(legacy_role_key, legacy_schedule_flag):
-        if dynamic_mode_enabled and has_active_dynamic_role_definitions:
-            return bool(dynamic_roles_by_legacy.get(legacy_role_key))
+    scheduled_builtins = scheduled_builtin_roles(site_config)
+
+    def _is_role_scheduled(legacy_role_key):
         if site_config is None:
             return True
-        return bool(legacy_schedule_flag)
+        return scheduled_builtins.get(legacy_role_key, False)
 
     def _role_label_with_dynamic_variants(legacy_role_key, default_label):
         base_label = get_role_title(legacy_role_key) or default_label
@@ -376,23 +381,11 @@ def blackout_manage(request):
         return base_label
 
     role_schedule_flags = {
-        "instructor": _is_role_scheduled(
-            "instructor", site_config and site_config.schedule_instructors
-        ),
-        "duty_officer": _is_role_scheduled(
-            "duty_officer", site_config and site_config.schedule_duty_officers
-        ),
-        "ado": _is_role_scheduled(
-            "assistant_duty_officer",
-            site_config and site_config.schedule_assistant_duty_officers,
-        ),
-        "towpilot": _is_role_scheduled(
-            "towpilot", site_config and site_config.schedule_tow_pilots
-        ),
-        "commercial_pilot": _is_role_scheduled(
-            "commercial_pilot",
-            site_config and site_config.schedule_commercial_pilots,
-        ),
+        "instructor": _is_role_scheduled("instructor"),
+        "duty_officer": _is_role_scheduled("duty_officer"),
+        "ado": _is_role_scheduled("assistant_duty_officer"),
+        "towpilot": _is_role_scheduled("towpilot"),
+        "commercial_pilot": _is_role_scheduled("commercial_pilot"),
     }
     scheduled_roles_for_form = {
         "instructor": role_schedule_flags["instructor"],
@@ -923,11 +916,9 @@ def _build_agenda_quick_actions(
         if assignment.assistant_duty_officer_id == request.user.id:
             assigned_roles.append(("ADO", get_role_title("assistant_duty_officer")))
 
+    scheduled_builtins = scheduled_builtin_roles(site_config)
     scheduled_map = {
-        "INSTRUCTOR": bool(site_config and site_config.schedule_instructors),
-        "TOW": bool(site_config and site_config.schedule_tow_pilots),
-        "DO": bool(site_config and site_config.schedule_duty_officers),
-        "ADO": bool(site_config and site_config.schedule_assistant_duty_officers),
+        code: scheduled_builtins[key] for code, key in SWAP_CODE_TO_KEY.items()
     }
 
     for role_code, role_title in assigned_roles:
@@ -1513,24 +1504,11 @@ def calendar_day_detail(request, year, month, day):
     scheduled_holes = {}
     volunteerable_holes = {}
     if assignment and day_date >= date.today():
-        # Issue #1120: surface every empty primary role as a hole so a
-        # qualified member can step in, regardless of the club's
-        # schedule_* flags (which now only control pre-scheduling).
-        if not assignment.instructor:
-            scheduled_holes["instructor"] = True
-        if not assignment.tow_pilot:
-            scheduled_holes["tow_pilot"] = True
-        if not assignment.duty_officer:
-            scheduled_holes["duty_officer"] = True
-        if not assignment.assistant_duty_officer:
-            scheduled_holes["assistant_duty_officer"] = True
-        # Issue #1129: unlike the other primary roles, the commercial-pilot
-        # hole is only offered to clubs that actually run commercial-ride duty
-        # (both ``commercial_rides_enabled`` AND ``schedule_commercial_pilots``).
-        # PR #1121 un-gated every role while fixing #1120; this restores the
-        # commercial-pilot gate so clubs like ssc no longer show a spurious hole.
-        if not assignment.commercial_pilot and commercial_duty_enabled(site_config):
-            scheduled_holes["commercial_pilot"] = True
+        # Each roster position set to "Shown as a hole" is offered to
+        # qualified members when empty, whether or not it is scheduled
+        # (Issue #1120).
+        for hole_role in _open_hole_roles(assignment, site_config):
+            scheduled_holes[hole_role] = True
 
         if request.user.is_authenticated and scheduled_holes:
             for hole_role in scheduled_holes:
@@ -1596,6 +1574,7 @@ def calendar_day_detail(request, year, month, day):
         {
             "day": day_date,
             "assignment": assignment,
+            "scheduled_positions": scheduled_builtin_roles(site_config),
             "intent_exists": intent_exists,
             "intent_blocked_reason": intent_blocked_reason,
             "can_submit_intent": can_submit_intent,
@@ -5578,44 +5557,63 @@ def _volunteer_fill_back_url(request, assignment):
 
 
 # Maps URL role slug →
-#   (member qual attr, assignment FK attr, config title attr, default title, config schedule attr)
+#   (member qual attr, assignment FK attr, config title attr, default title,
+#    roster position key)
 _HOLE_FILL_ROLE_MAP = {
     "instructor": (
         "instructor",
         "instructor",
         "instructor_title",
         "Instructor",
-        "schedule_instructors",
+        "instructor",
     ),
     "tow_pilot": (
         "towpilot",
         "tow_pilot",
         "towpilot_title",
         "Tow Pilot",
-        "schedule_tow_pilots",
+        "towpilot",
     ),
     "duty_officer": (
         "duty_officer",
         "duty_officer",
         "duty_officer_title",
         "Duty Officer",
-        "schedule_duty_officers",
+        "duty_officer",
     ),
     "assistant_duty_officer": (
         "assistant_duty_officer",
         "assistant_duty_officer",
         "assistant_duty_officer_title",
         "Assistant Duty Officer",
-        "schedule_assistant_duty_officers",
+        "assistant_duty_officer",
     ),
     "commercial_pilot": (
         "__commercial_rating__",
         "commercial_pilot",
         "commercial_pilot_title",
         "Commercial Pilot",
-        "schedule_commercial_pilots",
+        "commercial_pilot",
     ),
 }
+
+
+def _open_hole_roles(assignment, site_config):
+    """URL role slugs of empty positions on ``assignment`` offered as holes.
+
+    A position is offered when its roster position is set to "Shown as a
+    hole". The commercial pilot hole is also only offered while the club runs
+    commercial-ride duty (Issue #1129).
+    """
+    holes = hole_builtin_roles(site_config)
+    open_roles = []
+    for slug, (_qual, field, _title, _default, key) in _HOLE_FILL_ROLE_MAP.items():
+        if not holes.get(key) or getattr(assignment, f"{field}_id", None):
+            continue
+        if key == "commercial_pilot" and not commercial_duty_enabled(site_config):
+            continue
+        open_roles.append(slug)
+    return open_roles
 
 
 @active_member_required
@@ -5638,13 +5636,10 @@ def volunteer_fill_role(request, assignment_id, role):
     * The role must still be empty (race-condition guard via conditional UPDATE query).
     * The day must be today or in the future.
 
-    Note (Issue #1120): the club's ``schedule_*`` SiteConfiguration flags only
-    control whether roles are *pre-scheduled* by the roster generator; they no
-    longer gate whether a qualified member may step into an empty slot here.
-
-    Exception (Issue #1129): the ``commercial_pilot`` role IS gated — it is only
-    fillable when the club enables commercial rides (``commercial_rides_enabled``)
-    AND schedules commercial pilots (``schedule_commercial_pilots``).
+    Only positions whose roster position is set to "Shown as a hole" can be
+    filled here, whether or not they are scheduled (Issue #1120). The
+    ``commercial_pilot`` position is also only fillable while the club runs
+    commercial-ride duty (Issue #1129).
     """
     assignment = get_object_or_404(DutyAssignment, id=assignment_id)
     back_url = _volunteer_fill_back_url(request, assignment)
@@ -5653,7 +5648,7 @@ def volunteer_fill_role(request, assignment_id, role):
         messages.error(request, "Unknown role specified.")
         return redirect(back_url)
 
-    qual_attr, assign_attr, config_title_attr, default_title, _schedule_attr = (
+    qual_attr, assign_attr, config_title_attr, default_title, position_key = (
         _HOLE_FILL_ROLE_MAP[role]
     )
 
@@ -5673,6 +5668,14 @@ def volunteer_fill_role(request, assignment_id, role):
         messages.error(
             request,
             "Commercial pilot duties are not enabled at this club.",
+        )
+        return redirect(back_url)
+
+    # Only positions the club offers to volunteers ("Shown as a hole").
+    if not hole_builtin_roles(config).get(position_key):
+        messages.error(
+            request,
+            f"The {role_label} position is not open to volunteers at this club.",
         )
         return redirect(back_url)
 

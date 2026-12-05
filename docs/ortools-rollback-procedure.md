@@ -230,8 +230,8 @@ kubectl logs <pod> | tail -5
    from siteconfig.models import SiteConfiguration
    config = SiteConfiguration.objects.first()
    print(f"use_ortools_scheduler: {config.use_ortools_scheduler}")
-   print(f"schedule_instructors: {config.schedule_instructors}")
-   print(f"schedule_duty_officers: {config.schedule_duty_officers}")
+   from duty_roster.utils.positions import scheduled_builtin_roles
+   print(f"scheduled positions: {scheduled_builtin_roles(config)}")
    EOF
    ```
 

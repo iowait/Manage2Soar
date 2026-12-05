@@ -1,3 +1,4 @@
+from duty_roster.utils.positions import is_position_scheduled
 from members.models import Member
 from members.roles import has_role
 
@@ -24,5 +25,5 @@ def commercial_duty_enabled(config) -> bool:
     return bool(
         config
         and getattr(config, "commercial_rides_enabled", False)
-        and getattr(config, "schedule_commercial_pilots", False)
+        and is_position_scheduled("commercial_pilot", config)
     )

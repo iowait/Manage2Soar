@@ -79,10 +79,27 @@ def notify_ops_status(assignment, is_rescind=False):
     if not assignment or assignment.is_scheduled:
         return  # Ignore scheduled days
 
+    from duty_roster.utils.positions import position_filled, required_position_keys
+
     ops_date = assignment.date.strftime("%A, %B %d, %Y")
+    # Positions required for operations (by default Tow Pilot and Duty
+    # Officer). With none required, a day is never confirmed automatically.
+    required = required_position_keys()
+    filled = [key for key in required if position_filled(assignment, key)]
+    if required:
+        no_crew = not filled
+    else:
+        no_crew = (
+            not any(
+                getattr(assignment, f"{field}_id", None)
+                for field in assignment.LEGACY_ROLE_TO_FIELD.values()
+            )
+            and not assignment.role_rows.filter(member__isnull=False).exists()
+        )
+    minimum_crew = bool(required) and len(filled) == len(required)
 
     # 1. Ad-hoc day created (no crew yet)
-    if not assignment.tow_pilot and not assignment.duty_officer:
+    if no_crew:
         if is_rescind:
             # The last crew member just rescinded.  The proposal was already
             # sent when the day was first proposed — do not send it again.
@@ -125,7 +142,7 @@ def notify_ops_status(assignment, is_rescind=False):
         return
 
     # 2. Ad-hoc ops day now confirmed
-    if assignment.tow_pilot and assignment.duty_officer and not assignment.is_scheduled:
+    if minimum_crew:
         if not assignment.is_confirmed:
             print("📣 Minimum crew present — confirming ops")
             assignment.is_confirmed = True

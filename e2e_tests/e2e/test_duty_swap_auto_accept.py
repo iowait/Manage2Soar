@@ -27,10 +27,12 @@ class TestDutySwapAutoAccept(DjangoPlaywrightTestCase):
                 "club_name": "Test Soaring Club",
                 "club_abbreviation": "TSC",
                 "domain_name": "test.org",
-                "schedule_tow_pilots": True,
-                "schedule_duty_officers": True,
-                "schedule_instructors": True,
-                "schedule_assistant_duty_officers": True,
+                "scheduled_positions": {
+                    "towpilot": True,
+                    "duty_officer": True,
+                    "instructor": True,
+                    "assistant_duty_officer": True,
+                },
             }
         )
 

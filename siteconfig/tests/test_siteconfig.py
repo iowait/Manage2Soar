@@ -562,47 +562,58 @@ def test_duty_default_max_assignments_per_month_can_be_customized():
 
 @pytest.mark.django_db
 def test_commercial_configuration_defaults():
+    from duty_roster.utils.positions import is_position_scheduled
+
     """Commercial scheduling/ride feature flags default to disabled."""
     config = SiteConfiguration.objects.create(
         club_name="Test Club", domain_name="example.org", club_abbreviation="TC"
     )
-    assert config.schedule_commercial_pilots is False
+    assert is_position_scheduled("commercial_pilot", config) is False
     assert config.commercial_rides_enabled is False
     assert config.commercial_pilot_title == "Commercial Pilot"
 
 
 @pytest.mark.django_db
 def test_commercial_configuration_custom_values():
+    from duty_roster.utils.positions import is_position_scheduled
+
     """Commercial scheduling/ride feature flags can be customized."""
     config = SiteConfiguration.objects.create(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        schedule_commercial_pilots=True,
+        scheduled_positions={"commercial_pilot": True},
         commercial_rides_enabled=True,
         commercial_pilot_title="Ride Pilot",
     )
     config.refresh_from_db()
-    assert config.schedule_commercial_pilots is True
+    assert is_position_scheduled("commercial_pilot", config) is True
     assert config.commercial_rides_enabled is True
     assert config.commercial_pilot_title == "Ride Pilot"
 
 
 @pytest.mark.django_db
-def test_roster_positions_are_used_only_when_a_club_has_active_ones():
-    """A club schedules its roster positions whenever it has active ones."""
-    from duty_roster.models import DutyRoleDefinition
-    from duty_roster.utils.positions import roster_positions_enabled
+def test_new_club_gets_built_in_roster_positions_with_todays_defaults():
+    """Every club has a roster position per built-in role; none scheduled."""
+    from duty_roster.utils.positions import (
+        hole_builtin_roles,
+        required_position_keys,
+        scheduled_builtin_roles,
+    )
 
     config = SiteConfiguration.objects.create(
         club_name="Test Club", domain_name="example.org", club_abbreviation="TC"
     )
-    assert roster_positions_enabled(config) is False
-    DutyRoleDefinition.objects.create(
-        site_configuration=config, key="wing_runner", display_name="Wing Runner"
-    )
-    config = SiteConfiguration.objects.get(pk=config.pk)
-    assert roster_positions_enabled(config) is True
+    assert set(config.duty_role_definitions.values_list("key", flat=True)) == {
+        "instructor",
+        "towpilot",
+        "duty_officer",
+        "assistant_duty_officer",
+        "commercial_pilot",
+    }
+    assert not any(scheduled_builtin_roles(config).values())
+    assert all(hole_builtin_roles(config).values())
+    assert sorted(required_position_keys(config)) == ["duty_officer", "towpilot"]
 
 
 @pytest.mark.django_db

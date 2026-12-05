@@ -28,10 +28,6 @@ erDiagram
         boolean share_member_phone_by_default
         boolean share_member_address_by_default
         text operations_info
-        boolean schedule_instructors
-        boolean schedule_tow_pilots
-        boolean schedule_duty_officers
-        boolean schedule_assistant_duty_officers
         string duty_officer_title
         string assistant_duty_officer_title
         string towpilot_title
@@ -222,8 +218,9 @@ print(config.contact_welcome_text)
 print(config.club_address_line1)
 print(config.club_phone)
 
-# Check operational settings
-if config.schedule_instructors:
+# Check operational settings (roster positions)
+from duty_roster.utils.positions import is_position_scheduled
+if is_position_scheduled("instructor", config):
     print("This club schedules instructors ahead of time")
 
 # Check whether billing workflows are enabled for this tenant

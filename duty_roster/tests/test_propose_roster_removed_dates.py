@@ -18,6 +18,7 @@ from duty_roster.roster_generator import (
     generate_roster,
     resolve_roster_date_range,
 )
+from duty_roster.utils.positions import set_scheduled
 from logsheet.models import Airfield
 from members.models import Member
 from siteconfig.models import SiteConfiguration
@@ -364,16 +365,18 @@ class TestProposeRosterSessionTracking:
                 club_name="Test Club",
                 domain_name="test.org",
                 club_abbreviation="TC",
-                schedule_instructors=True,
-                schedule_tow_pilots=True,
-                schedule_duty_officers=True,
-                schedule_assistant_duty_officers=True,
+                scheduled_positions={
+                    "instructor": True,
+                    "towpilot": True,
+                    "duty_officer": True,
+                    "assistant_duty_officer": True,
+                },
             )
         else:
-            config.schedule_instructors = True
-            config.schedule_tow_pilots = True
-            config.schedule_duty_officers = True
-            config.schedule_assistant_duty_officers = True
+            set_scheduled(config, instructor=True)
+            set_scheduled(config, towpilot=True)
+            set_scheduled(config, duty_officer=True)
+            set_scheduled(config, assistant_duty_officer=True)
         config.use_ortools_scheduler = True
         config.save()
 
@@ -406,16 +409,18 @@ class TestProposeRosterSessionTracking:
                 club_name="Test Club",
                 domain_name="test.org",
                 club_abbreviation="TC",
-                schedule_instructors=True,
-                schedule_tow_pilots=True,
-                schedule_duty_officers=True,
-                schedule_assistant_duty_officers=True,
+                scheduled_positions={
+                    "instructor": True,
+                    "towpilot": True,
+                    "duty_officer": True,
+                    "assistant_duty_officer": True,
+                },
             )
         else:
-            config.schedule_instructors = True
-            config.schedule_tow_pilots = True
-            config.schedule_duty_officers = True
-            config.schedule_assistant_duty_officers = True
+            set_scheduled(config, instructor=True)
+            set_scheduled(config, towpilot=True)
+            set_scheduled(config, duty_officer=True)
+            set_scheduled(config, assistant_duty_officer=True)
         config.use_ortools_scheduler = True
         config.save()
 
@@ -448,16 +453,18 @@ class TestProposeRosterSessionTracking:
                 club_name="Test Club",
                 domain_name="test.org",
                 club_abbreviation="TC",
-                schedule_instructors=True,
-                schedule_tow_pilots=True,
-                schedule_duty_officers=True,
-                schedule_assistant_duty_officers=True,
+                scheduled_positions={
+                    "instructor": True,
+                    "towpilot": True,
+                    "duty_officer": True,
+                    "assistant_duty_officer": True,
+                },
             )
         else:
-            config.schedule_instructors = True
-            config.schedule_tow_pilots = True
-            config.schedule_duty_officers = True
-            config.schedule_assistant_duty_officers = True
+            set_scheduled(config, instructor=True)
+            set_scheduled(config, towpilot=True)
+            set_scheduled(config, duty_officer=True)
+            set_scheduled(config, assistant_duty_officer=True)
         config.use_ortools_scheduler = False
         config.save()
 
@@ -596,7 +603,7 @@ class TestProposeRosterSessionTracking:
             club_name="Test Club",
             domain_name="test.example.com",
             club_abbreviation="TC",
-            schedule_instructors=True,
+            scheduled_positions={"instructor": True},
         )
 
         client.login(username="rostermeister", password="testpass123")

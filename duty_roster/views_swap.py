@@ -61,12 +61,10 @@ def get_scheduling_config():
             "DO": False,
             "ADO": False,
         }
-    return {
-        "INSTRUCTOR": config.schedule_instructors,
-        "TOW": config.schedule_tow_pilots,
-        "DO": config.schedule_duty_officers,
-        "ADO": config.schedule_assistant_duty_officers,
-    }
+    from duty_roster.utils.positions import SWAP_CODE_TO_KEY, scheduled_builtin_roles
+
+    scheduled = scheduled_builtin_roles(config)
+    return {code: scheduled[key] for code, key in SWAP_CODE_TO_KEY.items()}
 
 
 def is_role_scheduled(role):

@@ -365,6 +365,11 @@ class TestExpireAdHocDaysDeadline(TestCase):
 class TestExpireAdHocDaysConfiguredTimezone(TestCase):
     """The expiration command must use the configured IANA timezone."""
 
+    def setUp(self):
+        # Created before the clock is mocked: creating a club also creates
+        # its roster positions, whose timestamps need the real clock.
+        _make_site_config()
+
     @patch("duty_roster.management.commands.expire_ad_hoc_days.send_mail")
     @patch("siteconfig.timezone_utils.timezone.now")
     def test_deadline_uses_configured_los_angeles_time(self, mock_now, mock_send):

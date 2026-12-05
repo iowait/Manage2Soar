@@ -3,6 +3,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from duty_roster.models import DutyRoleDefinition
+from duty_roster.utils.positions import set_scheduled
 from duty_roster.utils.role_resolution import RoleResolutionService
 from members.models import (
     ClubQualificationType,
@@ -40,11 +41,11 @@ def full_member():
 def test_get_enabled_roles_returns_empty_when_all_legacy_schedule_flags_disabled(
     site_config,
 ):
-    site_config.schedule_instructors = False
-    site_config.schedule_tow_pilots = False
-    site_config.schedule_duty_officers = False
-    site_config.schedule_assistant_duty_officers = False
-    site_config.schedule_commercial_pilots = False
+    set_scheduled(site_config, instructor=False)
+    set_scheduled(site_config, towpilot=False)
+    set_scheduled(site_config, duty_officer=False)
+    set_scheduled(site_config, assistant_duty_officer=False)
+    set_scheduled(site_config, commercial_pilot=False)
     site_config.save()
 
     service = RoleResolutionService(site_configuration=site_config)

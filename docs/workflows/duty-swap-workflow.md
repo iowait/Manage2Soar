@@ -210,15 +210,14 @@ When someone offers a **swap** (not a cover), the system checks if the proposed 
 ### 8. Site Configuration Constraints
 **Critical**: Swap requests are only available for roles that are **scheduled** ahead of time.
 
-From `SiteConfiguration`:
-- `schedule_instructors` (default=False): "We schedule Instructors ahead of time"
-- `schedule_tow_pilots` (default=False): "We schedule tow pilots ahead of time"
-- `schedule_duty_officers` (default=False): "We schedule Duty Officers ahead of time"
-- `schedule_assistant_duty_officers` (default=False): "We schedule Assistant Duty Officers ahead of time"
+From the roster positions (`duty_roster.DutyRoleDefinition`, edited on the Site
+Configuration page): each built-in position's **Scheduled** setting says whether
+that role is scheduled ahead of time.
 
 **Business Rules:**
-- If a role is NOT scheduled (flag=False), swap requests cannot be created for that role
-- Example: If `schedule_tow_pilots=False`, tow pilots show up ad-hoc, so there's no scheduled assignment to swap
+- If a role's position is NOT scheduled, swap requests cannot be created for that role
+- Example: if Tow Pilot is not scheduled, tow pilots show up ad-hoc, so there's no scheduled assignment to swap
+- A swap for a position marked **Required for operations** is treated as critical
 - UI should hide "Request Swap" button for unscheduled roles
 - Form validation should check scheduling config before accepting requests
 

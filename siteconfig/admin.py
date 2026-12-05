@@ -264,6 +264,9 @@ class DutyRoleDefinitionInline(admin.TabularInline):
         "display_name",
         "key",
         "role",
+        "is_scheduled",
+        "shown_as_hole",
+        "required_for_operations",
         "legacy_role_key",
         "shift_code",
         "is_active",
@@ -271,8 +274,11 @@ class DutyRoleDefinitionInline(admin.TabularInline):
     )
     autocomplete_fields = ("role",)
     show_change_link = True
-    verbose_name = "Dynamic Duty Role"
-    verbose_name_plural = "Dynamic Duty Roles (Prototype)"
+    verbose_name = "Roster position"
+    verbose_name_plural = (
+        "Roster positions (the duty-day line-up: what is scheduled, offered to "
+        "volunteers when empty, and required for operations)"
+    )
 
 
 @admin.register(SiteConfiguration)
@@ -394,11 +400,6 @@ class SiteConfigurationAdmin(AdminHelperMixin, admin.ModelAdmin):
             "Scheduling Options",
             {
                 "fields": (
-                    "schedule_instructors",
-                    "schedule_tow_pilots",
-                    "schedule_duty_officers",
-                    "schedule_assistant_duty_officers",
-                    "schedule_commercial_pilots",
                     "commercial_rides_enabled",
                     "duty_default_max_assignments_per_month",
                     "use_ortools_scheduler",

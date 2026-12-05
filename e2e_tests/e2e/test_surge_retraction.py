@@ -13,8 +13,7 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
                 "club_name": "Test Soaring Club",
                 "club_abbreviation": "TSC",
                 "domain_name": "test.org",
-                "schedule_instructors": True,
-                "schedule_tow_pilots": True,
+                "scheduled_positions": {"instructor": True, "towpilot": True},
             }
         )
 

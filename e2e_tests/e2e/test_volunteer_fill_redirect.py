@@ -13,6 +13,7 @@ confirms, the browser must land on the duty day detail page for that date
 from datetime import date, timedelta
 
 from duty_roster.models import DutyAssignment
+from duty_roster.utils.positions import set_scheduled
 from e2e_tests.e2e.conftest import DjangoPlaywrightTestCase
 from siteconfig.models import SiteConfiguration
 
@@ -27,9 +28,8 @@ class TestVolunteerFillRedirect(DjangoPlaywrightTestCase):
                 "domain_name": "test.org",
             }
         )
-        config.schedule_instructors = True
-        config.schedule_tow_pilots = True
-        config.save(update_fields=["schedule_instructors", "schedule_tow_pilots"])
+        set_scheduled(config, instructor=True)
+        set_scheduled(config, towpilot=True)
 
     def _open_modal_for(self, target_day: date, assignment: DutyAssignment):
         """Navigate to the month containing ``target_day`` and open its modal."""
