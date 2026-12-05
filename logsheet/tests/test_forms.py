@@ -294,8 +294,7 @@ def test_create_logsheet_form_multiple_warnings(
 
     # This member is both instructor and tow pilot, serving as duty officer for both
     # But first we need to make them a tow pilot too
-    member_duty_officer_instructor.set_role("towpilot", True)
-    member_duty_officer_instructor.save()
+    member_duty_officer_instructor.set_role("towpilot")
 
     form = CreateLogsheetForm(
         data={
@@ -616,7 +615,7 @@ def test_flight_form_commercial_requires_ticket(active_member, glider, logsheet)
         commercial_rides_enabled=True,
     )
     active_member.glider_rating = "commercial"
-    active_member.set_role("commercial_pilot", True)
+    active_member.set_role("commercial_pilot")
     active_member.save(update_fields=["glider_rating"])
 
     form = FlightForm(
@@ -680,7 +679,7 @@ def test_flight_form_commercial_valid_with_ticket_and_rating(
     )
     CommercialTicket.objects.create(ticket_number="T-201")
     active_member.glider_rating = "commercial"
-    active_member.set_role("commercial_pilot", True)
+    active_member.set_role("commercial_pilot")
     active_member.save(update_fields=["glider_rating"])
 
     form = FlightForm(
@@ -734,7 +733,7 @@ def test_flight_form_accepts_available_ticket_dropdown(active_member, glider, lo
         commercial_rides_enabled=True,
     )
     active_member.glider_rating = "commercial"
-    active_member.set_role("commercial_pilot", True)
+    active_member.set_role("commercial_pilot")
     active_member.save(update_fields=["glider_rating"])
     CommercialTicket.objects.create(ticket_number="T-220")
 

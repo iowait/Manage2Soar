@@ -226,8 +226,7 @@ class AddMemberChargeViewTestCase(TestCase):
             last_name="Officer",
             membership_status="Full Member",
         )
-        self.duty_officer.set_role("duty_officer", True)
-        self.duty_officer.save()
+        self.duty_officer.set_role("duty_officer")
 
         self.member = Member.objects.create_user(
             username="pilot@test.com",

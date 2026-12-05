@@ -24,8 +24,7 @@ def rostermeister():
         membership_status="Full Member",
         joined_club=date.today(),
     )
-    user.set_office("rostermeister", True)
-    user.save()
+    user.set_office("rostermeister")
     return user
 
 

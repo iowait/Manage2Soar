@@ -16,9 +16,8 @@ def member(db):
 
 
 @pytest.mark.django_db
-def test_setting_flag_joins_office_group_and_clearing_leaves_it(member):
-    member.set_office("director", True)
-    member.save()
+def test_set_office_joins_group_and_clearing_leaves_it(member):
+    member.set_office("director")
 
     directors = Group.objects.get(role_metadata__key="directors")
     assert member.groups.filter(pk=directors.pk).exists()
@@ -28,14 +27,13 @@ def test_setting_flag_joins_office_group_and_clearing_leaves_it(member):
     ).exists()
 
     member.set_office("director", False)
-    member.save()
 
     assert not member.groups.filter(pk=directors.pk).exists()
     assert Member.objects.get(pk=member.pk).in_office("director") is False
 
 
 @pytest.mark.django_db
-def test_adding_member_to_office_group_sets_flag(member):
+def test_adding_member_to_office_group_holds_the_office(member):
     treasurer = Group.objects.get(role_metadata__key="treasurer")
     member.groups.add(treasurer)
 
@@ -54,7 +52,7 @@ def test_staff_office_group_grants_admin_access(member):
 
 @pytest.mark.django_db
 def test_set_office_applies_membership_immediately(member):
-    member.set_office("rostermeister", True)
+    member.set_office("rostermeister")
 
     assert Member.objects.get(pk=member.pk).in_office("rostermeister") is True
 
@@ -81,8 +79,7 @@ def test_any_group_with_badge_shows_on_member(member):
 
 @pytest.mark.django_db
 def test_office_badge_hidden_when_group_badge_is_off(member):
-    member.set_office("rostermeister", True)
-    member.save()
+    member.set_office("rostermeister")
 
     assert "Rostermeister" not in str(render_duties(member))
 
@@ -112,7 +109,7 @@ def test_import_blank_offices_cell_leaves_offices_unchanged(member):
 
     from members.resources import MemberResource
 
-    member.set_office("director", True)
+    member.set_office("director")
     dataset = tablib.Dataset(headers=["id", "username", "offices"])
     dataset.append([member.pk, member.username, ""])
 
@@ -128,8 +125,8 @@ def test_import_offices_and_roles_columns_set_exact_lists(member):
 
     from members.resources import MemberResource
 
-    member.set_office("director", True)
-    member.set_role("towpilot", True)
+    member.set_office("director")
+    member.set_role("towpilot")
     dataset = tablib.Dataset(headers=["id", "username", "roles", "offices"])
     dataset.append([member.pk, member.username, "instructor", "treasurer"])
 
@@ -147,7 +144,7 @@ def test_import_none_clears_and_unknown_keys_are_errors(member):
 
     from members.resources import MemberResource
 
-    member.set_office("director", True)
+    member.set_office("director")
     dataset = tablib.Dataset(headers=["id", "username", "offices"])
     dataset.append([member.pk, member.username, "none"])
     assert not MemberResource().import_data(dataset, dry_run=False).has_errors()
@@ -163,10 +160,10 @@ def test_import_none_clears_and_unknown_keys_are_errors(member):
 def test_export_lists_roles_and_offices(member):
     from members.resources import MemberResource
 
-    member.set_office("treasurer", True)
-    member.set_office("director", True)
-    member.set_role("towpilot", True)
-    member.set_role("instructor", True)
+    member.set_office("treasurer")
+    member.set_office("director")
+    member.set_role("towpilot")
+    member.set_role("instructor")
 
     exported = MemberResource().export(Member.objects.filter(pk=member.pk)).dict[0]
 

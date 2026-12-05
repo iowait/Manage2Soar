@@ -212,8 +212,7 @@ def test_model_permission_does_not_grant_shared_preset_admin(member, permission)
 
 
 def test_instructor_group_retains_legacy_preset_admin_denial(member):
-    member.set_role("instructor", True)
-    member.save()
+    member.set_role("instructor")
     request = RequestFactory().get("/admin/knowledgetest/testpreset/")
     request.user = Member.objects.get(pk=member.pk)
     model_admin = PresetAdmin(Preset, admin.site)

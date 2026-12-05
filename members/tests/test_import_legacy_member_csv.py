@@ -17,8 +17,8 @@ def _write(tmp_path, text):
 @pytest.mark.django_db
 def test_legacy_columns_add_remove_or_leave_roles_and_offices(tmp_path):
     member = Member.objects.create_user(username="legacy-target", first_name="Old")
-    member.set_role("towpilot", True)
-    member.set_office("secretary", True)
+    member.set_role("towpilot")
+    member.set_office("secretary")
     path = _write(
         tmp_path,
         "id,username,first_name,instructor,towpilot,duty_officer,director,secretary\n"

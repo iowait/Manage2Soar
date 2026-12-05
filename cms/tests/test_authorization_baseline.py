@@ -76,7 +76,7 @@ def test_page_view_baseline(pages, principals, page_name, principal, expected):
 def test_private_page_role_rows_use_or_semantics(pages, principals):
     page = pages["restricted"]
     PageRolePermission.objects.create(page=page, role_name="treasurer")
-    principals["member"].set_office("treasurer", True)
+    principals["member"].set_office("treasurer")
 
     assert page.can_user_access(principals["member"]) is True
 
@@ -103,7 +103,7 @@ def test_global_cms_view_capability_does_not_bypass_page_role_restriction(
     assert principals["member"].has_perm("cms.view_page") is True
     assert pages["restricted"].can_user_access(principals["member"]) is False
 
-    principals["member"].set_office("director", True)
+    principals["member"].set_office("director")
     assert pages["restricted"].can_user_access(principals["member"]) is True
 
 

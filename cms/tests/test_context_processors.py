@@ -353,8 +353,7 @@ def test_resources_nav_includes_safety_team_links_for_safety_officer():
         password="testpass123",
         membership_status="Full Member",
     )
-    safety_officer.set_office("safety_officer", True)
-    safety_officer.save()
+    safety_officer.set_office("safety_officer")
     permission = Permission.objects.get(
         content_type=ContentType.objects.get(app_label="members", model="safetyreport"),
         codename="access_safety_reports",

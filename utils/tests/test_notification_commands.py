@@ -421,7 +421,6 @@ class TestDutyDelinquentsCommand(TestCase):
         # Clear existing member managers to have clean test
         for officer in Member.objects.filter(office_q("member_manager")):
             officer.set_office("member_manager", False)
-            officer.save()
 
         # Create member managers with different statuses
         active_member_manager = Member.objects.create(

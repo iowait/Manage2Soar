@@ -1560,15 +1560,16 @@ class ORToolsIntegrationTests(TestCase):
                 first_name=f"Member{i}",
                 last_name="Test",
                 membership_status="Full Member",
+                # Every 3rd instructs, every 2nd tows, every 4th is DO; all are ADO.
                 roles=[
                     role
-                    for role, held in (
-                        ("instructor", i % 3 == 0),  # Every 3rd member
-                        ("towpilot", i % 2 == 0),  # Every 2nd member
-                        ("duty_officer", i % 4 == 0),  # Every 4th member
-                        ("assistant_duty_officer", True),  # All members
+                    for role, every in (
+                        ("instructor", 3),
+                        ("towpilot", 2),
+                        ("duty_officer", 4),
+                        ("assistant_duty_officer", 1),
                     )
-                    if held
+                    if i % every == 0
                 ],
                 is_active=True,
             )
