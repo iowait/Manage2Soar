@@ -129,7 +129,7 @@ def tow_pilot(db):
         first_name="Tow",
         last_name="Pilot",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 
@@ -141,7 +141,7 @@ def duty_officer(db):
         first_name="Duty",
         last_name="Officer",
         membership_status="Full Member",
-        duty_officer=True,
+        roles=["duty_officer"],
     )
 
 
@@ -153,7 +153,7 @@ def duty_instructor(db):
         first_name="Duty",
         last_name="Instructor",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
 
 
@@ -336,7 +336,7 @@ class TestManageLogsheetTowPilotDisplay:
             first_name="Grid",
             last_name="Towpilot",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         Flight.objects.create(

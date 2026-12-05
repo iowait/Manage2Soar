@@ -42,6 +42,8 @@ from duty_roster.utils.email import (
 from logsheet.models import Airfield
 from members.decorators import active_member_required
 from members.models import Member
+from members.office_roles import in_office
+from members.roles import has_role
 from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import ReservationLimitPeriod, SiteConfiguration
 from siteconfig.utils import get_role_title
@@ -78,6 +80,7 @@ from .roster_generator import (
     is_within_operational_season,
     resolve_roster_date_range,
 )
+from .utils.positions import roster_positions_enabled
 from .utils.role_resolution import RoleResolutionService
 from .utils.roles import commercial_duty_enabled, member_is_commercial_pilot
 
@@ -193,7 +196,7 @@ def _get_dynamic_role_assignments(
     role_labels_by_key=None,
 ):
     """Return assigned non-legacy dynamic roles for an assignment."""
-    if not assignment or not site_config or not site_config.enable_dynamic_duty_roles:
+    if not assignment or not roster_positions_enabled(site_config):
         return []
 
     role_service = role_service or RoleResolutionService(site_configuration=site_config)
@@ -340,7 +343,7 @@ def blackout_manage(request):
     ]
 
     site_config = SiteConfiguration.objects.first()
-    dynamic_mode_enabled = bool(site_config and site_config.enable_dynamic_duty_roles)
+    dynamic_mode_enabled = roster_positions_enabled(site_config)
     has_active_dynamic_role_definitions = False
     dynamic_roles_by_legacy = {}
     if dynamic_mode_enabled:
@@ -403,21 +406,21 @@ def blackout_manage(request):
     ]
 
     role_choices = []
-    if member.instructor and role_schedule_flags["instructor"]:
+    if member.has_role("instructor") and role_schedule_flags["instructor"]:
         role_choices.append(
             (
                 "instructor",
                 _role_label_with_dynamic_variants("instructor", "Instructor"),
             )
         )
-    if member.duty_officer and role_schedule_flags["duty_officer"]:
+    if member.has_role("duty_officer") and role_schedule_flags["duty_officer"]:
         role_choices.append(
             (
                 "duty_officer",
                 _role_label_with_dynamic_variants("duty_officer", "Duty Officer"),
             )
         )
-    if member.assistant_duty_officer and role_schedule_flags["ado"]:
+    if member.has_role("assistant_duty_officer") and role_schedule_flags["ado"]:
         role_choices.append(
             (
                 "ado",
@@ -426,7 +429,7 @@ def blackout_manage(request):
                 ),
             )
         )
-    if member.towpilot and role_schedule_flags["towpilot"]:
+    if member.has_role("towpilot") and role_schedule_flags["towpilot"]:
         role_choices.append(
             (
                 "towpilot",
@@ -963,7 +966,7 @@ def _build_agenda_quick_actions(
         )
 
     # Review Student Requests (instructor roles)
-    if is_authenticated and getattr(request.user, "instructor", False):
+    if is_authenticated and has_role(request.user, "instructor"):
         review_reason = ""
         if not is_active_member:
             review_reason = "Active membership is required."
@@ -1049,7 +1052,7 @@ def duty_calendar_view(request, year=None, month=None):
     role_service = RoleResolutionService(site_configuration=site_config)
     enabled_role_keys = (
         role_service.get_enabled_roles()
-        if site_config and site_config.enable_dynamic_duty_roles
+        if roster_positions_enabled(site_config)
         else []
     )
     role_labels_by_key = {}
@@ -1546,7 +1549,7 @@ def calendar_day_detail(request, year, month, day):
                 is_qualified = (
                     _is_commercial_pilot_qualified(request.user)
                     if qual_attr == "__commercial_rating__"
-                    else bool(getattr(request.user, qual_attr, False))
+                    else has_role(request.user, qual_attr)
                 )
                 if is_qualified:
                     volunteerable_holes[hole_role] = True
@@ -1620,7 +1623,7 @@ def calendar_day_detail(request, year, month, day):
                 assignment
                 and day_date >= date.today()
                 and request.user.is_authenticated
-                and getattr(request.user, "instructor", False)
+                and has_role(request.user, "instructor")
                 and assignment.instructor_id is not None
                 and assignment.surge_instructor_id is None
                 and request.user.id != assignment.instructor_id
@@ -1629,7 +1632,7 @@ def calendar_day_detail(request, year, month, day):
                 assignment
                 and day_date >= date.today()
                 and request.user.is_authenticated
-                and getattr(request.user, "towpilot", False)
+                and has_role(request.user, "towpilot")
                 and assignment.tow_pilot_id is not None
                 and assignment.surge_tow_pilot_id is None
                 and request.user.id != assignment.tow_pilot_id
@@ -2125,7 +2128,7 @@ def calendar_tow_signup(request, year, month, day):
     member = request.user
 
     # Validate that user is allowed
-    if not member.towpilot:
+    if not member.has_role("towpilot"):
         return HttpResponseForbidden("You are not a tow pilot.")
 
     # Use transaction with row lock to prevent race conditions
@@ -2169,7 +2172,7 @@ def calendar_dutyofficer_signup(request, year, month, day):
     assignment = get_object_or_404(DutyAssignment, date=day_obj)
 
     member = request.user
-    if not member.duty_officer:
+    if not member.has_role("duty_officer"):
         title = get_role_title("duty_officer") or "Duty Officer"
         return HttpResponseForbidden(f"You are not a {title.lower()}.")
 
@@ -2191,7 +2194,7 @@ def calendar_instructor_signup(request, year, month, day):
     day_obj = date(int(year), int(month), int(day))
     member = request.user
 
-    if not member.instructor:
+    if not member.has_role("instructor"):
         return HttpResponseForbidden("You are not an instructor.")
 
     # Use transaction with row lock to prevent race conditions
@@ -2234,7 +2237,7 @@ def calendar_ado_signup(request, year, month, day):
     assignment = get_object_or_404(DutyAssignment, date=day_obj)
 
     member = request.user
-    if not member.assistant_duty_officer:
+    if not member.has_role("assistant_duty_officer"):
         title = get_role_title("assistant_duty_officer") or "Assistant Duty Officer"
         return HttpResponseForbidden(f"You are not an {title.lower()}.")
 
@@ -2485,7 +2488,7 @@ def get_eligible_members_for_slot(request):
         # If dynamic roles are enabled, include enabled dynamic role keys.
         site_config = SiteConfiguration.objects.first()
         allowed = set(ALLOWED_ROLES)
-        if site_config and site_config.enable_dynamic_duty_roles:
+        if roster_positions_enabled(site_config):
             allowed.update(
                 RoleResolutionService(
                     site_configuration=site_config
@@ -2610,7 +2613,7 @@ def get_eligible_members_for_slot(request):
         role_service = RoleResolutionService(site_configuration=site_config)
         dynamic_role_keys = set()
         dynamic_role_legacy_by_key = {}
-        if site_config and site_config.enable_dynamic_duty_roles:
+        if roster_positions_enabled(site_config):
             dynamic_role_rows = DutyRoleDefinition.objects.filter(
                 site_configuration=site_config,
                 is_active=True,
@@ -2644,15 +2647,15 @@ def get_eligible_members_for_slot(request):
             if dynamic_role_eligible_ids is not None:
                 if m.id not in dynamic_role_eligible_ids:
                     continue
-                has_role = True
+                holds_role = True
             else:
-                # Check if member has the role flag
-                has_role = (
+                # Check whether the member holds the role and is eligible
+                holds_role = (
                     _is_commercial_pilot_qualified(m)
                     if role == "commercial_pilot"
-                    else bool(getattr(m, role, False))
+                    else has_role(m, role)
                 )
-                if not has_role:
+                if not holds_role:
                     continue
 
             p = prefs.get(m.id)
@@ -2717,7 +2720,7 @@ def get_eligible_members_for_slot(request):
                 if (
                     _is_commercial_pilot_qualified(m)
                     if r == "commercial_pilot"
-                    else getattr(m, r, False)
+                    else has_role(m, r)
                 )
             ]
 
@@ -2797,7 +2800,7 @@ def update_roster_slot(request):
     # Validate role is one of the allowed role names (security).
     site_config = SiteConfiguration.objects.first()
     allowed = set(ALLOWED_ROLES)
-    if site_config and site_config.enable_dynamic_duty_roles:
+    if roster_positions_enabled(site_config):
         allowed.update(
             RoleResolutionService(site_configuration=site_config).get_enabled_roles()
         )
@@ -2820,7 +2823,7 @@ def update_roster_slot(request):
         role_service = RoleResolutionService(site_configuration=site_config)
         dynamic_role_keys = set()
         dynamic_role_legacy_by_key = {}
-        if site_config and site_config.enable_dynamic_duty_roles:
+        if roster_positions_enabled(site_config):
             dynamic_role_rows = DutyRoleDefinition.objects.filter(
                 site_configuration=site_config,
                 is_active=True,
@@ -2837,14 +2840,14 @@ def update_roster_slot(request):
                     status=400,
                 )
         else:
-            # For the allowed roles, the Member capability flag matches the role name
-            # (e.g., member.instructor, member.duty_officer, member.towpilot).
-            has_role = (
+            # For the allowed roles, the role key matches the role name
+            # (e.g., "instructor", "duty_officer", "towpilot").
+            holds_role = (
                 _is_commercial_pilot_qualified(member)
                 if role == "commercial_pilot"
-                else bool(getattr(member, role, False))
+                else has_role(member, role)
             )
-            if not has_role:
+            if not holds_role:
                 return JsonResponse(
                     {"error": "Member not eligible for this role"},
                     status=400,
@@ -2903,7 +2906,7 @@ def update_roster_slot(request):
                 if (
                     _is_commercial_pilot_qualified(member)
                     if r == "commercial_pilot"
-                    else getattr(member, r, False)
+                    else has_role(member, r)
                 )
             ]
 
@@ -3172,7 +3175,7 @@ def propose_roster(request):
     role_service = RoleResolutionService(site_configuration=siteconfig)
     enabled_roles = role_service.get_enabled_roles()
     dynamic_role_labels = {}
-    if siteconfig and siteconfig.enable_dynamic_duty_roles and enabled_roles:
+    if roster_positions_enabled(siteconfig) and enabled_roles:
         dynamic_role_labels = {
             role_def.key: role_def.display_name
             for role_def in DutyRoleDefinition.objects.filter(
@@ -3380,7 +3383,7 @@ def propose_roster(request):
 
             members_by_id = Member.objects.in_bulk(member_ids)
             role_definitions_by_key = {}
-            if siteconfig and siteconfig.enable_dynamic_duty_roles:
+            if roster_positions_enabled(siteconfig):
                 role_definitions_by_key = {
                     role_def.key: role_def
                     for role_def in DutyRoleDefinition.objects.filter(
@@ -3710,7 +3713,7 @@ def duty_delinquents_detail(request):
     role_service = RoleResolutionService(site_configuration=site_config)
     enabled_role_keys = role_service.get_enabled_roles()
     role_definitions_by_key = {}
-    if site_config and site_config.enable_dynamic_duty_roles and enabled_role_keys:
+    if roster_positions_enabled(site_config) and enabled_role_keys:
         role_definitions_by_key = {
             role_def.key: role_def
             for role_def in DutyRoleDefinition.objects.filter(
@@ -3719,7 +3722,7 @@ def duty_delinquents_detail(request):
                 key__in=enabled_role_keys,
             )
         }
-    if site_config and site_config.enable_dynamic_duty_roles:
+    if roster_positions_enabled(site_config):
         eligible_member_ids_by_role = {
             role_key: role_service.get_eligible_member_ids(
                 role_key,
@@ -3741,7 +3744,7 @@ def duty_delinquents_detail(request):
                 eligible_member_ids_by_role[role_key] = {
                     member.id
                     for member in active_flyers_list
-                    if bool(getattr(member, role_key, False))
+                    if has_role(member, role_key)
                 }
         active_flyers = active_flyers_list
 
@@ -4094,7 +4097,7 @@ def instructor_requests(request):
     """
     from .models import InstructionSlot
 
-    if not getattr(request.user, "instructor", False):
+    if not has_role(request.user, "instructor"):
         messages.error(request, "Only instructors can access this page.")
         return redirect("duty_roster:duty_calendar")
 
@@ -4274,7 +4277,7 @@ def instructor_respond(request, slot_id):
     from .forms import InstructorResponseForm
     from .models import InstructionSlot
 
-    if not getattr(request.user, "instructor", False):
+    if not has_role(request.user, "instructor"):
         return HttpResponseForbidden("Only instructors can respond to requests.")
 
     slot = get_object_or_404(InstructionSlot, id=slot_id)
@@ -4353,7 +4356,7 @@ def revert_instruction_response(request, slot_id):
     """Move an accepted student request back to pending for instructor review."""
     from .models import InstructionSlot
 
-    if not getattr(request.user, "instructor", False):
+    if not has_role(request.user, "instructor"):
         return HttpResponseForbidden("Only instructors can modify requests.")
 
     slot = get_object_or_404(InstructionSlot, id=slot_id)
@@ -4490,7 +4493,7 @@ def volunteer_as_surge_instructor(request, assignment_id):
            and notifies the primary instructor by email.
 
     Guards:
-    * User must be an instructor (member.instructor == True).
+    * User must be an instructor (member.has_role("instructor") == True).
     * Duty day must be today or in the future (consistent with tow-pilot flow).
     * A primary instructor must already be assigned (surge is only needed then).
     * Volunteer cannot be the primary instructor themselves.
@@ -4502,7 +4505,7 @@ def volunteer_as_surge_instructor(request, assignment_id):
     assignment = get_object_or_404(DutyAssignment, id=assignment_id)
     member = request.user
 
-    if not member.instructor:
+    if not member.has_role("instructor"):
         messages.error(
             request,
             "Only qualified instructors can volunteer as surge instructor.",
@@ -4616,14 +4619,14 @@ def volunteer_as_surge_tow_pilot(request, assignment_id):
     POST – Assigns the current user as surge_tow_pilot on the DutyAssignment.
 
     Guards:
-    * User must be a tow pilot (member.towpilot == True).
+    * User must be a tow pilot (member.has_role("towpilot") == True).
     * If a surge tow pilot is already assigned the request is gracefully
       rejected with an informational message.
     """
     assignment = get_object_or_404(DutyAssignment, id=assignment_id)
     member = request.user
 
-    if not getattr(member, "towpilot", False):
+    if not has_role(member, "towpilot"):
         messages.error(
             request,
             "Only qualified tow pilots can volunteer as surge tow pilot.",
@@ -4719,7 +4722,7 @@ def retract_surge_instructor(request, assignment_id):
     assignment = get_object_or_404(DutyAssignment, id=assignment_id)
     member = request.user
 
-    if not member.instructor:
+    if not member.has_role("instructor"):
         messages.error(
             request,
             "Only qualified instructors can retract a surge instructor offer.",
@@ -4797,7 +4800,7 @@ def retract_surge_tow_pilot(request, assignment_id):
     assignment = get_object_or_404(DutyAssignment, id=assignment_id)
     member = request.user
 
-    if not getattr(member, "towpilot", False):
+    if not has_role(member, "towpilot"):
         messages.error(
             request,
             "Only qualified tow pilots can retract a surge tow pilot offer.",
@@ -5508,7 +5511,7 @@ def _notify_student_instructor_assigned(slot):
         or u.is_staff
         or u.has_perm(EDIT_ROSTER_MESSAGE_PERMISSION)
         or u.has_perm("duty_roster.edit_dutyroster_message")
-        or getattr(u, "rostermeister", False)
+        or in_office(u, "rostermeister")
     )
 )
 @never_cache
@@ -5683,7 +5686,7 @@ def volunteer_fill_role(request, assignment_id, role):
     is_qualified = (
         _is_commercial_pilot_qualified(member)
         if qual_attr == "__commercial_rating__"
-        else bool(getattr(member, qual_attr, False))
+        else has_role(member, qual_attr)
     )
     if not is_qualified:
         messages.error(

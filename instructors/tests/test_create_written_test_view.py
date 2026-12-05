@@ -29,7 +29,7 @@ class TestCreateWrittenTestView(TestCase):
             email="instructor_ctv@example.com",
             password="testpass123",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         cls.student = Member.objects.create_user(
             username="student_ctv",

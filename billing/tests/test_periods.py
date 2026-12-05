@@ -19,7 +19,7 @@ from siteconfig.models import BillingPeriodClosePolicy
 def treasurer(db):
     return Member.objects.create_user(
         username="period-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         membership_status="Full Member",
     )
 

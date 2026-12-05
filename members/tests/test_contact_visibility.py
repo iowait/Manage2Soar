@@ -260,10 +260,10 @@ def test_directory_omits_hidden_email_from_content_and_data_attribute():
 @pytest.mark.parametrize(
     "viewer_privilege",
     [
-        {"webmaster": True},
-        {"treasurer": True},
-        {"member_manager": True},
-        {"rostermeister": True},
+        {"offices": ["webmaster"]},
+        {"offices": ["treasurer"]},
+        {"offices": ["member_manager"]},
+        {"offices": ["rostermeister"]},
     ],
 )
 def test_directory_keeps_hidden_contact_fields_redacted_for_privileged_viewers(
@@ -307,8 +307,8 @@ def test_directory_keeps_hidden_contact_fields_redacted_for_privileged_viewers(
 def test_staff_role_does_not_grant_privileged_contact_visibility(role):
     viewer = Member.objects.create_user(
         username=f"{role}_viewer",
-        instructor=role == "instructor",
-        secretary=role == "secretary",
+        roles=["instructor"] if role == "instructor" else [],
+        offices=["secretary"] if role == "secretary" else [],
     )
     subject = Member.objects.create_user(
         username=f"{role}_subject",

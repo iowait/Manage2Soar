@@ -39,7 +39,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         """Test that a rostermeister can access the edit message page."""
         self.create_test_member(
             username="rostermeister",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
         self.login(username="rostermeister")
@@ -56,7 +56,6 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         """Test that a regular member is redirected when trying to access edit page."""
         self.create_test_member(
             username="regular",
-            rostermeister=False,
             membership_status="Full Member",
         )
         self.login(username="regular")
@@ -72,7 +71,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         """Test saving a message and seeing it on the calendar."""
         self.create_test_member(
             username="rostermeister",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
         self.login(username="rostermeister")
@@ -133,7 +132,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         rostermeister = self.create_test_member(
             username="rostermeister",
             email="roster@example.com",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
 
@@ -149,7 +148,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         instructor = self.create_test_member(
             username="instructor",
             email="instructor@example.com",
-            instructor=True,
+            roles=["instructor"],
         )
         DutyAssignment.objects.create(
             date=today,
@@ -220,7 +219,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
 
         self.create_test_member(
             username="rostermeister",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
         self.login(username="rostermeister")
@@ -247,7 +246,6 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
 
         self.create_test_member(
             username="regular",
-            rostermeister=False,
             membership_status="Full Member",
         )
         self.login(username="regular")
@@ -264,7 +262,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         """Test that rostermeisters see 'Add Announcement' when no message exists."""
         self.create_test_member(
             username="rostermeister",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
         self.login(username="rostermeister")
@@ -317,7 +315,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
 
         self.create_test_member(
             username="rostermeister",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
         self.login(username="rostermeister")
@@ -339,7 +337,7 @@ class TestRosterMessageE2E(DjangoPlaywrightTestCase):
         """Test that 'Back to Calendar' button works."""
         self.create_test_member(
             username="rostermeister",
-            rostermeister=True,
+            offices=["rostermeister"],
             membership_status="Full Member",
         )
         self.login(username="rostermeister")

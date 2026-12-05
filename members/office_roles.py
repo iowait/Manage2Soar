@@ -2,9 +2,9 @@
 
 Club offices (Director, Treasurer, Secretary, Webmaster, Member Manager,
 Rostermeister, Safety Officer, Stats Monger) are Django Groups. Membership of
-the office Group is the only stored record; ``member.director`` and the other
-office attributes are read/write views of that membership (see
-``members.models.Member``).
+the office Group is the only stored record. Read it with
+``member.in_office("director")`` (or :func:`in_office` for any user) and
+change it with ``member.set_office(...)`` or :func:`apply_office_flags`.
 
 Use :func:`office_q` wherever code used to filter on the retired boolean
 columns, for example ``Member.objects.filter(office_q("member_manager"))``.
@@ -150,3 +150,13 @@ def apply_office_flags(member, changes, *, actor=None):
                     member.groups.db_manager(using).remove(group.pk)
     member.clear_office_cache()
     sync_member_staff_status(member)
+
+
+def in_office(user, office):
+    """Whether an authenticated member belongs to the office group ``office``.
+
+    ``office`` is an office name as used by :func:`office_q`.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    return user.in_office(office)

@@ -64,7 +64,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
         """
         self.create_test_member(
             username="instr_vol",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         self.login(username="instr_vol")
@@ -101,7 +101,7 @@ class TestRosterHomePage(DjangoPlaywrightTestCase):
         """
         self.create_test_member(
             username="instr_modal",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         self.login(username="instr_modal")
@@ -157,8 +157,6 @@ class TestRosterHomeUnqualified(DjangoPlaywrightTestCase):
         """Member without any qualifications sees the empty state."""
         self.create_test_member(
             username="no_qual",
-            instructor=False,
-            towpilot=False,
             membership_status="Full Member",
         )
         self.login(username="no_qual")

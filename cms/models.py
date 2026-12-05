@@ -546,13 +546,15 @@ class Page(models.Model):
         # page's stored role restrictions must remain an independent boundary.
         # Officer compatibility is retained through the legacy helper, while
         # explicit page editors are handled above via can_user_edit().
+        from members.roles import has_flag
+
         from .permissions import has_legacy_cms_officer_access
 
         return any(
             (
                 has_legacy_cms_officer_access(user)
                 if role in {"director", "secretary", "webmaster"}
-                else getattr(user, role, False)
+                else has_flag(user, role)
             )
             for role in required_roles
         )

@@ -18,7 +18,7 @@ from siteconfig.models import SiteConfiguration
 def members(db):
     return (
         Member.objects.create_user(username="disabled-member"),
-        Member.objects.create_user(username="disabled-actor", treasurer=True),
+        Member.objects.create_user(username="disabled-actor", offices=["treasurer"]),
     )
 
 

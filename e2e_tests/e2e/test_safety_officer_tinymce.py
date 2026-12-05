@@ -30,7 +30,7 @@ class TestSafetyOfficerTinyMCE(DjangoPlaywrightTestCase):
             username="safety_officer",
             membership_status="Full Member",
             is_active=True,
-            safety_officer=True,
+            offices=["safety_officer"],
         )
         member.user_permissions.add(
             Permission.objects.get(

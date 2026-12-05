@@ -27,7 +27,7 @@ class TestStatsDumpOutboxCommand:
             username="stats_requester",
             password="testpass",
             membership_status="Full Member",
-            stats_monger=True,
+            offices=["stats_monger"],
             first_name="Stats",
             last_name="Requester",
         )

@@ -48,17 +48,19 @@ def actor(db):
             "email": f"access-{role}@example.com",
         }
         if role in {"director", "member_manager", "webmaster"}:
-            options[role] = True
+            options["offices"] = [role]
         elif role == "superuser":
             options["is_superuser"] = True
         elif role == "staff_only":
             options["is_staff"] = True
         elif role == "inactive_manager":
-            options.update(membership_status="Inactive Member", member_manager=True)
+            options.update(
+                membership_status="Inactive Member", offices=["member_manager"]
+            )
         elif role == "kiosk":
             options["membership_status"] = "Role Account"
         elif role == "kiosk_manager":
-            options.update(membership_status="Role Account", member_manager=True)
+            options.update(membership_status="Role Account", offices=["member_manager"])
         member = Member.objects.create_user(username=f"access-{role}", **options)
         if role == "group_only":
             # An arbitrary group without registered capabilities must not grant

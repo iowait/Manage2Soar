@@ -30,7 +30,7 @@ class FinalizedCloseoutEditingTests(TestCase):
         self.member = Member.objects.create_user(
             username="closeout-editor",
             membership_status="Full Member",
-            duty_officer=True,
+            roles=["duty_officer"],
         )
         airfield = Airfield.objects.create(identifier="KCLS", name="Closeout")
         towplane = Towplane.objects.create(

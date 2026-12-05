@@ -23,7 +23,7 @@ class TestFinancesSplitModalInstructionE2E(DjangoPlaywrightTestCase):
             username="do_split_modal",
             first_name="Duty",
             last_name="Officer",
-            duty_officer=True,
+            roles=["duty_officer"],
         )
         self.partner = self.create_test_member(
             username="split_partner",

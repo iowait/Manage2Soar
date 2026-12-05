@@ -63,7 +63,7 @@ def instructor(db) -> Member:
         first_name="Window",
         last_name="Instructor",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     m.set_password("testpass123")
     m.save()

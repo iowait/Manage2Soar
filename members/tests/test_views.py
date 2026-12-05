@@ -547,7 +547,7 @@ def test_member_list_uses_dynamic_role_checkboxes(client):
         first_name="Manager",
         last_name="Person",
         membership_status="Aero Member",
-        member_manager=True,
+        offices=["member_manager"],
     )
 
     client.force_login(viewer)
@@ -575,7 +575,7 @@ def test_member_list_filters_by_dynamic_role_value(client):
         first_name="Manager",
         last_name="Only",
         membership_status="Aero Member",
-        member_manager=True,
+        offices=["member_manager"],
     )
     User.objects.create_user(
         username="norole",
@@ -583,7 +583,6 @@ def test_member_list_filters_by_dynamic_role_value(client):
         first_name="No",
         last_name="Role",
         membership_status="Aero Member",
-        member_manager=False,
     )
 
     client.force_login(viewer)
@@ -612,7 +611,7 @@ def test_member_list_supports_legacy_dutyofficer_role_filter_value(client):
         first_name="Legacy",
         last_name="Duty",
         membership_status="Aero Member",
-        duty_officer=True,
+        roles=["duty_officer"],
     )
     User.objects.create_user(
         username="legacynotduty",
@@ -620,7 +619,6 @@ def test_member_list_supports_legacy_dutyofficer_role_filter_value(client):
         first_name="Legacy",
         last_name="Not Duty",
         membership_status="Aero Member",
-        duty_officer=False,
     )
 
     client.force_login(viewer)
@@ -649,7 +647,7 @@ def test_member_list_hides_roles_without_members(client):
         first_name="Manager",
         last_name="Present",
         membership_status="Aero Member",
-        member_manager=True,
+        offices=["member_manager"],
     )
 
     client.force_login(viewer)

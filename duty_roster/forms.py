@@ -8,7 +8,7 @@ from tinymce.widgets import TinyMCE
 
 from logsheet.models import Glider, MaintenanceIssue
 from members.models import Member
-from members.roles import flag_q
+from members.roles import flag_q, has_role
 from members.utils.membership import get_active_membership_statuses
 from siteconfig.models import ReservationLimitPeriod, SiteConfiguration
 
@@ -24,7 +24,6 @@ from .models import (
     MemberBlackout,
 )
 from .utils.role_resolution import RoleResolutionService
-from .utils.roles import member_has_role
 
 # Maps member role attributes to their corresponding form field names
 DUTY_ROLE_FIELDS = [
@@ -111,7 +110,7 @@ class DutyPreferenceForm(forms.ModelForm):
 
     @staticmethod
     def _member_has_role(member, role_attr):
-        return member_has_role(member, role_attr)
+        return has_role(member, role_attr)
 
     def _is_role_scheduled(self, role_attr):
         if self.scheduled_roles is None:
@@ -172,9 +171,9 @@ class DutyPreferenceForm(forms.ModelForm):
 
             # If member has only one role, default it to 100%
             for role_attr, field_name in DUTY_ROLE_FIELDS:
-                has_role = self._member_has_role(member, role_attr)
+                holds_role = self._member_has_role(member, role_attr)
                 is_scheduled = self._is_role_scheduled(role_attr)
-                if not has_role or not is_scheduled:
+                if not holds_role or not is_scheduled:
                     self.fields[field_name].required = False
                     self.fields[field_name].initial = 0
                 elif role_count == 1:

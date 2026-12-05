@@ -26,9 +26,9 @@ def principals(db):
         "anonymous": AnonymousUser(),
         "inactive": make("baseline-inactive", membership_status="Non-Member"),
         "member": make("baseline-member"),
-        "director": make("baseline-director", director=True),
-        "secretary": make("baseline-secretary", secretary=True),
-        "webmaster": make("baseline-webmaster", webmaster=True),
+        "director": make("baseline-director", offices=["director"]),
+        "secretary": make("baseline-secretary", offices=["secretary"]),
+        "webmaster": make("baseline-webmaster", offices=["webmaster"]),
         "superuser": make("baseline-superuser", is_staff=True, is_superuser=True),
         "kiosk": make("baseline-kiosk", membership_status="Non-Member"),
         "editor": make("baseline-editor"),
@@ -76,8 +76,7 @@ def test_page_view_baseline(pages, principals, page_name, principal, expected):
 def test_private_page_role_rows_use_or_semantics(pages, principals):
     page = pages["restricted"]
     PageRolePermission.objects.create(page=page, role_name="treasurer")
-    principals["member"].treasurer = True
-    principals["member"].save(update_fields=["treasurer"])
+    principals["member"].set_office("treasurer", True)
 
     assert page.can_user_access(principals["member"]) is True
 
@@ -104,8 +103,7 @@ def test_global_cms_view_capability_does_not_bypass_page_role_restriction(
     assert principals["member"].has_perm("cms.view_page") is True
     assert pages["restricted"].can_user_access(principals["member"]) is False
 
-    principals["member"].director = True
-    principals["member"].save(update_fields=["director"])
+    principals["member"].set_office("director", True)
     assert pages["restricted"].can_user_access(principals["member"]) is True
 
 
@@ -152,9 +150,9 @@ def test_inactive_explicit_page_editor_retains_private_page_view(pages, principa
 @pytest.mark.parametrize("officer", ["director", "secretary", "webmaster"])
 def test_inactive_legacy_cms_officer_retains_page_edit(pages, principals, officer):
     user = principals[officer]
-    setattr(user, officer, True)
+    user.set_office(officer, True)
     user.membership_status = "Non-Member"
-    user.save(update_fields=[officer, "membership_status"])
+    user.save(update_fields=["membership_status"])
     # Model membership deactivation normally disables the account too; this
     # isolates the legacy CMS policy for an authenticated active account whose
     # membership status is inactive.

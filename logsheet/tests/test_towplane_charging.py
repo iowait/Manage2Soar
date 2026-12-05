@@ -266,7 +266,7 @@ class FlightTowCostIntegrationTestCase(TestCase):
         self.instructor = Member.objects.create(
             username="instructor1",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
 
         # Create airfield and logsheet

@@ -23,13 +23,12 @@ from siteconfig.models import SiteConfiguration
 # ---------------------------------------------------------------------------
 
 
-def _make_member(django_user_model, username, instructor=False, **extra):
+def _make_member(django_user_model, username, **extra):
     extra.setdefault("email", f"{username}@example.com")
     return django_user_model.objects.create_user(
         username=username,
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
         **extra,
     )
 
@@ -72,8 +71,8 @@ def _make_accepted_slot(assignment, student, instructor):
 def test_move_student_to_surge_instructor(client, django_user_model):
     """POST action=surge moves a student whose instructor is primary → surge."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary1", instructor=True)
-    surge = _make_member(django_user_model, "al_surge1", instructor=True)
+    primary = _make_member(django_user_model, "al_primary1", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge1", roles=["instructor"])
     student = _make_member(django_user_model, "al_student1")
     assignment = _make_assignment(primary, date_offset=60, surge=surge)
 
@@ -96,8 +95,8 @@ def test_move_student_to_surge_instructor(client, django_user_model):
 def test_move_student_to_primary_instructor(client, django_user_model):
     """POST action=primary moves a student whose instructor is surge → primary."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary2", instructor=True)
-    surge = _make_member(django_user_model, "al_surge2", instructor=True)
+    primary = _make_member(django_user_model, "al_primary2", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge2", roles=["instructor"])
     student = _make_member(django_user_model, "al_student2")
     assignment = _make_assignment(primary, date_offset=61, surge=surge)
 
@@ -120,8 +119,8 @@ def test_move_student_to_primary_instructor(client, django_user_model):
 def test_surge_instructor_can_also_move_students(client, django_user_model):
     """The surge instructor (not just primary) can move students between queues."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary3", instructor=True)
-    surge = _make_member(django_user_model, "al_surge3", instructor=True)
+    primary = _make_member(django_user_model, "al_primary3", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge3", roles=["instructor"])
     student = _make_member(django_user_model, "al_student3")
     assignment = _make_assignment(primary, date_offset=62, surge=surge)
 
@@ -145,8 +144,8 @@ def test_surge_instructor_can_also_move_students(client, django_user_model):
 def test_move_redirects_to_instructor_requests(client, django_user_model):
     """Successful move redirects to instructor_requests."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary4", instructor=True)
-    surge = _make_member(django_user_model, "al_surge4", instructor=True)
+    primary = _make_member(django_user_model, "al_primary4", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge4", roles=["instructor"])
     student = _make_member(django_user_model, "al_student4")
     assignment = _make_assignment(primary, date_offset=63, surge=surge)
     slot = _make_accepted_slot(assignment, student, primary)
@@ -167,8 +166,8 @@ def test_move_redirects_to_instructor_requests(client, django_user_model):
 def test_move_sends_html_email_to_student(client, django_user_model):
     """Moving a student triggers an HTML notification email sent to the student."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary5", instructor=True)
-    surge = _make_member(django_user_model, "al_surge5", instructor=True)
+    primary = _make_member(django_user_model, "al_primary5", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge5", roles=["instructor"])
     student = _make_member(
         django_user_model, "al_student5", email="student5@example.com"
     )
@@ -201,9 +200,9 @@ def test_move_sends_html_email_to_student(client, django_user_model):
 @pytest.mark.django_db
 def test_unrelated_member_gets_403(client, django_user_model):
     """A member who is not an instructor for this day gets 403 Forbidden."""
-    primary = _make_member(django_user_model, "al_primary6", instructor=True)
-    surge = _make_member(django_user_model, "al_surge6", instructor=True)
-    outsider = _make_member(django_user_model, "al_outsider6", instructor=True)
+    primary = _make_member(django_user_model, "al_primary6", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge6", roles=["instructor"])
+    outsider = _make_member(django_user_model, "al_outsider6", roles=["instructor"])
     student = _make_member(django_user_model, "al_student6")
     assignment = _make_assignment(primary, date_offset=65, surge=surge)
     slot = _make_accepted_slot(assignment, student, primary)
@@ -225,7 +224,7 @@ def test_unrelated_member_gets_403(client, django_user_model):
 def test_action_surge_without_surge_instructor_shows_error(client, django_user_model):
     """If no surge instructor is assigned, action=surge is rejected with an error message."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary7", instructor=True)
+    primary = _make_member(django_user_model, "al_primary7", roles=["instructor"])
     student = _make_member(django_user_model, "al_student7")
     # No surge instructor on this assignment
     assignment = _make_assignment(primary, date_offset=66)
@@ -248,8 +247,8 @@ def test_action_surge_without_surge_instructor_shows_error(client, django_user_m
 def test_pending_slot_cannot_be_moved(client, django_user_model):
     """Only accepted (confirmed) slots can be moved; pending slots are rejected."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary8", instructor=True)
-    surge = _make_member(django_user_model, "al_surge8", instructor=True)
+    primary = _make_member(django_user_model, "al_primary8", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge8", roles=["instructor"])
     student = _make_member(django_user_model, "al_student8")
     assignment = _make_assignment(primary, date_offset=67, surge=surge)
 
@@ -278,8 +277,8 @@ def test_pending_slot_cannot_be_moved(client, django_user_model):
 @pytest.mark.django_db
 def test_invalid_action_shows_error(client, django_user_model):
     """An unrecognised action string is rejected without changing the slot."""
-    primary = _make_member(django_user_model, "al_primary9", instructor=True)
-    surge = _make_member(django_user_model, "al_surge9", instructor=True)
+    primary = _make_member(django_user_model, "al_primary9", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge9", roles=["instructor"])
     student = _make_member(django_user_model, "al_student9")
     assignment = _make_assignment(primary, date_offset=68, surge=surge)
     slot = _make_accepted_slot(assignment, student, primary)
@@ -301,8 +300,8 @@ def test_invalid_action_shows_error(client, django_user_model):
 def test_noop_when_already_on_target_instructor(client, django_user_model):
     """Moving a student to the instructor they're already assigned to is a no-op."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_primary10", instructor=True)
-    surge = _make_member(django_user_model, "al_surge10", instructor=True)
+    primary = _make_member(django_user_model, "al_primary10", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_surge10", roles=["instructor"])
     student = _make_member(django_user_model, "al_student10")
     assignment = _make_assignment(primary, date_offset=69, surge=surge)
     # Student is already with primary
@@ -327,8 +326,8 @@ def test_surge_instructor_cannot_be_assigned_as_own_student_to_surge(
 ):
     """Issue #685: when the student IS the surge instructor, action=surge is blocked."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_self1_primary", instructor=True)
-    surge = _make_member(django_user_model, "al_self1_surge", instructor=True)
+    primary = _make_member(django_user_model, "al_self1_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_self1_surge", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=80, surge=surge)
 
     # A student request exists where the student IS the surge instructor
@@ -360,8 +359,8 @@ def test_primary_instructor_cannot_be_assigned_as_own_student(
 ):
     """Issue #685: block applies when student IS the primary instructor and action=primary."""
     _make_site_config()
-    primary = _make_member(django_user_model, "al_self2_primary", instructor=True)
-    surge = _make_member(django_user_model, "al_self2_surge", instructor=True)
+    primary = _make_member(django_user_model, "al_self2_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "al_self2_surge", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=81, surge=surge)
 
     # Slot where student IS the primary instructor (moving to primary is self-referential)
@@ -393,14 +392,14 @@ def test_self_student_guard_error_message_contains_name(client, django_user_mode
     primary = _make_member(
         django_user_model,
         "al_self3_primary",
-        instructor=True,
+        roles=["instructor"],
         first_name="Alice",
         last_name="Smith",
     )
     surge = _make_member(
         django_user_model,
         "al_self3_surge",
-        instructor=True,
+        roles=["instructor"],
         first_name="Bob",
         last_name="Jones",
     )
@@ -429,7 +428,7 @@ def test_self_student_guard_error_message_contains_name(client, django_user_mode
 @pytest.mark.django_db
 def test_unauthenticated_post_redirects_to_login(client, django_user_model):
     """Unauthenticated POST is caught by @active_member_required and redirected."""
-    primary = _make_member(django_user_model, "al_anon_p", instructor=True)
+    primary = _make_member(django_user_model, "al_anon_p", roles=["instructor"])
     student = _make_member(django_user_model, "al_anon_s")
     assignment = _make_assignment(primary, date_offset=70)
     slot = _make_accepted_slot(assignment, student, primary)
@@ -446,7 +445,7 @@ def test_unauthenticated_post_redirects_to_login(client, django_user_model):
 @pytest.mark.django_db
 def test_invalid_slot_id_returns_404(client, django_user_model):
     """A nonexistent slot_id returns 404."""
-    primary = _make_member(django_user_model, "al_404", instructor=True)
+    primary = _make_member(django_user_model, "al_404", roles=["instructor"])
     client.force_login(primary)
 
     url = reverse(
@@ -466,8 +465,8 @@ def test_invalid_slot_id_returns_404(client, django_user_model):
 def test_notify_student_returns_true_on_success(django_user_model):
     """Helper returns True and sends HTML email to student on success."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ns_primary", instructor=True)
-    surge = _make_member(django_user_model, "ns_surge", instructor=True)
+    primary = _make_member(django_user_model, "ns_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "ns_surge", roles=["instructor"])
     student = _make_member(
         django_user_model, "ns_student", email="student_notify@sky.org"
     )
@@ -493,7 +492,7 @@ def test_notify_student_returns_true_on_success(django_user_model):
 def test_notify_student_returns_false_when_no_email(django_user_model):
     """Helper returns False without crashing when student has no email address."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ns_noemail_p", instructor=True)
+    primary = _make_member(django_user_model, "ns_noemail_p", roles=["instructor"])
     student = django_user_model.objects.create_user(
         username="ns_noemail_s",
         email="",
@@ -514,7 +513,7 @@ def test_notify_student_returns_false_when_no_email(django_user_model):
 def test_notify_student_returns_false_on_smtp_error(django_user_model):
     """Helper catches SMTP exceptions and returns False."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ns_smtp_p", instructor=True)
+    primary = _make_member(django_user_model, "ns_smtp_p", roles=["instructor"])
     student = _make_member(django_user_model, "ns_smtp_s", email="smtp@sky.org")
     assignment = _make_assignment(primary, date_offset=82)
     slot = _make_accepted_slot(assignment, student, primary)
@@ -529,7 +528,7 @@ def test_notify_student_returns_false_on_smtp_error(django_user_model):
 def test_notify_student_returns_false_when_no_assigned_instructor(django_user_model):
     """Helper returns False when slot.instructor is null."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ns_null_p", instructor=True)
+    primary = _make_member(django_user_model, "ns_null_p", roles=["instructor"])
     student = _make_member(django_user_model, "ns_null_s")
     assignment = _make_assignment(primary, date_offset=83)
     slot = InstructionSlot.objects.create(
@@ -558,8 +557,8 @@ def test_view_splits_surge_day_into_allocation_context(client, django_user_model
     allocation_by_date AND also includes them in accepted_by_date so that the
     green 'Accepted Students' card is always populated (Issue #695 fix)."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ctx_primary", instructor=True)
-    surge = _make_member(django_user_model, "ctx_surge", instructor=True)
+    primary = _make_member(django_user_model, "ctx_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "ctx_surge", roles=["instructor"])
     student = _make_member(django_user_model, "ctx_student")
     assignment = _make_assignment(primary, date_offset=90, surge=surge)
     _make_accepted_slot(assignment, student, primary)
@@ -584,7 +583,7 @@ def test_view_keeps_non_surge_day_in_accepted_by_date(client, django_user_model)
     """For a day WITHOUT a surge instructor, slots appear in accepted_by_date
     as before (unaffected by allocation logic)."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ctx_ns_primary", instructor=True)
+    primary = _make_member(django_user_model, "ctx_ns_primary", roles=["instructor"])
     student = _make_member(django_user_model, "ctx_ns_student")
     assignment = _make_assignment(primary, date_offset=91)  # no surge
     _make_accepted_slot(assignment, student, primary)
@@ -611,8 +610,8 @@ def test_accepted_students_card_populated_on_surge_day(client, django_user_model
     can render the card.
     """
     _make_site_config()
-    primary = _make_member(django_user_model, "695_primary", instructor=True)
-    surge = _make_member(django_user_model, "695_surge", instructor=True)
+    primary = _make_member(django_user_model, "695_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "695_surge", roles=["instructor"])
     student_a = _make_member(django_user_model, "695_student_a")
     student_b = _make_member(django_user_model, "695_student_b")
     assignment = _make_assignment(primary, date_offset=93, surge=surge)
@@ -652,8 +651,8 @@ def test_accepted_students_card_populated_on_surge_day(client, django_user_model
 def test_allocation_context_has_correct_slot_split(client, django_user_model):
     """The allocation context correctly splits students between primary and surge."""
     _make_site_config()
-    primary = _make_member(django_user_model, "ctx_split_p", instructor=True)
-    surge = _make_member(django_user_model, "ctx_split_s", instructor=True)
+    primary = _make_member(django_user_model, "ctx_split_p", roles=["instructor"])
+    surge = _make_member(django_user_model, "ctx_split_s", roles=["instructor"])
     student_a = _make_member(django_user_model, "ctx_split_sa")
     student_b = _make_member(django_user_model, "ctx_split_sb")
     assignment = _make_assignment(primary, date_offset=92, surge=surge)
@@ -680,11 +679,11 @@ def test_allocation_context_has_correct_slot_split(client, django_user_model):
 def test_template_shows_allocation_section_for_surge_day(client, django_user_model):
     """The 'Student Allocation' section is rendered when a surge instructor is assigned."""
     _make_site_config()
-    primary = _make_member(django_user_model, "tmpl_al_p", instructor=True)
+    primary = _make_member(django_user_model, "tmpl_al_p", roles=["instructor"])
     surge = _make_member(
         django_user_model,
         "tmpl_al_s",
-        instructor=True,
+        roles=["instructor"],
         first_name="Surge",
         last_name="Flyer",
     )
@@ -708,7 +707,7 @@ def test_template_shows_allocation_section_for_surge_day(client, django_user_mod
 def test_template_hides_allocation_section_when_no_surge(client, django_user_model):
     """The 'Student Allocation' section is NOT rendered when there is no surge instructor."""
     _make_site_config()
-    primary = _make_member(django_user_model, "tmpl_no_al_p", instructor=True)
+    primary = _make_member(django_user_model, "tmpl_no_al_p", roles=["instructor"])
     student = _make_member(django_user_model, "tmpl_no_al_st")
     assignment = _make_assignment(primary, date_offset=96)  # no surge
     _make_accepted_slot(assignment, student, primary)
@@ -725,8 +724,8 @@ def test_template_hides_allocation_section_when_no_surge(client, django_user_mod
 def test_template_shows_move_buttons_for_surge_day(client, django_user_model):
     """Move buttons linking to assign_student_to_instructor appear for surge days."""
     _make_site_config()
-    primary = _make_member(django_user_model, "tmpl_mv_p", instructor=True)
-    surge = _make_member(django_user_model, "tmpl_mv_s", instructor=True)
+    primary = _make_member(django_user_model, "tmpl_mv_p", roles=["instructor"])
+    surge = _make_member(django_user_model, "tmpl_mv_s", roles=["instructor"])
     student = _make_member(django_user_model, "tmpl_mv_st")
     assignment = _make_assignment(primary, date_offset=97, surge=surge)
     _make_accepted_slot(assignment, student, primary)
@@ -749,8 +748,8 @@ def test_unassigned_slots_appear_in_context_and_render_warning(
     template should render the amber 'alert-warning' section for them.
     """
     _make_site_config()
-    primary = _make_member(django_user_model, "tmpl_ua_p", instructor=True)
-    surge = _make_member(django_user_model, "tmpl_ua_s", instructor=True)
+    primary = _make_member(django_user_model, "tmpl_ua_p", roles=["instructor"])
+    surge = _make_member(django_user_model, "tmpl_ua_s", roles=["instructor"])
     student = _make_member(django_user_model, "tmpl_ua_st")
     assignment = _make_assignment(primary, date_offset=99, surge=surge)
 

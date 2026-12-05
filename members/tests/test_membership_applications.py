@@ -470,7 +470,7 @@ class MembershipApplicationViewTests(TestCase):
             username=username,
             email=email,
             password="testpass",
-            member_manager=True,
+            offices=["member_manager"],
             membership_status="Full Member",
         )
         self.client.force_login(manager)
@@ -482,7 +482,7 @@ class MembershipApplicationViewTests(TestCase):
             username=username,
             email=email,
             password="testpass",
-            director=True,
+            offices=["director"],
             membership_status="Full Member",
         )
         self.client.force_login(director)
@@ -1052,7 +1052,7 @@ class MembershipApplicationViewTests(TestCase):
                         email=f"{username}@example.com",
                         password="testpass",
                         membership_status="Full Member",
-                        webmaster=True,
+                        offices=["webmaster"],
                     )
                 self.client.force_login(reviewer)
 
@@ -1117,7 +1117,7 @@ class MembershipApplicationViewTests(TestCase):
         manager = Member.objects.create_user(
             username="inactive-application-manager",
             membership_status="Inactive Member",
-            member_manager=True,
+            offices=["member_manager"],
         )
         self.client.force_login(manager)
 
@@ -1528,7 +1528,7 @@ class MembershipApplicationIntegrationTests:
             username="manager",
             email="manager@example.com",
             password="testpass",
-            member_manager=True,
+            offices=["member_manager"],
             membership_status="Full Member",
         )
 

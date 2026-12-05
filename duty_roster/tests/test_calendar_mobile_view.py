@@ -34,14 +34,14 @@ def test_calendar_renders_compact_role_icons_markup(client):
         email="inst@example.com",
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     towpilot = Member.objects.create_user(
         username="tow",
         email="tow@example.com",
         password="password",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
     DutyAssignment.objects.create(
@@ -136,7 +136,7 @@ def test_agenda_quick_actions_show_disabled_plan_to_fly_when_instruction_exists(
         email="agenda_inst@example.com",
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
 
     assignment = DutyAssignment.objects.create(date=day, instructor=instructor)
@@ -391,7 +391,7 @@ def test_agenda_quick_actions_open_modal_panel_urls(client):
         email="agenda_modal_inst@example.com",
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
 
     DutyAssignment.objects.create(date=day, instructor=instructor)
@@ -426,7 +426,7 @@ def test_agenda_review_student_requests_disabled_for_inactive_instructor(client)
         email="inactive_instructor@example.com",
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     Member.objects.filter(pk=inactive_instructor.pk).update(
         membership_status="Inactive",

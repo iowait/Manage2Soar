@@ -26,7 +26,7 @@ def instructor(db):
         last_name="Instructor",
         email="instructor@example.com",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
 
 

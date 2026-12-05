@@ -24,11 +24,11 @@ class TestLogsheetTowplaneRoster(DjangoPlaywrightTestCase):
         self.member = self.create_test_member(
             username="rosterbrowser",
             is_superuser=True,
-            towpilot=True,
+            roles=["towpilot"],
         )
         self.member_b = self.create_test_member(
             username="rosterbrowserb",
-            towpilot=True,
+            roles=["towpilot"],
         )
         SiteConfiguration.objects.create(
             club_name="Browser Club",

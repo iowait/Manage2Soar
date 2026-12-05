@@ -36,7 +36,7 @@ class SubpageButtonVisibilityTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
         self.director = User.objects.create_user(
@@ -45,7 +45,7 @@ class SubpageButtonVisibilityTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.director.director = True
+        self.director.set_office("director", True)
         self.director.save()
 
     def test_create_subpage_button_visible_for_webmaster(self):
@@ -120,7 +120,7 @@ class SubpageFormPrePopulationTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
     def test_parent_field_pre_populated(self):
@@ -221,7 +221,7 @@ class SubpagePermissionCopyingTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
     def test_role_permissions_copied_to_subpage(self):
@@ -361,7 +361,7 @@ class URLDepthTests(TestCase):
             password="testpass123",
             membership_status="Full Member",
         )
-        self.webmaster.webmaster = True
+        self.webmaster.set_office("webmaster", True)
         self.webmaster.save()
 
     def _create_nested_pages(self, depth):

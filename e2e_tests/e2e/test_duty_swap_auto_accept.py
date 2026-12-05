@@ -39,13 +39,13 @@ class TestDutySwapAutoAccept(DjangoPlaywrightTestCase):
             username="swaprequester",
             email="swaprequester@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
         offerer = self.create_test_member(
             username="swapofferer",
             email="swapofferer@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         target_date = date.today() + timedelta(days=14)

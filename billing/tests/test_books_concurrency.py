@@ -48,7 +48,7 @@ def club_books(enable_club_accounting):
 def treasurer(db):
     return Member.objects.create_user(
         username="cc-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Full Member",
     )

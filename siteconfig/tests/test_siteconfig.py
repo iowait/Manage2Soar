@@ -39,7 +39,7 @@ def test_siteconfig_admin_accepts_webmaster_compatibility_and_model_grants():
     flag_user = User.objects.create_user(
         username="siteconfig-flag",
         is_staff=True,
-        webmaster=True,
+        offices=["webmaster"],
         membership_status="Full Member",
     )
     group_user = User.objects.create_user(
@@ -589,25 +589,20 @@ def test_commercial_configuration_custom_values():
 
 
 @pytest.mark.django_db
-def test_dynamic_duty_roles_flag_defaults_disabled():
-    """Dynamic duty roles should default to disabled for backward compatibility."""
+def test_roster_positions_are_used_only_when_a_club_has_active_ones():
+    """A club schedules its roster positions whenever it has active ones."""
+    from duty_roster.models import DutyRoleDefinition
+    from duty_roster.utils.positions import roster_positions_enabled
+
     config = SiteConfiguration.objects.create(
         club_name="Test Club", domain_name="example.org", club_abbreviation="TC"
     )
-    assert config.enable_dynamic_duty_roles is False
-
-
-@pytest.mark.django_db
-def test_dynamic_duty_roles_flag_can_be_enabled():
-    """Dynamic duty roles flag should be configurable per club."""
-    config = SiteConfiguration.objects.create(
-        club_name="Test Club",
-        domain_name="example.org",
-        club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
+    assert roster_positions_enabled(config) is False
+    DutyRoleDefinition.objects.create(
+        site_configuration=config, key="wing_runner", display_name="Wing Runner"
     )
-    config.refresh_from_db()
-    assert config.enable_dynamic_duty_roles is True
+    config = SiteConfiguration.objects.get(pk=config.pk)
+    assert roster_positions_enabled(config) is True
 
 
 @pytest.mark.django_db

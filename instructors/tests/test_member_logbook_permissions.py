@@ -25,12 +25,12 @@ def _ensure_full_member_status():
     )
 
 
-def _make_member(username, instructor=False, glider_rating="student"):
+def _make_member(username, roles=(), glider_rating="student"):
     return Member.objects.create_user(
         username=username,
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
+        roles=roles,
         glider_rating=glider_rating,
         email=f"{username}@example.com",
     )
@@ -81,7 +81,7 @@ def test_rated_pilot_logs_dual_and_pic_for_instructor_flight(client):
     pilot.save(update_fields=["private_glider_checkride_date"])
 
     instructor = _make_member(
-        "logbook_rated_dual_instructor", instructor=True, glider_rating="rated"
+        "logbook_rated_dual_instructor", roles=["instructor"], glider_rating="rated"
     )
 
     airfield = Airfield.objects.create(name="Front Royal", identifier="KFRR")
@@ -124,7 +124,7 @@ def test_pre_rating_instructor_flight_logs_dual_not_pic(client):
     pilot.save(update_fields=["private_glider_checkride_date"])
 
     instructor = _make_member(
-        "logbook_prerating_instructor", instructor=True, glider_rating="rated"
+        "logbook_prerating_instructor", roles=["instructor"], glider_rating="rated"
     )
 
     airfield = Airfield.objects.create(name="Winchester", identifier="KWGO")
@@ -164,7 +164,9 @@ def test_logbook_glider_summary_is_all_time_even_on_default_view(client):
     _ensure_full_member_status()
     pilot = _make_member("logbook_all_time_summary")
     instructor = _make_member(
-        "logbook_all_time_summary_instructor", instructor=True, glider_rating="rated"
+        "logbook_all_time_summary_instructor",
+        roles=["instructor"],
+        glider_rating="rated",
     )
 
     airfield = Airfield.objects.create(name="Summit Point", identifier="KSUM")
@@ -342,7 +344,7 @@ def test_private_flights_are_included_in_all_time_summary(client):
 @pytest.mark.django_db
 def test_instructor_can_view_student_logbook(client):
     _ensure_full_member_status()
-    instructor = _make_member("logbook_instructor", instructor=True)
+    instructor = _make_member("logbook_instructor", roles=["instructor"])
     student = _make_member("logbook_student")
 
     client.force_login(instructor)
@@ -371,7 +373,7 @@ def test_non_instructor_cannot_view_another_members_logbook(client):
 @pytest.mark.django_db
 def test_invalid_member_logbook_returns_404(client):
     _ensure_full_member_status()
-    instructor = _make_member("logbook_instructor_404", instructor=True)
+    instructor = _make_member("logbook_instructor_404", roles=["instructor"])
 
     client.force_login(instructor)
     response = client.get(reverse("instructors:member_logbook_member", args=[999999]))
@@ -394,7 +396,7 @@ def test_member_can_export_own_logbook_csv(client):
 @pytest.mark.django_db
 def test_instructor_can_export_student_logbook_csv(client):
     _ensure_full_member_status()
-    instructor = _make_member("logbook_csv_instructor", instructor=True)
+    instructor = _make_member("logbook_csv_instructor", roles=["instructor"])
     student = _make_member("logbook_csv_student")
 
     client.force_login(instructor)
@@ -428,7 +430,7 @@ def test_csv_export_uses_shared_dual_and_pic_classification(client):
     pilot.save(update_fields=["private_glider_checkride_date"])
 
     instructor = _make_member(
-        "logbook_csv_rated_dual_instructor", instructor=True, glider_rating="rated"
+        "logbook_csv_rated_dual_instructor", roles=["instructor"], glider_rating="rated"
     )
     airfield = Airfield.objects.create(name="CSV Field", identifier="KCSV")
     glider = Glider.objects.create(
@@ -472,7 +474,7 @@ def test_csv_export_shows_lesson_title_not_code(client):
     _ensure_full_member_status()
     pilot = _make_member("csv_title_student", glider_rating="rated")
     instructor = _make_member(
-        "csv_title_instructor", instructor=True, glider_rating="rated"
+        "csv_title_instructor", roles=["instructor"], glider_rating="rated"
     )
 
     lesson = TrainingLesson.objects.create(
@@ -564,7 +566,7 @@ def test_instruction_record_shows_logbook_link(client):
 def test_progress_dashboard_dropdown_shows_logbook_link(client):
     _ensure_full_member_status()
     instructor = _make_member(
-        "progress_dashboard_instructor", instructor=True, glider_rating="rated"
+        "progress_dashboard_instructor", roles=["instructor"], glider_rating="rated"
     )
     student = _make_member("progress_dashboard_student", glider_rating="student")
 
@@ -585,7 +587,7 @@ def test_progress_dashboard_only_shows_active_eligible_pilots(client):
     MembershipStatus.objects.update_or_create(
         name="Inactive Pilot", defaults={"is_active": False, "can_be_pilot": True}
     )
-    instructor = _make_member("eligibility_instructor", instructor=True)
+    instructor = _make_member("eligibility_instructor", roles=["instructor"])
     student = _make_member("eligible_student")
     transition = _make_member("eligible_transition", glider_rating="transition")
     rated = _make_member("eligible_rated", glider_rating="private")
@@ -630,7 +632,7 @@ def test_logbook_training_modal_uses_large_dialog_class(client):
 def test_instruction_report_detail_keeps_notes_inside_modal_body(client):
     _ensure_full_member_status()
     student = _make_member("instruction_modal_student")
-    instructor = _make_member("instruction_modal_instructor", instructor=True)
+    instructor = _make_member("instruction_modal_instructor", roles=["instructor"])
     lesson = TrainingLesson.objects.create(
         code="1a",
         title="Preflight",
@@ -670,7 +672,7 @@ def test_logbook_signature_renders_on_new_line_for_flight_and_ground(client):
         username="signature_instructor",
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
         email="signature_instructor@example.com",
         first_name="Brian",
         last_name="Clark",
@@ -759,7 +761,7 @@ def test_logbook_signature_without_lesson_codes_has_no_leading_line_break(client
         username="signature_no_codes_instructor",
         password="password",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
         email="signature_no_codes_instructor@example.com",
         first_name="Pat",
         last_name="Lee",
@@ -821,7 +823,7 @@ def test_member_can_export_own_logbook_foreflight_csv(client):
 @pytest.mark.django_db
 def test_instructor_can_export_student_logbook_foreflight_csv(client):
     _ensure_full_member_status()
-    instructor = _make_member("foreflight_export_instructor", instructor=True)
+    instructor = _make_member("foreflight_export_instructor", roles=["instructor"])
     student = _make_member("foreflight_export_student")
 
     client.force_login(instructor)
@@ -859,7 +861,9 @@ def test_foreflight_csv_uses_decimal_hours(client):
     pilot.save(update_fields=["private_glider_checkride_date"])
 
     instructor = _make_member(
-        "foreflight_decimal_hours_instructor", instructor=True, glider_rating="rated"
+        "foreflight_decimal_hours_instructor",
+        roles=["instructor"],
+        glider_rating="rated",
     )
     airfield = Airfield.objects.create(name="Decimal Hours Field", identifier="KDEC")
     glider = Glider.objects.create(
@@ -906,7 +910,7 @@ def test_foreflight_csv_shows_lesson_title_not_code(client):
     _ensure_full_member_status()
     pilot = _make_member("ff_title_student", glider_rating="rated")
     instructor = _make_member(
-        "ff_title_instructor", instructor=True, glider_rating="rated"
+        "ff_title_instructor", roles=["instructor"], glider_rating="rated"
     )
 
     lesson = TrainingLesson.objects.create(
@@ -1151,8 +1155,7 @@ def test_foreflight_csv_includes_required_import_preamble_row(client):
 def test_foreflight_csv_aggregates_tow_pilot_daily_summary_rows(client):
     _ensure_full_member_status()
     tow_pilot = _make_member("foreflight_towpilot", glider_rating="rated")
-    tow_pilot.towpilot = True
-    tow_pilot.save(update_fields=["towpilot"])
+    tow_pilot.set_role("towpilot", True)
 
     glider_pilot = _make_member("foreflight_glider_pilot")
     airfield = Airfield.objects.create(name="Tow Ops Field", identifier="KTOW")
@@ -1236,12 +1239,11 @@ def test_foreflight_csv_aggregates_tow_pilot_daily_summary_rows(client):
 def test_foreflight_csv_sorts_rows_by_date_across_events_and_tow_summaries(client):
     _ensure_full_member_status()
     bob = _make_member("foreflight_bob_mixed_dates", glider_rating="rated")
-    bob.towpilot = True
-    bob.save(update_fields=["towpilot"])
+    bob.set_role("towpilot", True)
 
     glider_pilot = _make_member("foreflight_bob_glider_pilot")
     instructor = _make_member(
-        "foreflight_bob_ground_instructor", instructor=True, glider_rating="rated"
+        "foreflight_bob_ground_instructor", roles=["instructor"], glider_rating="rated"
     )
     airfield = Airfield.objects.create(name="Mixed Date Field", identifier="KMDT")
     towplane = Towplane.objects.create(
@@ -1318,8 +1320,7 @@ def test_foreflight_csv_sorts_rows_by_date_across_events_and_tow_summaries(clien
 def test_foreflight_aircraft_rows_sanitize_formula_cells(client):
     _ensure_full_member_status()
     member = _make_member("foreflight_aircraft_sanitize", glider_rating="rated")
-    member.towpilot = True
-    member.save(update_fields=["towpilot"])
+    member.set_role("towpilot", True)
 
     other_pilot = _make_member("foreflight_aircraft_sanitize_other")
     airfield = Airfield.objects.create(name="CSV Safety Field", identifier="KCSV")
@@ -1390,7 +1391,7 @@ def test_progress_dashboard_pending_reports_include_flight_count(client):
     """Pending reports should show how many flights the instructor flew with each student."""
     _ensure_full_member_status()
     instructor = _make_member(
-        "flight_count_instructor", instructor=True, glider_rating="rated"
+        "flight_count_instructor", roles=["instructor"], glider_rating="rated"
     )
     student = _make_member("flight_count_student", glider_rating="student")
     airfield = Airfield.objects.create(name="Test Field", identifier="KTFD")
@@ -1443,7 +1444,7 @@ def test_progress_dashboard_ignores_null_pilot_flights(client):
     """Dashboard should ignore legacy flights with null pilot values."""
     _ensure_full_member_status()
     instructor = _make_member(
-        "null_pilot_instructor", instructor=True, glider_rating="rated"
+        "null_pilot_instructor", roles=["instructor"], glider_rating="rated"
     )
     student = _make_member("null_pilot_student", glider_rating="student")
     airfield = Airfield.objects.create(name="Null Pilot Field", identifier="KNPF")

@@ -32,9 +32,13 @@ class TowplaneRentalSettingTestCase(TestCase):
             last_name="User",
             membership_status="Full Member",
             email="test@example.com",
-            duty_officer=True,  # Required for duty form validation
-            instructor=True,  # May be useful for other tests
-            towpilot=True,  # May be useful for other tests
+            roles=[
+                "duty_officer",
+                "instructor",
+                "towpilot",
+            ],  # Required for duty form validation
+            # May be useful for other tests
+            # May be useful for other tests
         )
 
         # Create airfield, towplane, and logsheet

@@ -10,11 +10,28 @@ from django import template
 from django.utils.html import format_html_join
 from django.utils.safestring import mark_safe
 
+from members.roles import has_flag
 from members.utils.kiosk import is_kiosk_session as check_kiosk_session
 from members.utils.roles import get_member_role_metadata
 from siteconfig.models import get_member_profile_field_policy
 
 register = template.Library()
+
+
+@register.filter(name="has_role")
+def has_role_filter(user, role_key):
+    """``{% if user|has_role:"towpilot" %}``: holds the role and is eligible."""
+    from members.roles import has_role
+
+    return has_role(user, role_key)
+
+
+@register.filter(name="in_office")
+def in_office_filter(user, office):
+    """``{% if user|in_office:"treasurer" %}``: belongs to that office group."""
+    from members.office_roles import in_office
+
+    return in_office(user, office)
 
 
 @register.filter
@@ -155,7 +172,7 @@ def render_duties(member):
             or role["field"] in _ROLE_TITLE_SETTINGS
         ):
             continue
-        if getattr(member, role["field"], False):
+        if has_flag(member, role["field"]):
             duties.append(
                 (
                     role["badge_class"],
@@ -206,23 +223,23 @@ def pluck_ids(members):
 def member_roles(member):
     """Extract role information from a single member for search/filtering"""
     roles = []
-    if member.instructor:
+    if member.has_role("instructor"):
         roles.append("instructor")
-    if member.towpilot:
+    if member.has_role("towpilot"):
         roles.append("towpilot")
-    if member.duty_officer:
+    if member.has_role("duty_officer"):
         roles.append("duty_officer")
-    if member.assistant_duty_officer:
+    if member.has_role("assistant_duty_officer"):
         roles.append("assistant_duty_officer")
-    if member.director:
+    if member.in_office("director"):
         roles.append("director")
-    if member.member_manager:
+    if member.in_office("member_manager"):
         roles.append("member_manager")
-    if member.webmaster:
+    if member.in_office("webmaster"):
         roles.append("webmaster")
-    if member.treasurer:
+    if member.in_office("treasurer"):
         roles.append("treasurer")
-    if member.secretary:
+    if member.in_office("secretary"):
         roles.append("secretary")
     return " ".join(roles)
 

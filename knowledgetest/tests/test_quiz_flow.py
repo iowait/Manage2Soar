@@ -419,7 +419,7 @@ class WrittenTestDeleteTests(TestCase):
         self.student.save()
 
         self.instructor = User.objects.create_user(
-            username="instructor", password="pass", instructor=True
+            username="instructor", password="pass", roles=["instructor"]
         )
         self.instructor.membership_status = "Full Member"
         self.instructor.save()

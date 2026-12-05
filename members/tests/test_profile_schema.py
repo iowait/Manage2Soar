@@ -113,7 +113,7 @@ def test_member_manager_can_open_emergency_contact_inline_in_admin(
         username="contact_admin_manager",
         password="test-password",
         is_staff=True,
-        member_manager=True,
+        offices=["member_manager"],
         membership_status=status.name,
     )
     manager.groups.add(Group.objects.get(name="Member Managers"))

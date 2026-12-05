@@ -45,7 +45,6 @@ def test_calendar_day_modal_shows_dynamic_non_legacy_role_assignments(client):
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -93,7 +92,6 @@ def test_calendar_day_modal_dynamic_role_uses_legacy_terminology_label(client):
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
         towpilot_title="Tow Captain",
     )
     role_definition = DutyRoleDefinition.objects.create(
@@ -144,7 +142,6 @@ def test_calendar_month_table_shows_dynamic_role_badge(client):
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -190,7 +187,6 @@ def test_calendar_month_dynamic_roles_do_not_call_get_member_for_role_fallback(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -238,7 +234,6 @@ def test_calendar_month_dynamic_roles_do_not_call_get_role_label_per_key(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -284,7 +279,6 @@ def test_calendar_agenda_shows_dynamic_role_card(client):
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -330,7 +324,6 @@ def test_calendar_month_mapped_dynamic_tow_role_uses_display_name_and_tow_badge(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
         towpilot_title="Tow Captain",
     )
     role_definition = DutyRoleDefinition.objects.create(
@@ -380,7 +373,6 @@ def test_calendar_agenda_mapped_dynamic_tow_role_uses_display_name_and_tow_card(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
         towpilot_title="Tow Captain",
     )
     role_definition = DutyRoleDefinition.objects.create(
@@ -462,7 +454,6 @@ def test_dynamic_role_assignments_apply_presentation_for_mapped_legacy_roles(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -508,7 +499,6 @@ def test_calendar_day_modal_shows_dynamic_role_assignment_card_for_assigned_memb
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -555,7 +545,6 @@ def test_calendar_day_modal_mapped_dynamic_role_shows_coverage_link(client):
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
         towpilot_title="Tow Captain",
     )
     role_definition = DutyRoleDefinition.objects.create(
@@ -617,7 +606,6 @@ def test_calendar_day_modal_nonlegacy_dynamic_role_shows_dynamic_coverage_link(c
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     role_definition = DutyRoleDefinition.objects.create(
         site_configuration=site_config,

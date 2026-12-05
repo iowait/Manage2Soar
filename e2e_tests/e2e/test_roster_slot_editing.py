@@ -21,10 +21,10 @@ class TestRosterSlotEditing(DjangoPlaywrightTestCase):
         self.rostermeister = self.create_test_member(
             username="rostermeister",
             email="roster@example.com",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
+            offices=["rostermeister"],
             is_superuser=False,
-            rostermeister=True,  # Set boolean flag for rostermeister permission
+            # Set boolean flag for rostermeister permission
         )
         # Add to rostermeister group
         from django.contrib.auth.models import Group
@@ -36,32 +36,22 @@ class TestRosterSlotEditing(DjangoPlaywrightTestCase):
         self.member1 = self.create_test_member(
             username="pilot1",
             email="pilot1@example.com",
-            instructor=True,
-            towpilot=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "assistant_duty_officer"],
         )
         self.member2 = self.create_test_member(
             username="pilot2",
             email="pilot2@example.com",
-            instructor=True,
-            towpilot=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "assistant_duty_officer"],
         )
         self.member3 = self.create_test_member(
             username="pilot3",
             email="pilot3@example.com",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
         )
         self.member4 = self.create_test_member(
             username="pilot4",
             email="pilot4@example.com",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
         )
 
         # Create duty preferences for members (100% for all roles to ensure eligibility)

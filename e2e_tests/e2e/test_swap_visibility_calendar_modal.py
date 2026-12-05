@@ -29,13 +29,13 @@ class TestSwapVisibilityCalendarModal(DjangoPlaywrightTestCase):
             username="swap_marker_requester",
             email="swap_marker_requester@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
         viewer = self.create_test_member(
             username="swap_marker_viewer",
             email="swap_marker_viewer@example.com",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
 
         duty_date = date.today() + timedelta(days=10)

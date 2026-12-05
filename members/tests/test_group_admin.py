@@ -102,7 +102,7 @@ def test_membership_application_admin_permissions(
         "membership_status": "Full Member",
     }
     if role in {"director", "member_manager", "webmaster"}:
-        options[role] = True
+        options["offices"] = [role]
     elif role == "superuser":
         options["is_superuser"] = True
 
@@ -529,7 +529,7 @@ def test_active_member_manager_form_cannot_edit_account_privileges(db):
     changed = form.save(commit=False)
     assert changed.is_superuser is False
     assert changed.is_staff is False
-    assert changed.webmaster is False
+    assert changed.in_office("webmaster") is False
 
 
 @pytest.mark.django_db
@@ -572,7 +572,7 @@ def test_member_admin_permission_summary_shows_every_group_source(superuser):
 def test_member_admin_roles_panel_assigns_and_removes_roles(superuser):
     from members.models import Role, RoleAssignment, RoleAssignmentEvent
 
-    member = Member.objects.create_user(username="admin-role-panel", towpilot=True)
+    member = Member.objects.create_user(username="admin-role-panel", roles=["towpilot"])
     request = RequestFactory().post("/admin/")
     request.user = superuser
     member_admin = MemberAdmin(Member, admin.site)

@@ -79,7 +79,7 @@ def _url(assignment_id, role):
 def test_get_shows_confirmation_page(client, django_user_model):
     """Qualified member sees the confirmation page on GET."""
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -93,12 +93,14 @@ def test_get_shows_confirmation_page(client, django_user_model):
 def test_get_redirects_if_role_already_filled(client, django_user_model):
     """If the role is already occupied the GET path redirects gracefully."""
     _make_config()
-    filler = _make_user(django_user_model, username="filler", instructor=True)
+    filler = _make_user(django_user_model, username="filler", roles=["instructor"])
     assignment = _future_assignment()
     assignment.instructor = filler
     assignment.save(update_fields=["instructor"])
 
-    volunteer = _make_user(django_user_model, username="volunteer", instructor=True)
+    volunteer = _make_user(
+        django_user_model, username="volunteer", roles=["instructor"]
+    )
     client.force_login(volunteer)
     response = client.get(_url(assignment.id, "instructor"))
 
@@ -109,7 +111,7 @@ def test_get_redirects_if_role_already_filled(client, django_user_model):
 def test_get_redirects_for_unknown_role(client, django_user_model):
     """An unrecognised role slug redirects without error."""
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -122,7 +124,7 @@ def test_get_redirects_for_unknown_role(client, django_user_model):
 def test_unknown_role_redirects_to_next_param(client, django_user_model):
     """An invalid role preserves the day context supplied by the modal."""
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
     day_url = _day_detail_url(assignment)
 
@@ -137,7 +139,7 @@ def test_unknown_role_redirects_to_next_param(client, django_user_model):
 def test_get_redirects_for_unqualified_member(client, django_user_model):
     """A member without the relevant qualification is redirected."""
     _make_config()
-    user = _make_user(django_user_model, instructor=False)
+    user = _make_user(django_user_model)
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -150,7 +152,7 @@ def test_get_redirects_for_unqualified_member(client, django_user_model):
 def test_get_redirects_for_past_day(client, django_user_model):
     """Volunteering on a past day is rejected."""
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     past_date = date.today() - timedelta(days=1)
     assignment, _ = DutyAssignment.objects.get_or_create(date=past_date)
 
@@ -181,8 +183,7 @@ def test_post_assigns_role_for_all_five_roles(
 ):
     """A qualified member is assigned to each fillable role via POST."""
     _make_config()
-    kwargs = {qual_attr: True}
-    user = _make_user(django_user_model, username=f"vol_{role}", **kwargs)
+    user = _make_user(django_user_model, username=f"vol_{role}", roles=[qual_attr])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -208,8 +209,8 @@ def test_post_race_condition_guard(client, django_user_model):
     an informational message and leaves the original assignee untouched.
     """
     _make_config()
-    first = _make_user(django_user_model, username="first", instructor=True)
-    second = _make_user(django_user_model, username="second", instructor=True)
+    first = _make_user(django_user_model, username="first", roles=["instructor"])
+    second = _make_user(django_user_model, username="second", roles=["instructor"])
     assignment = _future_assignment()
 
     # Fill the slot in the DB before `second` submits their POST.
@@ -229,7 +230,7 @@ def test_post_race_condition_guard(client, django_user_model):
 def test_post_rejected_for_unqualified_member(client, django_user_model):
     """POST is rejected for a member who lacks qualification."""
     _make_config()
-    user = _make_user(django_user_model, instructor=False)
+    user = _make_user(django_user_model)
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -248,7 +249,7 @@ def test_post_assigns_when_flag_off_but_qualified(client, django_user_model):
     controls pre-scheduling, not whether self-volunteering is permitted.
     """
     _make_config(schedule_instructors=False)
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -263,7 +264,7 @@ def test_post_assigns_when_flag_off_but_qualified(client, django_user_model):
 def test_get_shows_confirm_when_flag_off(client, django_user_model):
     """Issue #1120: qualified member sees the confirm page when flag is off."""
     _make_config(schedule_tow_pilots=False)
-    user = _make_user(django_user_model, towpilot=True)
+    user = _make_user(django_user_model, roles=["towpilot"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -277,7 +278,7 @@ def test_get_shows_confirm_when_flag_off(client, django_user_model):
 def test_post_rejects_unqualified_when_flag_off(client, django_user_model):
     """Issue #1120: unqualified member is still rejected when flag is off."""
     _make_config(schedule_tow_pilots=False)
-    user = _make_user(django_user_model, towpilot=False)
+    user = _make_user(django_user_model)
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -292,8 +293,8 @@ def test_post_rejects_unqualified_when_flag_off(client, django_user_model):
 def test_concurrent_claim_flag_off(client, django_user_model):
     """Issue #1120: concurrent volunteer race guard works with flag off."""
     _make_config(schedule_instructors=False)
-    first = _make_user(django_user_model, username="first", instructor=True)
-    second = _make_user(django_user_model, username="second", instructor=True)
+    first = _make_user(django_user_model, username="first", roles=["instructor"])
+    second = _make_user(django_user_model, username="second", roles=["instructor"])
     assignment = _future_assignment()
 
     # First claims the slot
@@ -317,7 +318,7 @@ def test_holes_visible_in_modal_when_flag_off(client, django_user_model):
     day-detail context even when the club's schedule_tow_pilots flag is off.
     """
     _make_config(schedule_tow_pilots=False)
-    user = _make_user(django_user_model, towpilot=True)
+    user = _make_user(django_user_model, roles=["towpilot"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -350,7 +351,7 @@ def test_post_instructor_rejected_when_user_is_towpilot_flag_off(
     instructor slot (and vice versa), even with the schedule flags OFF.
     """
     _make_config(schedule_instructors=False, schedule_tow_pilots=False)
-    user = _make_user(django_user_model, instructor=True, towpilot=True)
+    user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     # User is already the tow pilot.
     assignment.tow_pilot = user
@@ -375,7 +376,7 @@ def test_post_towpilot_rejected_when_user_is_instructor_flag_off(
     cannot claim the tow_pilot slot, even with the schedule flags OFF.
     """
     _make_config(schedule_instructors=False, schedule_tow_pilots=False)
-    user = _make_user(django_user_model, instructor=True, towpilot=True)
+    user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     # User is already the instructor.
     assignment.instructor = user
@@ -397,7 +398,7 @@ def test_modal_hides_conflicting_instructor_hole_flag_off(client, django_user_mo
     instructor hole in volunteerable_holes (it is hidden to avoid a conflict).
     """
     _make_config(schedule_instructors=False, schedule_tow_pilots=False)
-    user = _make_user(django_user_model, instructor=True, towpilot=True)
+    user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     assignment.tow_pilot = user
     assignment.save(update_fields=["tow_pilot"])
@@ -427,7 +428,7 @@ def test_modal_hides_conflicting_towpilot_hole_flag_off(client, django_user_mode
     the tow_pilot hole in volunteerable_holes.
     """
     _make_config(schedule_instructors=False, schedule_tow_pilots=False)
-    user = _make_user(django_user_model, instructor=True, towpilot=True)
+    user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     assignment.instructor = user
     assignment.save(update_fields=["instructor"])
@@ -478,7 +479,7 @@ def test_scheduled_holes_visible_to_non_qualified_user(client, django_user_model
     """
     _make_config()
     # User has NO instructor qualification
-    user = _make_user(django_user_model, username="non_qual", instructor=False)
+    user = _make_user(django_user_model, username="non_qual")
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -506,7 +507,7 @@ def test_volunteerable_holes_visible_to_qualified_user(client, django_user_model
     A qualified instructor should see instructor in volunteerable_holes.
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -533,7 +534,7 @@ def test_commercial_hole_requires_commercial_rating(client, django_user_model):
         django_user_model,
         username="commercial_pilot_user",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -569,7 +570,7 @@ def test_commercial_post_rejected_when_rides_disabled(client, django_user_model)
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -590,7 +591,7 @@ def test_commercial_post_rejected_when_scheduling_disabled(client, django_user_m
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -611,7 +612,7 @@ def test_commercial_post_rejected_when_both_flags_off(client, django_user_model)
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -632,7 +633,7 @@ def test_commercial_get_confirms_when_both_flags_on(client, django_user_model):
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -652,7 +653,7 @@ def test_commercial_post_assigns_when_both_flags_on(client, django_user_model):
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -673,7 +674,7 @@ def test_commercial_hole_absent_from_modal_when_flags_off(client, django_user_mo
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -702,7 +703,7 @@ def test_commercial_hole_present_in_modal_when_both_flags_on(client, django_user
         django_user_model,
         username="cp",
         glider_rating="commercial",
-        commercial_pilot=True,
+        roles=["commercial_pilot"],
     )
     assignment = _future_assignment()
 
@@ -726,7 +727,7 @@ def test_commercial_hole_present_in_modal_when_both_flags_on(client, django_user
 def test_no_volunteerable_holes_when_roles_filled(client, django_user_model):
     """volunteerable_holes is empty when all roles are already assigned."""
     _make_config()
-    instructor = _make_user(django_user_model, username="instr", instructor=True)
+    instructor = _make_user(django_user_model, username="instr", roles=["instructor"])
     assignment = _future_assignment()
     assignment.instructor = instructor
     assignment.save(update_fields=["instructor"])
@@ -762,7 +763,7 @@ def test_post_fires_notify_ops_status_for_adhoc_day(client, django_user_model):
     from unittest.mock import patch
 
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     future = date.today() + timedelta(days=7)
     assignment, _ = DutyAssignment.objects.update_or_create(
         date=future,
@@ -788,8 +789,10 @@ def test_post_does_not_fire_notify_when_concurrent_fill(client, django_user_mode
     from unittest.mock import patch
 
     _make_config()
-    first = _make_user(django_user_model, username="first_instr", instructor=True)
-    second = _make_user(django_user_model, username="second_instr", instructor=True)
+    first = _make_user(django_user_model, username="first_instr", roles=["instructor"])
+    second = _make_user(
+        django_user_model, username="second_instr", roles=["instructor"]
+    )
     future = date.today() + timedelta(days=7)
     assignment, _ = DutyAssignment.objects.update_or_create(
         date=future,
@@ -831,7 +834,7 @@ def test_post_redirects_to_next_param_when_same_host(client, django_user_model):
     they were viewing (passed via ``next``), not the current-month calendar.
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
     day_url = _day_detail_url(assignment)
 
@@ -849,7 +852,7 @@ def test_post_redirects_to_day_detail_when_no_next(client, django_user_model):
     duty day detail page for that assignment's date, not the calendar month.
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -866,7 +869,7 @@ def test_post_rejects_external_next_param(client, django_user_model):
     guard); the member is sent to the day detail page instead.
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -886,8 +889,8 @@ def test_post_race_guard_redirects_to_next(client, django_user_model):
     member still lands on the day they were viewing.
     """
     _make_config()
-    first = _make_user(django_user_model, username="first", instructor=True)
-    second = _make_user(django_user_model, username="second", instructor=True)
+    first = _make_user(django_user_model, username="first", roles=["instructor"])
+    second = _make_user(django_user_model, username="second", roles=["instructor"])
     assignment = _future_assignment()
     assignment.instructor = first
     assignment.save(update_fields=["instructor"])
@@ -909,7 +912,7 @@ def test_get_confirmation_context_includes_back_url(client, django_user_model):
     member to the page they came from (Issue #1053).
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
     day_url = _day_detail_url(assignment)
 
@@ -929,7 +932,7 @@ def test_get_confirmation_back_url_fallback_without_next(client, django_user_mod
     the duty day detail page for the assignment's date.
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
 
     client.force_login(user)
@@ -947,7 +950,7 @@ def test_calendar_day_modal_volunteer_link_passes_next(client, django_user_model
     flow (confirm -> assign) returns the member to the day they were viewing.
     """
     _make_config()
-    user = _make_user(django_user_model, instructor=True)
+    user = _make_user(django_user_model, roles=["instructor"])
     assignment = _future_assignment()
     day_url = _day_detail_url(assignment)
 

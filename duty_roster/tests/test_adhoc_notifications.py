@@ -79,7 +79,7 @@ class TestNotifyOpsStatusRecipients(TestCase):
             email="tow@example.com",
             password="x",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
         )
         self.assignment.tow_pilot = tow
         self.assignment.save()

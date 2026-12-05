@@ -1,5 +1,7 @@
 """Authorization boundaries for logsheet financial actions."""
 
+from members.office_roles import in_office
+
 FINANCE_PERMISSION = "logsheet.can_manage_logsheet_finances"
 FINANCE_EXPORT_PERMISSION = "logsheet.can_export_logsheet_finances"
 STATS_DUMP_EXPORT_PERMISSION = "logsheet.can_export_stats_dump"
@@ -16,7 +18,7 @@ def has_logsheet_finance_access(user, *, export=False):
         return True
     return bool(
         user.has_perm(FINANCE_EXPORT_PERMISSION if export else FINANCE_PERMISSION)
-        or getattr(user, "treasurer", False)
+        or in_office(user, "treasurer")
     )
 
 

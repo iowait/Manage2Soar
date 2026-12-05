@@ -47,7 +47,7 @@ class TestTrainingGridMultipleInstructors(TestCase):
             last_name="Serrano",
             email="manny@example.com",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
         cls.instructor2 = Member.objects.create(
             username="instructor2",
@@ -55,7 +55,7 @@ class TestTrainingGridMultipleInstructors(TestCase):
             last_name="Decker",
             email="rufus@example.com",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
         )
 
         # Create test glider

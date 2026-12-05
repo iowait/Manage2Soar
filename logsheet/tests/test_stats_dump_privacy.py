@@ -40,7 +40,9 @@ def stats_export_permission():
 @pytest.fixture
 def export():
     owner = Member.objects.create_user(
-        username="stats-owner", membership_status="Full Member", stats_monger=True
+        username="stats-owner",
+        membership_status="Full Member",
+        offices=["stats_monger"],
     )
     # The download view gates on the registered capability. The stats_monger
     # flag (Stats Mongers membership) carries it; the direct grant keeps the
@@ -73,7 +75,9 @@ def test_download_permissions_and_cache_headers(client, export, identity):
             membership_status=(
                 "Inactive" if identity in ("inactive", "superuser") else "Full Member"
             ),
-            stats_monger=identity in ("other-owner", "inactive"),
+            offices=(
+                ["stats_monger"] if identity in ("other-owner", "inactive") else []
+            ),
             is_superuser=identity == "superuser",
         )
         if identity in ("non-stats", "inactive"):
@@ -123,7 +127,7 @@ def test_download_rechecks_revoked_permission(client, export, revoke):
         owner.user_permissions.clear()
         # The stats_monger flag is Stats Mongers group membership, which
         # also carries the capability; clearing it removes that grant.
-        owner.stats_monger = False
+        owner.set_office("stats_monger", False)
         owner.save()
     elif revoke == "membership_status":
         Member.objects.filter(pk=owner_pk).update(membership_status="Inactive")

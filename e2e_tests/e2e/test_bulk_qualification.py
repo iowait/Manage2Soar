@@ -39,7 +39,7 @@ class TestBulkQualificationE2E(DjangoPlaywrightTestCase):
             username="instructor",
             first_name="Test",
             last_name="Instructor",
-            instructor=True,
+            roles=["instructor"],
         )
         # Create some regular members to appear in the checklist
         self.member1 = self.create_test_member(

@@ -31,10 +31,7 @@ def full_member():
         email="member1@example.com",
         password="password",
         membership_status="Full Member",
-        instructor=True,
-        towpilot=True,
-        duty_officer=True,
-        assistant_duty_officer=True,
+        roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
         glider_rating="commercial",
     )
 
@@ -57,7 +54,6 @@ def test_get_enabled_roles_returns_empty_when_all_legacy_schedule_flags_disabled
 
 @pytest.mark.django_db
 def test_dynamic_role_labels_use_site_terminology_for_legacy_mapping(site_config):
-    site_config.enable_dynamic_duty_roles = True
     site_config.towpilot_title = "Tug Driver"
     site_config.save()
 
@@ -78,7 +74,6 @@ def test_dynamic_role_labels_use_site_terminology_for_legacy_mapping(site_config
 
 @pytest.mark.django_db
 def test_get_role_label_ignores_inactive_dynamic_role(site_config):
-    site_config.enable_dynamic_duty_roles = True
     site_config.save()
 
     DutyRoleDefinition.objects.create(
@@ -95,7 +90,6 @@ def test_get_role_label_ignores_inactive_dynamic_role(site_config):
 
 
 def _position(site_config, key, role=None, **extra):
-    site_config.enable_dynamic_duty_roles = True
     site_config.save()
     return DutyRoleDefinition.objects.create(
         site_configuration=site_config,
@@ -136,8 +130,7 @@ def test_position_linked_to_builtin_role(site_config, full_member):
 
     assert service.is_member_eligible(full_member, "am_instructor") is True
 
-    full_member.instructor = False
-    full_member.save(update_fields=["instructor"])
+    full_member.set_role("instructor", False)
 
     assert service.is_member_eligible(full_member, "am_instructor") is False
 

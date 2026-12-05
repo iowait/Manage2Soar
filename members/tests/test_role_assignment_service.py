@@ -190,7 +190,7 @@ def test_revoking_a_real_source_leaves_unrelated_groups_untouched(member, group)
 
 @pytest.mark.django_db
 def test_legacy_sync_group_write_does_not_warn(member, caplog):
-    member.instructor = True
+    member.set_role("instructor", True)
     member.save()
     caplog.set_level(logging.WARNING, logger="members.signals")
 

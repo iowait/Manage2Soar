@@ -31,7 +31,7 @@ class ParentChainAccessControlTests(TestCase):
             first_name="Test",
             last_name="Director",
             membership_status="Full Member",
-            director=True,
+            offices=["director"],
         )
 
         # Private parent (directors only)

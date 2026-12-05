@@ -103,7 +103,7 @@ def member_instructor(db):
         first_name="Instructor",
         last_name="Smith",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     return user
 
@@ -118,7 +118,7 @@ def member_instructor2(db):
         first_name="Second",
         last_name="Instructor",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
     return user
 
@@ -133,7 +133,7 @@ def member_towpilot(db):
         first_name="Towpilot",
         last_name="Jones",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
     return user
 
@@ -148,7 +148,7 @@ def member_towpilot2(db):
         first_name="Second",
         last_name="Towpilot",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
     return user
 
@@ -163,8 +163,7 @@ def member_instructor_towpilot(db):
         first_name="Multi",
         last_name="Role",
         membership_status="Full Member",
-        instructor=True,
-        towpilot=True,
+        roles=["instructor", "towpilot"],
     )
     return user
 
@@ -179,8 +178,7 @@ def member_duty_officer(db):
         first_name="Duty",
         last_name="Officer",
         membership_status="Full Member",
-        duty_officer=True,
-        assistant_duty_officer=True,
+        roles=["duty_officer", "assistant_duty_officer"],
     )
     return user
 
@@ -195,8 +193,7 @@ def member_duty_officer_instructor(db):
         first_name="DutyOfficer",
         last_name="Instructor",
         membership_status="Full Member",
-        duty_officer=True,
-        instructor=True,
+        roles=["duty_officer", "instructor"],
     )
     return user
 
@@ -211,7 +208,6 @@ def member_duty_officer_towpilot(db):
         first_name="DutyOfficer",
         last_name="Towpilot",
         membership_status="Full Member",
-        duty_officer=True,
-        towpilot=True,
+        roles=["duty_officer", "towpilot"],
     )
     return user

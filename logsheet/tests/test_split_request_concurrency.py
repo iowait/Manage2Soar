@@ -49,7 +49,7 @@ def test_split_approval_and_period_close_at_once_do_not_deadlock(monkeypatch):
     )
     treasurer = Member.objects.create_user(
         username="pc-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Full Member",
     )

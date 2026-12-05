@@ -17,10 +17,11 @@ from duty_roster.models import (
     MemberBlackout,
 )
 from duty_roster.operational_calendar import get_operational_weekend
+from duty_roster.utils.positions import roster_positions_enabled
 from duty_roster.utils.role_resolution import RoleResolutionService
-from duty_roster.utils.roles import member_has_role
 from members.constants.membership import DEFAULT_ROLES, ROLE_FIELD_MAP
 from members.models import Member
+from members.roles import has_role
 from siteconfig.models import SiteConfiguration
 
 logger = logging.getLogger("duty_roster.generator")
@@ -43,7 +44,7 @@ PERCENT_FIELDS = {
 
 
 def _member_has_role(member: Member, role: str) -> bool:
-    return member_has_role(member, role)
+    return has_role(member, role)
 
 
 # Cache for operational season boundaries
@@ -425,8 +426,8 @@ def diagnose_empty_slot(
 
     for m in members:
         # Check if member has the role flag
-        has_role = _member_has_role(m, role)
-        if not has_role:
+        holds_role = _member_has_role(m, role)
+        if not holds_role:
             continue
 
         total_with_role += 1
@@ -626,7 +627,7 @@ def _generate_roster_legacy(
     role_eligible_member_ids = {}
     active_members_qs = Member.objects.filter(is_active=True)
 
-    if site_config and site_config.enable_dynamic_duty_roles:
+    if roster_positions_enabled(site_config):
         role_defs_by_key = {
             role_def.key: role_def
             for role_def in DutyRoleDefinition.objects.filter(

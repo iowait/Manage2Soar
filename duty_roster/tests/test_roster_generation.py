@@ -36,7 +36,7 @@ class TestRosterGenerationDefaults:
             email="nopref@test.com",
             first_name="No",
             last_name="Pref",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today() - timedelta(days=365),
@@ -66,7 +66,7 @@ class TestRosterGenerationDefaults:
             email="blackout@test.com",
             first_name="Black",
             last_name="Out",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
 
@@ -96,7 +96,6 @@ class TestRosterGenerationDefaults:
             club_name="Test Club",
             domain_name="example.org",
             club_abbreviation="TC",
-            enable_dynamic_duty_roles=True,
             use_ortools_scheduler=False,
         )
         DutyRoleDefinition.objects.create(
@@ -114,7 +113,7 @@ class TestRosterGenerationDefaults:
             email="dynamic_legacy_tow@test.com",
             first_name="Dynamic",
             last_name="LegacyTow",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today() - timedelta(days=365),
@@ -141,7 +140,6 @@ class TestRosterGenerationDefaults:
             club_name="Test Club",
             domain_name="example.org",
             club_abbreviation="TC",
-            enable_dynamic_duty_roles=True,
             use_ortools_scheduler=False,
         )
         DutyRoleDefinition.objects.create(
@@ -159,8 +157,7 @@ class TestRosterGenerationDefaults:
             email="dynamic_subset_zero_pref@test.com",
             first_name="Subset",
             last_name="ZeroPref",
-            towpilot=True,
-            instructor=True,
+            roles=["towpilot", "instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today() - timedelta(days=365),
@@ -191,7 +188,7 @@ class TestRoleScarcity:
             email="inst1@test.com",
             first_name="I",
             last_name="One",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         Member.objects.create(
@@ -199,7 +196,7 @@ class TestRoleScarcity:
             email="inst2@test.com",
             first_name="I",
             last_name="Two",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         Member.objects.create(
@@ -207,7 +204,7 @@ class TestRoleScarcity:
             email="tow1@test.com",
             first_name="T",
             last_name="One",
-            towpilot=True,
+            roles=["towpilot"],
             membership_status="Full Member",
         )
 
@@ -248,7 +245,7 @@ class TestDiagnostics:
             email="diag@test.com",
             first_name="Diag",
             last_name="Test",
-            duty_officer=True,
+            roles=["duty_officer"],
             membership_status="Full Member",
         )
 
@@ -285,7 +282,7 @@ class TestDiagnostics:
             email="repeat@test.com",
             first_name="Repeat",
             last_name="Test",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
 
@@ -325,8 +322,7 @@ class TestRosterGeneration:
             email="gen@test.com",
             first_name="Gen",
             last_name="Test",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
             is_active=True,
         )
 
@@ -353,7 +349,7 @@ class TestFractionalRangeCapParity:
             email="fractional_target@test.com",
             first_name="Fractional",
             last_name="Target",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -366,7 +362,7 @@ class TestFractionalRangeCapParity:
                 email=f"fractional_other_{i}@test.com",
                 first_name="Other",
                 last_name=f"Member{i}",
-                instructor=True,
+                roles=["instructor"],
                 is_active=True,
                 membership_status="Full Member",
                 joined_club=date.today(),
@@ -420,7 +416,7 @@ class TestFractionalRangeCapParity:
             email="nopref_primary@test.com",
             first_name="NoPref",
             last_name="Primary",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -430,7 +426,7 @@ class TestFractionalRangeCapParity:
             email="nopref_secondary@test.com",
             first_name="NoPref",
             last_name="Secondary",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),

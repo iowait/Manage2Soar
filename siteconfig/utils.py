@@ -54,7 +54,9 @@ def get_role_title(role):
         return mapping[role]
 
     # For dynamic roles, resolve display name from role registry when enabled.
-    if config.enable_dynamic_duty_roles:
+    from duty_roster.utils.positions import roster_positions_enabled
+
+    if roster_positions_enabled(config):
         from duty_roster.models import DutyRoleDefinition
 
         role_def = DutyRoleDefinition.objects.filter(

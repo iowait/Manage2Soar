@@ -79,7 +79,7 @@ class ORToolsSchedulerBasicTests(TestCase):
             first_name="Alice",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -89,7 +89,7 @@ class ORToolsSchedulerBasicTests(TestCase):
             first_name="Bob",
             last_name="Towpilot",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
 
@@ -99,7 +99,7 @@ class ORToolsSchedulerBasicTests(TestCase):
             first_name="Carol",
             last_name="DutyOfficer",
             membership_status="Full Member",
-            duty_officer=True,
+            roles=["duty_officer"],
             is_active=True,
         )
 
@@ -109,7 +109,7 @@ class ORToolsSchedulerBasicTests(TestCase):
             first_name="Dave",
             last_name="AssistantDO",
             membership_status="Full Member",
-            assistant_duty_officer=True,
+            roles=["assistant_duty_officer"],
             is_active=True,
         )
 
@@ -120,10 +120,7 @@ class ORToolsSchedulerBasicTests(TestCase):
             first_name="Eve",
             last_name="MultiRole",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
             is_active=True,
         )
 
@@ -209,8 +206,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="One",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
             is_active=True,
         )
 
@@ -220,8 +216,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="Two",
             membership_status="Full Member",
-            instructor=True,
-            duty_officer=True,
+            roles=["instructor", "duty_officer"],
             is_active=True,
         )
 
@@ -231,8 +226,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="Three",
             membership_status="Full Member",
-            towpilot=True,
-            assistant_duty_officer=True,
+            roles=["towpilot", "assistant_duty_officer"],
             is_active=True,
         )
 
@@ -246,8 +240,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="Four",
             membership_status="Full Member",
-            instructor=True,
-            duty_officer=True,
+            roles=["instructor", "duty_officer"],
             is_active=True,
         )
 
@@ -257,8 +250,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="Five",
             membership_status="Full Member",
-            towpilot=True,
-            assistant_duty_officer=True,
+            roles=["towpilot", "assistant_duty_officer"],
             is_active=True,
         )
 
@@ -680,7 +672,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="NoPref",
             last_name="Instructor",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -767,7 +759,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
                 first_name=f"Fair{idx}",
                 last_name="Member",
                 membership_status="Full Member",
-                instructor=True,
+                roles=["instructor"],
                 is_active=True,
             )
             members.append(member)
@@ -842,8 +834,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Dual",
             last_name="Split",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
+            roles=["instructor", "towpilot"],
             is_active=True,
         )
         dual_pref = DutyPreference.objects.create(member=dual_member)
@@ -860,7 +851,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Instructor",
             last_name="Only",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
         DutyPreference.objects.create(
@@ -877,7 +868,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Tow",
             last_name="Only",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
         DutyPreference.objects.create(
@@ -1157,7 +1148,7 @@ class ORToolsSoftConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="One",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -1167,7 +1158,7 @@ class ORToolsSoftConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="Two",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -1230,7 +1221,7 @@ class ORToolsSoftConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Instructor",
             last_name="Two",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -1240,7 +1231,7 @@ class ORToolsSoftConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Tow",
             last_name="Pilot1",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
 
@@ -1250,7 +1241,7 @@ class ORToolsSoftConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Tow",
             last_name="Pilot2",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
 
@@ -1361,7 +1352,7 @@ class ORToolsSoftConstraintsTests(ORToolsSchedulerTestBase):
             first_name="Member",
             last_name="Three",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -1468,7 +1459,7 @@ class ORToolsEdgeCasesTests(TestCase):
             first_name="Member",
             last_name="One",
             membership_status="Full Member",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
         )
 
@@ -1569,10 +1560,16 @@ class ORToolsIntegrationTests(TestCase):
                 first_name=f"Member{i}",
                 last_name="Test",
                 membership_status="Full Member",
-                instructor=(i % 3 == 0),  # Every 3rd member
-                towpilot=(i % 2 == 0),  # Every 2nd member
-                duty_officer=(i % 4 == 0),  # Every 4th member
-                assistant_duty_officer=True,  # All members
+                roles=[
+                    role
+                    for role, held in (
+                        ("instructor", i % 3 == 0),  # Every 3rd member
+                        ("towpilot", i % 2 == 0),  # Every 2nd member
+                        ("duty_officer", i % 4 == 0),  # Every 4th member
+                        ("assistant_duty_officer", True),  # All members
+                    )
+                    if held
+                ],
                 is_active=True,
             )
             self.members.append(member)
@@ -1580,9 +1577,9 @@ class ORToolsIntegrationTests(TestCase):
             # Create preferences with varying percentages
             DutyPreference.objects.create(
                 member=member,
-                instructor_percent=100 if member.instructor else 0,
-                towpilot_percent=100 if member.towpilot else 0,
-                duty_officer_percent=100 if member.duty_officer else 0,
+                instructor_percent=100 if member.has_role("instructor") else 0,
+                towpilot_percent=100 if member.has_role("towpilot") else 0,
+                duty_officer_percent=100 if member.has_role("duty_officer") else 0,
                 ado_percent=100,
                 max_assignments_per_month=8,
                 last_duty_date=date(2026, 1, 1) + timedelta(days=i * 7),
@@ -1641,10 +1638,7 @@ class ORToolsRegressionTests(TestCase):
             first_name="Alice",
             last_name="Test",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
             is_active=True,
         )
 
@@ -1654,10 +1648,7 @@ class ORToolsRegressionTests(TestCase):
             first_name="Bob",
             last_name="Test",
             membership_status="Full Member",
-            instructor=True,
-            towpilot=True,
-            duty_officer=True,
-            assistant_duty_officer=True,
+            roles=["instructor", "towpilot", "duty_officer", "assistant_duty_officer"],
             is_active=True,
         )
 
@@ -1704,7 +1695,6 @@ class ORToolsDynamicRoleSupportTests(TestCase):
             club_name="Test Soaring Club",
             domain_name="test.example.com",
             club_abbreviation="TSC",
-            enable_dynamic_duty_roles=True,
             use_ortools_scheduler=True,
         )
 
@@ -1724,7 +1714,7 @@ class ORToolsDynamicRoleSupportTests(TestCase):
             first_name="Dynamic",
             last_name="TowOne",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
         self.member2 = Member.objects.create(
@@ -1733,7 +1723,7 @@ class ORToolsDynamicRoleSupportTests(TestCase):
             first_name="Dynamic",
             last_name="TowTwo",
             membership_status="Full Member",
-            towpilot=True,
+            roles=["towpilot"],
             is_active=True,
         )
 
@@ -1776,8 +1766,7 @@ class ORToolsDynamicRoleSupportTests(TestCase):
             first_name="Dynamic",
             last_name="TowInstructor",
             membership_status="Full Member",
-            towpilot=True,
-            instructor=True,
+            roles=["towpilot", "instructor"],
             is_active=True,
         )
         pref = DutyPreference.objects.create(

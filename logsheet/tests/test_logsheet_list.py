@@ -140,7 +140,7 @@ def test_can_issue_ticket_context_allows_superuser_with_non_active_membership(
         membership_status="Inactive",
         is_superuser=True,
         is_staff=True,
-        treasurer=True,
+        offices=["treasurer"],
     )
 
     client.force_login(super_treasurer)

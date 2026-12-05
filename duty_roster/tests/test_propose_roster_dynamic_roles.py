@@ -24,7 +24,7 @@ def rostermeister():
         membership_status="Full Member",
         joined_club=date.today(),
     )
-    user.rostermeister = True
+    user.set_office("rostermeister", True)
     user.save()
     return user
 
@@ -40,7 +40,7 @@ def helper_member():
         is_active=True,
         membership_status="Full Member",
         joined_club=date.today(),
-        instructor=True,
+        roles=["instructor"],
     )
 
 
@@ -52,7 +52,6 @@ def test_propose_roster_uses_dynamic_role_keys_when_feature_enabled(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     DutyRoleDefinition.objects.create(
         site_configuration=config,
@@ -82,7 +81,6 @@ def test_propose_roster_uses_dynamic_display_names_for_dynamic_keys(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
         towpilot_title="Tow Pilot",
     )
     DutyRoleDefinition.objects.create(
@@ -121,7 +119,6 @@ def test_propose_roster_legacy_role_discovery_unchanged_when_dynamic_disabled(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=False,
         schedule_instructors=True,
         schedule_tow_pilots=False,
         schedule_duty_officers=False,
@@ -149,7 +146,6 @@ def test_publish_warns_and_skips_unmappable_dynamic_roles(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     DutyRoleDefinition.objects.create(
         site_configuration=config,
@@ -220,7 +216,6 @@ def test_publish_dual_writes_legacy_and_normalized_rows(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=False,
         schedule_instructors=True,
     )
 
@@ -282,7 +277,6 @@ def test_publish_dynamic_role_with_legacy_mapping_writes_both_paths(
         club_name="Test Club",
         domain_name="example.org",
         club_abbreviation="TC",
-        enable_dynamic_duty_roles=True,
     )
     DutyRoleDefinition.objects.create(
         site_configuration=config,

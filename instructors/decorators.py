@@ -114,7 +114,7 @@ def ground_instruction_required(view_func):
 # - the member matching member_id URL arg
 # - any instructor (or superuser)
 # Ensures authenticated, valid membership, then
-# checks user == member or user.instructor.
+# checks user == member or an eligible Instructor role holder.
 # Redirects unauthenticated to login;
 # renders 403.html for forbidden access.
 #

@@ -8,6 +8,8 @@ from datetime import date
 
 from django.core.cache import cache
 
+from members.roles import has_role
+
 # Cache timeout in seconds (5 minutes)
 INSTRUCTOR_PENDING_CACHE_TIMEOUT = 300
 
@@ -83,7 +85,7 @@ def instructor_pending_requests(request):
         return {"instructor_pending_count": 0}
 
     # Check if user is an instructor
-    if not getattr(request.user, "instructor", False):
+    if not has_role(request.user, "instructor"):
         return {"instructor_pending_count": 0}
 
     pending_count = get_instructor_pending_count(request.user)

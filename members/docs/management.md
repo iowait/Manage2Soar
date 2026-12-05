@@ -6,6 +6,7 @@ This document describes the management commands for the `members` app, especiall
 
 ### Legacy Data Import Commands
 - `import_members_only`: Imports member records from the legacy `members` table.
+- `import_legacy_member_csv`: Imports a member CSV that uses the legacy one-column-per-role and office layout (see below).
 - `import_member_biographies`: Imports biographies from the legacy `bios` table.
 - `import_member_badges`: Imports badge awards from the legacy `badges_earned` and `badge_link` tables.
 - `import_member_photos`: Imports member profile photos from CSV (not from legacy DB).
@@ -33,6 +34,37 @@ structured contacts with the listed contacts. An empty array (`[]`) removes all
 structured contacts. CSV imports without the column leave existing structured
 contacts unchanged. The legacy `emergency_contact` column remains available
 for compatibility.
+
+### Roles and offices columns
+
+Duty roles and offices are two columns, each listing keys separated by
+semicolons:
+
+- `roles`: role keys the member holds, for example `instructor;towpilot`
+  (any active role, including roles the club added).
+- `offices`: office names, for example `director;treasurer` (one of
+  `director`, `treasurer`, `secretary`, `webmaster`, `member_manager`,
+  `rostermeister`, `safety_officer`, `stats_monger`).
+
+On import a cell sets the member's roles or offices to exactly that list, a
+blank cell leaves them unchanged, and `none` clears them. Unknown keys are
+reported as row errors. Only superusers can import these columns.
+
+### Importing legacy member CSV files
+
+Older exports had one yes/no column per role and office (`instructor`,
+`towpilot`, `duty_officer`, `assistant_duty_officer`, `director`,
+`member_manager`, `rostermeister`, `webmaster`, `secretary`, `treasurer`,
+`stats_monger`, `safety_officer`). Import those files with:
+
+```
+python manage.py import_legacy_member_csv path/to/members.csv [--dry-run]
+```
+
+It imports every other column as the admin import does and keeps the legacy
+meaning for the role and office columns: `1`/`true` adds, `0`/`false` removes,
+and a blank cell leaves the role or office unchanged. `--dry-run` checks the
+file and reports the changes without saving.
 
 ## Legacy Database Reference
 

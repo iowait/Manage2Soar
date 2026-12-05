@@ -1,9 +1,10 @@
 from members.models import Member
+from members.roles import has_role
 
 
 def member_is_commercial_pilot(member: Member) -> bool:
     """Whether the member holds the Commercial Pilot role and is eligible."""
-    return bool(getattr(member, "commercial_pilot", False))
+    return has_role(member, "commercial_pilot")
 
 
 def commercial_duty_enabled(config) -> bool:
@@ -25,9 +26,3 @@ def commercial_duty_enabled(config) -> bool:
         and getattr(config, "commercial_rides_enabled", False)
         and getattr(config, "schedule_commercial_pilots", False)
     )
-
-
-def member_has_role(member: Member, role: str) -> bool:
-    if role == "commercial_pilot":
-        return member_is_commercial_pilot(member)
-    return bool(getattr(member, role, False))

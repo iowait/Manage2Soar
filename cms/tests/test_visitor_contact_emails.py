@@ -36,7 +36,7 @@ class VisitorContactEmailTests(TestCase):
             first_name="Manager",
             last_name="Person",
         )
-        self.member_manager.member_manager = True
+        self.member_manager.set_office("member_manager", True)
         self.member_manager.membership_status = "Full Member"
         self.member_manager.save()
 
@@ -129,8 +129,7 @@ class VisitorContactEmailTests(TestCase):
         # Remove member manager privilege
         for flag in ("member_manager", "webmaster"):
             for officer in Member.objects.filter(office_q(flag)):
-                setattr(officer, flag, False)
-                officer.save()
+                officer.set_office(flag, False)
 
         contact = VisitorContact.objects.create(
             name="No Manager",
@@ -165,7 +164,7 @@ class HoneypotSpamPreventionTests(TestCase):
             first_name="Manager",
             last_name="Person",
         )
-        self.member_manager.member_manager = True
+        self.member_manager.set_office("member_manager", True)
         self.member_manager.membership_status = "Full Member"
         self.member_manager.save()
 

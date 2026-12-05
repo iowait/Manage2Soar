@@ -34,7 +34,7 @@ class TestPersonalChargesView:
             username="charges_treasurer",
             password="testpass123",
             is_active=True,
-            treasurer=True,
+            offices=["treasurer"],
             membership_status="Full Member",
         )
         self.other_member = Member.objects.create_user(

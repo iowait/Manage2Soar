@@ -18,13 +18,12 @@ def _ensure_full_member_status():
     )
 
 
-def _make_member(django_user_model, username, instructor=False, **extra):
+def _make_member(django_user_model, username, **extra):
     extra.setdefault("email", f"{username}@example.com")
     return django_user_model.objects.create_user(
         username=username,
         password="password",
         membership_status="Full Member",
-        instructor=instructor,
         **extra,
     )
 
@@ -45,7 +44,7 @@ def test_instructor_requests_shows_profile_link_long_note_and_revert_action(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "ui_primary", instructor=True)
+    primary = _make_member(django_user_model, "ui_primary", roles=["instructor"])
     student = _make_member(django_user_model, "ui_student")
     assignment = _make_assignment(primary, date_offset=40)
 
@@ -84,8 +83,8 @@ def test_revert_instruction_response_moves_accepted_slot_back_to_pending(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "revert_primary", instructor=True)
-    surge = _make_member(django_user_model, "revert_surge", instructor=True)
+    primary = _make_member(django_user_model, "revert_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "revert_surge", roles=["instructor"])
     student = _make_member(django_user_model, "revert_student")
     assignment = _make_assignment(primary, surge=surge, date_offset=50)
 
@@ -131,9 +130,9 @@ def test_revert_instruction_response_forbidden_for_unassigned_instructor(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "forbid_primary", instructor=True)
-    surge = _make_member(django_user_model, "forbid_surge", instructor=True)
-    outsider = _make_member(django_user_model, "forbid_outsider", instructor=True)
+    primary = _make_member(django_user_model, "forbid_primary", roles=["instructor"])
+    surge = _make_member(django_user_model, "forbid_surge", roles=["instructor"])
+    outsider = _make_member(django_user_model, "forbid_outsider", roles=["instructor"])
     student = _make_member(django_user_model, "forbid_student")
     assignment = _make_assignment(primary, surge=surge, date_offset=60)
 
@@ -162,7 +161,7 @@ def test_my_instruction_requests_shows_full_student_note_content(
 ):
     _ensure_full_member_status()
     student = _make_member(django_user_model, "myreq_student")
-    primary = _make_member(django_user_model, "myreq_primary", instructor=True)
+    primary = _make_member(django_user_model, "myreq_primary", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=35)
 
     long_note = (
@@ -195,7 +194,7 @@ def test_revert_instruction_response_single_instructor_clears_slot_instructor(
     """When only one instructor is on the assignment, reverting to pending
     should still clear slot.instructor (consistent with initial pending state)."""
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "single_primary", instructor=True)
+    primary = _make_member(django_user_model, "single_primary", roles=["instructor"])
     student = _make_member(django_user_model, "single_student")
     # Single-instructor assignment (no surge)
     assignment = _make_assignment(primary, date_offset=55)
@@ -226,7 +225,7 @@ def test_revert_instruction_response_single_instructor_clears_slot_instructor(
 @pytest.mark.django_db
 def test_revert_instruction_response_blocks_past_dates(client, django_user_model):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "past_primary", instructor=True)
+    primary = _make_member(django_user_model, "past_primary", roles=["instructor"])
     student = _make_member(django_user_model, "past_student")
     assignment = _make_assignment(primary, date_offset=-2)
 
@@ -256,7 +255,7 @@ def test_revert_instruction_response_cancelled_message_is_neutral(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "cancel_primary", instructor=True)
+    primary = _make_member(django_user_model, "cancel_primary", roles=["instructor"])
     student = _make_member(django_user_model, "cancel_student")
     assignment = _make_assignment(primary, date_offset=7)
 
@@ -283,8 +282,8 @@ def test_unassigned_instructor_can_view_student_request_details(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    assigned = _make_member(django_user_model, "assigned_instr", instructor=True)
-    viewer = _make_member(django_user_model, "viewer_instr", instructor=True)
+    assigned = _make_member(django_user_model, "assigned_instr", roles=["instructor"])
+    viewer = _make_member(django_user_model, "viewer_instr", roles=["instructor"])
     student = _make_member(django_user_model, "detail_student")
     assignment = _make_assignment(assigned, date_offset=14)
 
@@ -324,8 +323,10 @@ def test_unassigned_instructor_can_view_student_request_details(
 @pytest.mark.django_db
 def test_unassigned_instructor_gets_read_only_controls(client, django_user_model):
     _ensure_full_member_status()
-    assigned = _make_member(django_user_model, "readonly_assigned", instructor=True)
-    viewer = _make_member(django_user_model, "readonly_viewer", instructor=True)
+    assigned = _make_member(
+        django_user_model, "readonly_assigned", roles=["instructor"]
+    )
+    viewer = _make_member(django_user_model, "readonly_viewer", roles=["instructor"])
     student = _make_member(
         django_user_model,
         "readonly_student",
@@ -375,8 +376,10 @@ def test_unassigned_instructor_day_accordions_start_collapsed(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    assigned = _make_member(django_user_model, "accordion_assigned", instructor=True)
-    viewer = _make_member(django_user_model, "accordion_viewer", instructor=True)
+    assigned = _make_member(
+        django_user_model, "accordion_assigned", roles=["instructor"]
+    )
+    viewer = _make_member(django_user_model, "accordion_viewer", roles=["instructor"])
     student = _make_member(django_user_model, "accordion_student")
 
     InstructionSlot.objects.create(
@@ -399,7 +402,7 @@ def test_unassigned_instructor_day_accordions_start_collapsed(
 def test_assigned_instructor_day_accordions_start_expanded(client, django_user_model):
     _ensure_full_member_status()
     assigned = _make_member(
-        django_user_model, "accordion_assigned_open", instructor=True
+        django_user_model, "accordion_assigned_open", roles=["instructor"]
     )
     student = _make_member(django_user_model, "accordion_student_open")
 
@@ -424,8 +427,8 @@ def test_instructor_requests_days_filter_excludes_out_of_range_slots(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    assigned = _make_member(django_user_model, "days_assigned", instructor=True)
-    viewer = _make_member(django_user_model, "days_viewer", instructor=True)
+    assigned = _make_member(django_user_model, "days_assigned", roles=["instructor"])
+    viewer = _make_member(django_user_model, "days_viewer", roles=["instructor"])
 
     in_range_note = "Within 7-day window"
     out_of_range_note = "Outside 7-day window"
@@ -473,12 +476,12 @@ def test_instructor_requests_days_filter_boundaries_for_14_and_30_days(
     assigned = _make_member(
         django_user_model,
         f"days_assigned_{days_value}",
-        instructor=True,
+        roles=["instructor"],
     )
     viewer = _make_member(
         django_user_model,
         f"days_viewer_{days_value}",
-        instructor=True,
+        roles=["instructor"],
     )
 
     in_range_note = f"Within {days_value}-day window"
@@ -515,8 +518,8 @@ def test_instructor_requests_invalid_days_defaults_to_14_days(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    assigned = _make_member(django_user_model, "invalid_assigned", instructor=True)
-    viewer = _make_member(django_user_model, "invalid_viewer", instructor=True)
+    assigned = _make_member(django_user_model, "invalid_assigned", roles=["instructor"])
+    viewer = _make_member(django_user_model, "invalid_viewer", roles=["instructor"])
 
     within_default_note = "Within default 14-day window"
     outside_default_note = "Outside default 14-day window"
@@ -550,7 +553,9 @@ def test_revert_instruction_response_preserves_days_filter_on_redirect(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "days_revert_primary", instructor=True)
+    primary = _make_member(
+        django_user_model, "days_revert_primary", roles=["instructor"]
+    )
     student = _make_member(django_user_model, "days_revert_student")
     assignment = _make_assignment(primary, date_offset=10)
 
@@ -579,7 +584,9 @@ def test_instructor_respond_preserves_days_filter_on_redirect(
     client, django_user_model
 ):
     _ensure_full_member_status()
-    primary = _make_member(django_user_model, "days_respond_primary", instructor=True)
+    primary = _make_member(
+        django_user_model, "days_respond_primary", roles=["instructor"]
+    )
     student = _make_member(django_user_model, "days_respond_student")
     assignment = _make_assignment(primary, date_offset=9)
 

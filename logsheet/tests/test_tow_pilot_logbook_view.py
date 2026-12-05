@@ -27,7 +27,7 @@ class TestTowPilotLogbookView:
             last_name="Pilot",
             membership_status="Full Member",
             is_active=True,
-            towpilot=True,
+            roles=["towpilot"],
         )
         self.other_tow_pilot = Member.objects.create_user(
             username="other_tow_log_user",
@@ -36,7 +36,7 @@ class TestTowPilotLogbookView:
             last_name="TowPilot",
             membership_status="Full Member",
             is_active=True,
-            towpilot=True,
+            roles=["towpilot"],
         )
         self.non_tow_member = Member.objects.create_user(
             username="non_tow_log_user",
@@ -45,7 +45,6 @@ class TestTowPilotLogbookView:
             last_name="Tow",
             membership_status="Full Member",
             is_active=True,
-            towpilot=False,
         )
 
         self.airfield = Airfield.objects.create(name="Skyline", identifier="KSS1")

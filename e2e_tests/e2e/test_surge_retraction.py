@@ -21,12 +21,12 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
     def test_modal_allows_surge_instructor_to_retract_offer(self):
         primary = self.create_test_member(
             username="surge_primary",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         surge = self.create_test_member(
             username="surge_volunteer",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
 
@@ -70,12 +70,12 @@ class TestSurgeRetraction(DjangoPlaywrightTestCase):
     def test_modal_allows_surge_tow_pilot_to_retract_offer(self):
         primary = self.create_test_member(
             username="surge_tow_primary",
-            towpilot=True,
+            roles=["towpilot"],
             membership_status="Full Member",
         )
         surge = self.create_test_member(
             username="surge_tow_volunteer",
-            towpilot=True,
+            roles=["towpilot"],
             membership_status="Full Member",
         )
 

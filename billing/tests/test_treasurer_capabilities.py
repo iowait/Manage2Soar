@@ -11,7 +11,7 @@ from members.models import Member
 def treasurer(db):
     member = Member.objects.create_user(
         username="capability-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         membership_status="Full Member",
     )
     member.groups.add(Group.objects.get(name="Treasurer"))
@@ -48,7 +48,7 @@ def test_non_treasurer_staff_and_ordinary_users_are_denied(db):
 def test_inactive_treasurer_is_denied(db):
     inactive = Member.objects.create_user(
         username="inactive-capability-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=False,
         membership_status="Non-Member",
     )
@@ -60,7 +60,7 @@ def test_inactive_treasurer_is_denied(db):
 def test_enabled_treasurer_with_inactive_membership_is_denied(db):
     departed = Member.objects.create_user(
         username="departed-capability-treasurer",
-        treasurer=True,
+        offices=["treasurer"],
         is_active=True,
         membership_status="Non-Member",
     )

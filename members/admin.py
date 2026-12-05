@@ -48,9 +48,11 @@ from .resources import (
     MEMBER_CSV_PRIVILEGE_FIELDS,
     MemberResource,
     SafeMemberImportResource,
+    member_csv_value,
     serialize_contact_visibility,
     serialize_emergency_contacts,
 )
+from .roles import has_flag
 from .services.role_assignments import set_manual_role
 from .utils.image_processing import generate_profile_thumbnails
 
@@ -967,7 +969,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
                     else (
                         serialize_contact_visibility(member)
                         if field == "contact_visibility"
-                        else getattr(member, field, "")
+                        else member_csv_value(member, field)
                     )
                 )
                 for field in fields
@@ -1389,7 +1391,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
         for group in Group.objects.using(using).filter(pk__in=after - before):
             # Legacy flag reconciliation owns this source while the flag is set.
             source_key = self.legacy_role_groups.get(group.name)
-            if source_key and getattr(member, source_key, False):
+            if source_key and has_flag(member, source_key):
                 continue
             set_manual_role(member, group, enabled=True, actor=request.user)
         # If an administrator disables a legacy flag but deliberately leaves
@@ -1401,7 +1403,7 @@ class MemberAdmin(AdminHelperMixin, ImportExportModelAdmin, VersionAdmin, UserAd
             if (
                 source_key
                 and source_key in changed_fields
-                and not getattr(member, source_key, False)
+                and not has_flag(member, source_key)
             ):
                 set_manual_role(member, group, enabled=True, actor=request.user)
         for group in Group.objects.using(using).filter(pk__in=before - after):

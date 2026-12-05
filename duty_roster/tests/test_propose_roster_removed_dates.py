@@ -41,7 +41,7 @@ class TestGenerateRosterExcludeDates:
             email="test@test.com",
             first_name="Test",
             last_name="Exclude",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -73,7 +73,7 @@ class TestGenerateRosterExcludeDates:
             email="multi@test.com",
             first_name="Multi",
             last_name="Test",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -100,7 +100,7 @@ class TestGenerateRosterExcludeDates:
             email="none@test.com",
             first_name="None",
             last_name="Test",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -120,7 +120,7 @@ class TestGenerateRosterExcludeDates:
             email="empty@test.com",
             first_name="Empty",
             last_name="Test",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -140,7 +140,7 @@ class TestGenerateRosterExcludeDates:
             email="range@test.com",
             first_name="Range",
             last_name="Tester",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),
@@ -199,7 +199,7 @@ class TestProposeRosterSessionTracking:
             membership_status="Full Member",
             joined_club=date.today(),
         )
-        user.rostermeister = True
+        user.set_office("rostermeister", True)
         user.save()
         return user
 
@@ -211,7 +211,7 @@ class TestProposeRosterSessionTracking:
             email="instructor@test.com",
             first_name="Test",
             last_name="Instructor",
-            instructor=True,
+            roles=["instructor"],
             is_active=True,
             membership_status="Full Member",
             joined_club=date.today(),

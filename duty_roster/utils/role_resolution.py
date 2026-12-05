@@ -4,8 +4,9 @@ import logging
 from typing import Optional
 
 from duty_roster.models import DutyAssignment, DutyRoleDefinition
-from duty_roster.utils.roles import member_has_role
+from duty_roster.utils.positions import roster_positions_enabled
 from members.models import Member
+from members.roles import has_role
 from siteconfig.models import SiteConfiguration
 from siteconfig.utils import get_role_title
 
@@ -28,7 +29,7 @@ class RoleResolutionService:
 
     def _is_dynamic_enabled(self) -> bool:
         config = self._get_site_configuration()
-        return bool(config and config.enable_dynamic_duty_roles)
+        return roster_positions_enabled(config)
 
     def _role_queryset(self):
         config = self._get_site_configuration()
@@ -108,9 +109,7 @@ class RoleResolutionService:
             return set()
 
         if not self._is_dynamic_enabled():
-            return {
-                m.id for m in members_queryset if m.id and member_has_role(m, role_key)
-            }
+            return {m.id for m in members_queryset if m.id and has_role(m, role_key)}
 
         role_definition = (
             self._role_queryset()
@@ -119,9 +118,7 @@ class RoleResolutionService:
             .first()
         )
         if not role_definition:
-            return {
-                m.id for m in members_queryset if m.id and member_has_role(m, role_key)
-            }
+            return {m.id for m in members_queryset if m.id and has_role(m, role_key)}
 
         # A position is filled from the eligible holders of its role: they
         # hold the role and every qualification it requires is current.
@@ -138,6 +135,4 @@ class RoleResolutionService:
             )
 
         fallback_role = role_definition.legacy_role_key or role_key
-        return {
-            m.id for m in members_queryset if m.id and member_has_role(m, fallback_role)
-        }
+        return {m.id for m in members_queryset if m.id and has_role(m, fallback_role)}

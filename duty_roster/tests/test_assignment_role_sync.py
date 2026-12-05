@@ -16,7 +16,7 @@ def instructor_member():
         email="sync_instructor@example.com",
         password="pass",
         membership_status="Full Member",
-        instructor=True,
+        roles=["instructor"],
     )
 
 
@@ -27,7 +27,7 @@ def tow_member():
         email="sync_tow@example.com",
         password="pass",
         membership_status="Full Member",
-        towpilot=True,
+        roles=["towpilot"],
     )
 
 

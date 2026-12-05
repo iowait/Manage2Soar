@@ -40,7 +40,7 @@ def role_admin(db):
     member = User.objects.create_user(
         username="role-preview-member-manager",
         password="test-password",
-        member_manager=True,
+        offices=["member_manager"],
         is_staff=True,
         membership_status=status.name,
     )
@@ -211,8 +211,8 @@ def test_role_preview_get_does_not_persist_projection_or_mutate_session(
     persisted_state = {
         "is_superuser": preview_admin.is_superuser,
         "is_staff": preview_admin.is_staff,
-        "director": preview_admin.director,
-        "webmaster": preview_admin.webmaster,
+        "director": preview_admin.in_office("director"),
+        "webmaster": preview_admin.in_office("webmaster"),
     }
     session_before = dict(client.session)
     session_store = import_module(settings.SESSION_ENGINE).SessionStore
@@ -234,8 +234,8 @@ def test_role_preview_get_does_not_persist_projection_or_mutate_session(
     assert {
         "is_superuser": preview_admin.is_superuser,
         "is_staff": preview_admin.is_staff,
-        "director": preview_admin.director,
-        "webmaster": preview_admin.webmaster,
+        "director": preview_admin.in_office("director"),
+        "webmaster": preview_admin.in_office("webmaster"),
     } == persisted_state
 
 

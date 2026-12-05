@@ -15,10 +15,10 @@ class Command(BaseCommand):
         today = timezone.now().date()
         airfields = list(Airfield.objects.all())
         members = list(Member.objects.all())
-        towpilots = [m for m in members if m.towpilot]
-        instructors = [m for m in members if m.instructor]
-        ados = [m for m in members if m.assistant_duty_officer]
-        duty_officers = [m for m in members if m.duty_officer]
+        towpilots = [m for m in members if m.has_role("towpilot")]
+        instructors = [m for m in members if m.has_role("instructor")]
+        ados = [m for m in members if m.has_role("assistant_duty_officer")]
+        duty_officers = [m for m in members if m.has_role("duty_officer")]
         towplanes = list(Towplane.objects.all())
 
         if not (airfields and members and towplanes):

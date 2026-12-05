@@ -36,6 +36,7 @@ from logsheet.stats_storage import private_stats_name, stats_dump_expired
 from members.authorization import has_webmaster_compatibility_access
 from members.decorators import active_member_required
 from members.models import Member
+from members.roles import has_role
 from siteconfig.models import (
     MembershipBillingRule,
     MembershipGliderRentalRule,
@@ -124,9 +125,7 @@ class _CSVBuffer:
 
 
 def _can_issue_commercial_ticket(user):
-    return bool(
-        getattr(user, "duty_officer", False) or has_logsheet_finance_access(user)
-    )
+    return bool(has_role(user, "duty_officer") or has_logsheet_finance_access(user))
 
 
 def _missing_towplane_pricing_setup(limit=3):
@@ -627,7 +626,7 @@ def _release_pending_ticket_assignment(*, ticket, flight):
 @active_member_required
 def tow_pilot_logbook(request):
     """Show the current member's tow activity summary for the last 365 days."""
-    if not getattr(request.user, "towpilot", False):
+    if not has_role(request.user, "towpilot"):
         messages.error(request, "Only tow pilots can access the tow logbook.")
         return redirect("home")
 
@@ -649,7 +648,7 @@ def tow_pilot_logbook(request):
 @active_member_required
 def tow_pilot_logbook_csv(request):
     """Export a tow pilot member's day-level tow logbook rows as CSV."""
-    if not getattr(request.user, "towpilot", False):
+    if not has_role(request.user, "towpilot"):
         messages.error(request, "Only tow pilots can export the tow logbook.")
         return redirect("home")
 

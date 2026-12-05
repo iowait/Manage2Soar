@@ -53,7 +53,7 @@ class TestVolunteerFillRedirect(DjangoPlaywrightTestCase):
         """
         self.create_test_member(
             username="volfill",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         self.login(username="volfill")
@@ -94,7 +94,7 @@ class TestVolunteerFillRedirect(DjangoPlaywrightTestCase):
         """
         self.create_test_member(
             username="volcancel",
-            instructor=True,
+            roles=["instructor"],
             membership_status="Full Member",
         )
         self.login(username="volcancel")
