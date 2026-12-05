@@ -172,3 +172,23 @@ def test_custom_role_badge_shows_for_eligible_holder():
     member.clear_role_cache()
 
     assert "Wing Runner" in str(member_extras.render_duties(member))
+
+
+@pytest.mark.django_db
+def test_badge_legend_aligns_descriptions_and_names_requirements():
+    from members.models import ClubQualificationType, Role, RoleRatingRequirement
+
+    cache.clear()
+    plain = Role.objects.create(key="greeter", name="Greeter")
+    towing = Role.objects.create(
+        key="tug_driver", name="Tug Driver", description="Flies the tow plane."
+    )
+    cfi = ClubQualificationType.objects.create(code="TOW", name="Tow Endorsement")
+    RoleRatingRequirement.objects.create(role=towing, rating=cfi)
+
+    rendered = str(member_extras.duty_badge_legend())
+
+    assert "<dl class='badge-legend'>" in rendered
+    assert "Flies the tow plane. Needs Tow Endorsement." in rendered
+    assert plain.name in rendered and "Duty role." in rendered
+    assert "Duty roles members hold" in rendered

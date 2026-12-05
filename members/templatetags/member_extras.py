@@ -244,23 +244,39 @@ def duty_badge_legend():
     config = _get_cached_site_configuration()
 
     def item(badge_class, icon, label, description):
+        # One row of a two-column grid: badge | description, so every
+        # description in a section starts at the same place.
         return format_html(
-            "<div class='d-flex align-items-center gap-3 mb-2'>"
-            "<span class='badge {} text-nowrap'><i class='bi {}'></i> {}</span>"
-            "<small class='text-muted'>{}</small></div>",
+            "<dt><span class='badge {}'><i class='bi {}' aria-hidden='true'></i> "
+            "{}</span></dt><dd>{}</dd>",
             badge_class,
             icon,
             label,
             description,
         )
 
-    duties = [
-        item(
-            role["badge_class"],
-            role["icon"],
-            role["label"],
-            _short(role["description"]),
+    from members.models import ClubQualificationType
+    from members.roles import role_rating_requirements
+
+    requirements = role_rating_requirements()
+    names = dict(
+        ClubQualificationType.objects.filter(
+            pk__in=set().union(*requirements.values()) if requirements else []
+        ).values_list("pk", "name")
+    )
+
+    def role_description(role):
+        text = _short(role["description"])
+        needs = sorted(
+            names[pk] for pk in requirements.get(role["key"], ()) if pk in names
         )
+        if needs:
+            needed = "Needs " + ", ".join(needs) + "."
+            text = f"{text} {needed}" if text else needed
+        return text or "Duty role."
+
+    duties = [
+        item(role["badge_class"], role["icon"], role["label"], role_description(role))
         for role in _badge_roles(config)
     ]
     offices, lists = [], []
@@ -271,20 +287,22 @@ def duty_badge_legend():
     )
     for group in groups:
         metadata = group.role_metadata
+        is_office = metadata.kind == "office"
         entry = item(
             metadata.badge_class or "bg-secondary",
             metadata.badge_icon or "bi-people",
             _group_badge_label(group, config),
-            _short(metadata.description),
+            _short(metadata.description)
+            or ("Club office." if is_office else "Club list."),
         )
-        (offices if metadata.kind == "office" else lists).append(entry)
+        (offices if is_office else lists).append(entry)
 
     sections = [
-        (title, entries)
-        for title, entries in (
-            ("Duties", duties),
-            ("Offices", offices),
-            ("Lists", lists),
+        (title, subtitle, entries)
+        for title, subtitle, entries in (
+            ("Duties", "Duty roles members hold", duties),
+            ("Offices", "Elected or appointed positions", offices),
+            ("Lists", "Groups members join", lists),
         )
         if entries
     ]
@@ -295,11 +313,16 @@ def duty_badge_legend():
     else:
         body = format_html_join(
             "",
-            "<div class='col-md-4'><h3 class='h6 text-uppercase text-muted mb-2'>"
-            "{}</h3>{}</div>",
-            ((title, mark_safe("".join(entries))) for title, entries in sections),
+            "<section class='col-12 col-lg-4'>"
+            "<h3 class='h6 fw-semibold mb-0'>{}</h3>"
+            "<p class='small text-muted mb-2'>{}</p>"
+            "<dl class='badge-legend'>{}</dl></section>",
+            (
+                (title, subtitle, mark_safe("".join(entries)))
+                for title, subtitle, entries in sections
+            ),
         )
-        body = format_html("<div class='row g-3'>{}</div>", body)
+        body = format_html("<div class='row g-4'>{}</div>", body)
 
     return format_html(
         "<div class='accordion mb-4' id='badgeLegendAccordion'>"
@@ -317,7 +340,7 @@ def duty_badge_legend():
     )
 
 
-def _short(text, limit=60):
+def _short(text, limit=140):
     text = (text or "").strip()
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
