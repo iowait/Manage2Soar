@@ -81,7 +81,7 @@ class TestNotifyOpsStatusRecipients(TestCase):
             membership_status="Full Member",
             roles=["towpilot"],
         )
-        self.assignment.tow_pilot = tow
+        self.assignment.assign("towpilot", tow)
         self.assignment.save()
         notify_ops_status(self.assignment)
         # Initial proposal only fires when BOTH tow_pilot and duty_officer are None,

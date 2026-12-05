@@ -223,45 +223,62 @@ class DutyPreferenceForm(forms.ModelForm):
 # duty_roster/forms.py
 
 
-class DutyAssignmentForm(forms.ModelForm):
-    class Meta:
-        model = DutyAssignment
-        fields = [
-            "instructor",
-            "surge_instructor",
-            "tow_pilot",
-            "surge_tow_pilot",
-            "commercial_pilot",
-            "duty_officer",
-            "assistant_duty_officer",
-        ]
+class DutyAssignmentForm(forms.Form):
+    """Roster editor for one duty day's crew.
 
-    def __init__(self, *args, **kwargs):
+    Each field fills one roster position; saving writes the day's role rows
+    through ``DutyAssignment.assign``.
+    """
+
+    # form field -> (roster position, role whose holders can fill it)
+    POSITIONS = {
+        "instructor": ("instructor", "instructor"),
+        "surge_instructor": ("surge_instructor", "instructor"),
+        "tow_pilot": ("towpilot", "towpilot"),
+        "surge_tow_pilot": ("surge_towpilot", "towpilot"),
+        "commercial_pilot": ("commercial_pilot", "commercial_pilot"),
+        "duty_officer": ("duty_officer", "duty_officer"),
+        "assistant_duty_officer": ("assistant_duty_officer", "assistant_duty_officer"),
+    }
+
+    def __init__(self, *args, instance=None, **kwargs):
+        self.instance = instance
         super().__init__(*args, **kwargs)
 
-        # Optional: Limit dropdowns to members with the right roles
+        # Limit dropdowns to active members who hold the right role.
         active_statuses = get_active_membership_statuses()
         active_members = Member.objects.filter(membership_status__in=active_statuses)
         from members.roles import role_q
+        from siteconfig.utils import get_role_title
 
-        def holders(role_key):
-            return active_members.filter(role_q(role_key)).order_by(
-                "last_name", "first_name"
+        for name, (position, role_key) in self.POSITIONS.items():
+            self.fields[name] = forms.ModelChoiceField(
+                queryset=active_members.filter(role_q(role_key)).order_by(
+                    "last_name", "first_name"
+                ),
+                required=False,
+                label=get_role_title(position),
             )
-
-        self.fields["instructor"].queryset = holders("instructor")
-        self.fields["surge_instructor"].queryset = holders("instructor")
-        self.fields["tow_pilot"].queryset = holders("towpilot")
-        self.fields["surge_tow_pilot"].queryset = holders("towpilot")
-        self.fields["commercial_pilot"].queryset = holders("commercial_pilot")
-        self.fields["duty_officer"].queryset = holders("duty_officer")
-        self.fields["assistant_duty_officer"].queryset = holders(
-            "assistant_duty_officer"
-        )
+            if instance is not None and instance.pk and not self.is_bound:
+                self.initial[name] = instance.member_id_for(position)
 
         # Apply Bootstrap 5 styling to all select widgets (issue #614).
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-select")
+
+    def crew(self):
+        """``{position: member or None}`` from the cleaned data."""
+        return {
+            position: self.cleaned_data.get(name)
+            for name, (position, _role) in self.POSITIONS.items()
+        }
+
+    def save(self):
+        """Write the crew to the day's role rows."""
+        for position, member in self.crew().items():
+            if self.instance.member_for(position) != member:
+                self.instance.assign(position, member)
+        return self.instance
 
 
 class InstructionRequestForm(forms.ModelForm):

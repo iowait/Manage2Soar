@@ -531,8 +531,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
     def test_carryover_anti_repeat_blocks_first_day_repeat(self):
         """First generated day should respect prior published duty-day assignment."""
         DutyAssignment.objects.create(
-            date=date(2026, 2, 28),
-            instructor=self.member1,
+            date=date(2026, 2, 28), crew={"instructor": self.member1}
         )
 
         data = extract_scheduling_data(
@@ -558,15 +557,13 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
         """Carry-over source should skip ad-hoc days and use latest scheduled day."""
         # Last published/scheduled roster day before anchor
         DutyAssignment.objects.create(
-            date=date(2026, 2, 21),
-            instructor=self.member1,
-            is_scheduled=True,
+            date=date(2026, 2, 21), is_scheduled=True, crew={"instructor": self.member1}
         )
         # Later ad-hoc day should be ignored for carry-over sourcing
         DutyAssignment.objects.create(
             date=date(2026, 2, 28),
-            instructor=self.member2,
             is_scheduled=False,
+            crew={"instructor": self.member2},
         )
 
         data = extract_scheduling_data(

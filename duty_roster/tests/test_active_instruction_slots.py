@@ -32,10 +32,7 @@ def instructor(db):
 
 @pytest.fixture
 def assignment(db, tomorrow, instructor):
-    return DutyAssignment.objects.create(
-        date=tomorrow,
-        instructor=instructor,
-    )
+    return DutyAssignment.objects.create(date=tomorrow, crew={"instructor": instructor})
 
 
 def _make_student(n):

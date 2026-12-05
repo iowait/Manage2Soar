@@ -453,7 +453,7 @@ def test_maybe_notify_surge_towpilot_uses_surge_copy_with_primary_towpilot(
         password="password",
         membership_status="Full Member",
     )
-    DutyAssignment.objects.create(date=test_date, tow_pilot=primary_towpilot)
+    DutyAssignment.objects.create(date=test_date, crew={"towpilot": primary_towpilot})
     OpsIntent.objects.create(
         member=requesting_user,
         date=test_date,
@@ -503,7 +503,9 @@ def test_check_surge_sends_email_when_threshold_reached(
         password="password",
         membership_status="Full Member",
     )
-    assignment = DutyAssignment.objects.create(date=test_date, instructor=instructor)
+    assignment = DutyAssignment.objects.create(
+        date=test_date, crew={"instructor": instructor}
+    )
 
     for i in range(3):
         student = django_user_model.objects.create_user(
@@ -547,7 +549,9 @@ def test_check_surge_does_not_send_when_instructors_email_blank(django_user_mode
         password="password",
         membership_status="Full Member",
     )
-    assignment = DutyAssignment.objects.create(date=test_date, instructor=instructor)
+    assignment = DutyAssignment.objects.create(
+        date=test_date, crew={"instructor": instructor}
+    )
 
     for i in range(3):
         student = django_user_model.objects.create_user(
@@ -610,7 +614,9 @@ def test_notify_surge_returns_false_on_smtp_failure(django_user_model):
         password="password",
         membership_status="Full Member",
     )
-    assignment = DutyAssignment.objects.create(date=test_date, instructor=instructor)
+    assignment = DutyAssignment.objects.create(
+        date=test_date, crew={"instructor": instructor}
+    )
 
     # Simulate SMTP failure by making send_mail raise
     with patch("duty_roster.views.send_mail", side_effect=Exception("SMTP error")):
@@ -643,7 +649,7 @@ def test_check_surge_does_not_resend_when_already_notified(django_user_model):
     )
     # Pre-set surge_notified to True to simulate an already-notified assignment
     assignment = DutyAssignment.objects.create(
-        date=test_date, instructor=instructor, surge_notified=True
+        date=test_date, surge_notified=True, crew={"instructor": instructor}
     )
 
     for i in range(3):

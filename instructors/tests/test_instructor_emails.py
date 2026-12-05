@@ -92,8 +92,7 @@ def duty_assignment(db, instructor, surge_instructor, tomorrow):
     return DutyAssignment.objects.create(
         date=tomorrow,
         is_scheduled=True,
-        instructor=instructor,
-        surge_instructor=surge_instructor,
+        crew={"instructor": instructor, "surge_instructor": surge_instructor},
     )
 
 
@@ -101,9 +100,7 @@ def duty_assignment(db, instructor, surge_instructor, tomorrow):
 def duty_assignment_in_two_days(db, instructor, in_two_days):
     """Create a duty assignment 2 days from now."""
     return DutyAssignment.objects.create(
-        date=in_two_days,
-        is_scheduled=True,
-        instructor=instructor,
+        date=in_two_days, is_scheduled=True, crew={"instructor": instructor}
     )
 
 
@@ -551,9 +548,7 @@ class TestInstructorSummaryCommand:
 
         target_date = date(2026, 1, 3)
         DutyAssignment.objects.create(
-            date=target_date,
-            is_scheduled=True,
-            instructor=instructor,
+            date=target_date, is_scheduled=True, crew={"instructor": instructor}
         )
 
         mail.outbox.clear()

@@ -124,8 +124,7 @@ def logsheet(db):
 def duty_assignment(instructor, db):
     """Create a duty assignment for instruction."""
     return DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=7),
-        instructor=instructor,
+        date=date.today() + timedelta(days=7), crew={"instructor": instructor}
     )
 
 
@@ -587,8 +586,7 @@ class TestInstructionRequestDetails:
             membership_status="Full Member",
         )
         assignment = DutyAssignment.objects.create(
-            date=date.today() + timedelta(days=7),
-            instructor=instructor,
+            date=date.today() + timedelta(days=7), crew={"instructor": instructor}
         )
         slot = InstructionSlot.objects.create(
             assignment=assignment,
@@ -621,8 +619,7 @@ class TestInstructionRequestDetails:
             membership_status="Full Member",
         )
         assignment = DutyAssignment.objects.create(
-            date=date.today() + timedelta(days=8),
-            instructor=instructor,
+            date=date.today() + timedelta(days=8), crew={"instructor": instructor}
         )
         slot = InstructionSlot.objects.create(
             assignment=assignment,
@@ -656,8 +653,7 @@ class TestInstructionRequestForm:
             membership_status="Full Member",
         )
         assignment = DutyAssignment.objects.create(
-            date=date.today() + timedelta(days=7),
-            instructor=instructor,
+            date=date.today() + timedelta(days=7), crew={"instructor": instructor}
         )
 
         form = InstructionRequestForm(
@@ -696,8 +692,7 @@ class TestInstructionRequestForm:
             membership_status="Full Member",
         )
         assignment = DutyAssignment.objects.create(
-            date=date.today() + timedelta(days=9),
-            instructor=instructor,
+            date=date.today() + timedelta(days=9), crew={"instructor": instructor}
         )
 
         form = InstructionRequestForm(
@@ -731,8 +726,7 @@ class TestInstructionRequestForm:
             membership_status="Full Member",
         )
         assignment = DutyAssignment.objects.create(
-            date=date.today() + timedelta(days=10),
-            instructor=instructor,
+            date=date.today() + timedelta(days=10), crew={"instructor": instructor}
         )
 
         form = InstructionRequestForm(assignment=assignment, student=member)

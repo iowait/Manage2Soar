@@ -5,6 +5,7 @@ from utils.admin_helpers import AdminHelperMixin
 
 from .models import (
     DutyAssignment,
+    DutyAssignmentRole,
     DutyAvoidance,
     DutyPairing,
     DutyPreference,
@@ -101,19 +102,48 @@ class DutyAvoidanceAdmin(AdminHelperMixin, admin.ModelAdmin):
     admin_helper_message = "<b>Avoidances:</b> Members who should not be scheduled to work together. Use sparingly and only when needed."
 
 
+class DutyAssignmentRoleInline(admin.TabularInline):
+    """The day's crew: one row per filled roster position."""
+
+    model = DutyAssignmentRole
+    extra = 0
+    fields = ("role_key", "member", "role_definition", "legacy_role_key", "shift_code")
+    autocomplete_fields = ("member",)
+    verbose_name = "Crew position"
+    verbose_name_plural = "Crew"
+
+
 @admin.register(DutyAssignment)
 class DutyAssignmentAdmin(AdminHelperMixin, admin.ModelAdmin):
     list_display = (
         "date",
         "location",
-        "duty_officer",
-        "instructor",
-        "tow_pilot",
+        "duty_officer_name",
+        "instructor_name",
+        "tow_pilot_name",
         "is_scheduled",
         "is_confirmed",
         "surge_notified",
         "tow_surge_notified",
     )
+    # The crew is edited as role rows (inline); the old columns are retired.
+    exclude = tuple(DutyAssignment.LEGACY_ROLE_TO_FIELD.values())
+    inlines = (DutyAssignmentRoleInline,)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("role_rows__member")
+
+    @admin.display(description="Duty officer")
+    def duty_officer_name(self, obj):
+        return obj.member_for("duty_officer") or "—"
+
+    @admin.display(description="Instructor")
+    def instructor_name(self, obj):
+        return obj.member_for("instructor") or "—"
+
+    @admin.display(description="Tow pilot")
+    def tow_pilot_name(self, obj):
+        return obj.member_for("towpilot") or "—"
 
     admin_helper_message = "<b>Duty Assignments:</b> View and adjust duty rosters; use swap requests to coordinate changes rather than directly editing assigned members."
 

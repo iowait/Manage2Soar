@@ -30,11 +30,10 @@ def _make_member(django_user_model, username, **extra):
 
 def _make_assignment(primary, surge=None, date_offset=30):
     assignment = DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=date_offset),
-        instructor=primary,
+        date=date.today() + timedelta(days=date_offset), crew={"instructor": primary}
     )
     if surge:
-        assignment.surge_instructor = surge
+        assignment.assign("surge_instructor", surge)
         assignment.save(update_fields=["surge_instructor"])
     return assignment
 

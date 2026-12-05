@@ -80,7 +80,7 @@ class TestAdHocDualRolePrevention(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertEqual(self.adhoc_assignment.tow_pilot, self.dual_member)
+        self.assertEqual(self.adhoc_assignment.member_for("towpilot"), self.dual_member)
 
     @override_settings(EMAIL_DEV_MODE=False)
     def test_dual_member_can_signup_as_instructor(self):
@@ -95,14 +95,16 @@ class TestAdHocDualRolePrevention(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertEqual(self.adhoc_assignment.instructor, self.dual_member)
+        self.assertEqual(
+            self.adhoc_assignment.member_for("instructor"), self.dual_member
+        )
 
     def test_cannot_signup_as_instructor_when_already_towpilot(self):
         """Test that a member who signed up as tow cannot also sign up as instructor."""
         self.client.login(username="dualmember", password="testpass123")
 
         # First, sign up as tow pilot
-        self.adhoc_assignment.tow_pilot = self.dual_member
+        self.adhoc_assignment.assign("towpilot", self.dual_member)
         self.adhoc_assignment.save()
 
         # Try to sign up as instructor
@@ -118,14 +120,14 @@ class TestAdHocDualRolePrevention(TestCase):
 
         # Instructor should still be None
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.instructor)
+        self.assertIsNone(self.adhoc_assignment.member_for("instructor"))
 
     def test_cannot_signup_as_towpilot_when_already_instructor(self):
         """Test that a member who signed up as instructor cannot also sign up as tow."""
         self.client.login(username="dualmember", password="testpass123")
 
         # First, sign up as instructor
-        self.adhoc_assignment.instructor = self.dual_member
+        self.adhoc_assignment.assign("instructor", self.dual_member)
         self.adhoc_assignment.save()
 
         # Try to sign up as tow pilot
@@ -141,7 +143,7 @@ class TestAdHocDualRolePrevention(TestCase):
 
         # Tow pilot should still be None
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.tow_pilot)
+        self.assertIsNone(self.adhoc_assignment.member_for("towpilot"))
 
     def test_dual_role_prevention_only_applies_to_adhoc_days(self):
         """Test that scheduled days don't have the dual role restriction."""
@@ -151,7 +153,7 @@ class TestAdHocDualRolePrevention(TestCase):
             date=day_after,
             is_scheduled=True,
             is_confirmed=True,
-            instructor=self.dual_member,  # Already assigned as instructor
+            crew={"instructor": self.dual_member},
         )
 
         self.client.login(username="dualmember", password="testpass123")
@@ -166,7 +168,7 @@ class TestAdHocDualRolePrevention(TestCase):
         # Should succeed (no dual role prevention on scheduled days)
         self.assertEqual(response.status_code, 200)
         scheduled_assignment.refresh_from_db()
-        self.assertEqual(scheduled_assignment.tow_pilot, self.dual_member)
+        self.assertEqual(scheduled_assignment.member_for("towpilot"), self.dual_member)
 
 
 class TestAdHocRescindFunctionality(TestCase):
@@ -225,10 +227,12 @@ class TestAdHocRescindFunctionality(TestCase):
             date=self.tomorrow,
             is_scheduled=False,
             is_confirmed=False,
-            tow_pilot=self.tow_member,
-            instructor=self.instructor_member,
-            duty_officer=self.do_member,
-            assistant_duty_officer=self.ado_member,
+            crew={
+                "towpilot": self.tow_member,
+                "instructor": self.instructor_member,
+                "duty_officer": self.do_member,
+                "assistant_duty_officer": self.ado_member,
+            },
         )
 
     def test_tow_pilot_can_rescind(self):
@@ -243,7 +247,7 @@ class TestAdHocRescindFunctionality(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.tow_pilot)
+        self.assertIsNone(self.adhoc_assignment.member_for("towpilot"))
 
     @override_settings(EMAIL_DEV_MODE=False)
     def test_instructor_can_rescind(self):
@@ -258,7 +262,7 @@ class TestAdHocRescindFunctionality(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.instructor)
+        self.assertIsNone(self.adhoc_assignment.member_for("instructor"))
 
     def test_duty_officer_can_rescind(self):
         """Test that a duty officer can rescind their signup."""
@@ -272,7 +276,7 @@ class TestAdHocRescindFunctionality(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.duty_officer)
+        self.assertIsNone(self.adhoc_assignment.member_for("duty_officer"))
 
     @override_settings(EMAIL_DEV_MODE=False)
     def test_ado_can_rescind(self):
@@ -287,7 +291,7 @@ class TestAdHocRescindFunctionality(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.assistant_duty_officer)
+        self.assertIsNone(self.adhoc_assignment.member_for("assistant_duty_officer"))
 
     def test_cannot_rescind_if_not_signed_up(self):
         """Test that a member cannot rescind if they're not signed up."""
@@ -321,7 +325,7 @@ class TestAdHocRescindFunctionality(TestCase):
             date=day_after,
             is_scheduled=True,
             is_confirmed=True,
-            tow_pilot=self.tow_member,
+            crew={"towpilot": self.tow_member},
         )
 
         self.client.login(username="towmember", password="testpass123")
@@ -337,7 +341,7 @@ class TestAdHocRescindFunctionality(TestCase):
 
         # Should still be assigned
         scheduled_assignment.refresh_from_db()
-        self.assertEqual(scheduled_assignment.tow_pilot, self.tow_member)
+        self.assertEqual(scheduled_assignment.member_for("towpilot"), self.tow_member)
 
 
 class TestRescindThenSwitchRoles(TestCase):
@@ -366,7 +370,7 @@ class TestRescindThenSwitchRoles(TestCase):
             date=self.tomorrow,
             is_scheduled=False,
             is_confirmed=False,
-            tow_pilot=self.dual_member,
+            crew={"towpilot": self.dual_member},
         )
 
     @override_settings(EMAIL_DEV_MODE=False)
@@ -383,7 +387,7 @@ class TestRescindThenSwitchRoles(TestCase):
         self.assertEqual(response.status_code, 200)
 
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.tow_pilot)
+        self.assertIsNone(self.adhoc_assignment.member_for("towpilot"))
 
         # Now sign up as instructor
         signup_url = reverse(
@@ -394,13 +398,15 @@ class TestRescindThenSwitchRoles(TestCase):
         self.assertEqual(response.status_code, 200)
 
         self.adhoc_assignment.refresh_from_db()
-        self.assertEqual(self.adhoc_assignment.instructor, self.dual_member)
+        self.assertEqual(
+            self.adhoc_assignment.member_for("instructor"), self.dual_member
+        )
 
     def test_can_rescind_instructor_then_signup_as_tow(self):
         """Test that a member can rescind instructor signup and then sign up as tow."""
         # Set up with instructor instead
-        self.adhoc_assignment.tow_pilot = None
-        self.adhoc_assignment.instructor = self.dual_member
+        self.adhoc_assignment.assign("towpilot", None)
+        self.adhoc_assignment.assign("instructor", self.dual_member)
         self.adhoc_assignment.save()
 
         self.client.login(username="dualmember", password="testpass123")
@@ -414,7 +420,7 @@ class TestRescindThenSwitchRoles(TestCase):
         self.assertEqual(response.status_code, 200)
 
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.instructor)
+        self.assertIsNone(self.adhoc_assignment.member_for("instructor"))
 
         # Now sign up as tow pilot
         signup_url = reverse(
@@ -425,7 +431,7 @@ class TestRescindThenSwitchRoles(TestCase):
         self.assertEqual(response.status_code, 200)
 
         self.adhoc_assignment.refresh_from_db()
-        self.assertEqual(self.adhoc_assignment.tow_pilot, self.dual_member)
+        self.assertEqual(self.adhoc_assignment.member_for("towpilot"), self.dual_member)
 
 
 class TestRescindRequiresAuthentication(TestCase):
@@ -525,9 +531,8 @@ class TestRescindOnConfirmedAdHoc(TestCase):
         self.adhoc_assignment = DutyAssignment.objects.create(
             date=self.tomorrow,
             is_scheduled=False,
-            is_confirmed=True,  # This is a confirmed ad-hoc day
-            tow_pilot=self.dual_member,
-            duty_officer=self.do_member,
+            is_confirmed=True,
+            crew={"towpilot": self.dual_member, "duty_officer": self.do_member},
         )
 
     def test_can_rescind_tow_pilot_on_confirmed_adhoc(self):
@@ -542,7 +547,7 @@ class TestRescindOnConfirmedAdHoc(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.tow_pilot)
+        self.assertIsNone(self.adhoc_assignment.member_for("towpilot"))
         # Confirmation should be recalculated - no tow pilot means not confirmed
         self.assertFalse(self.adhoc_assignment.is_confirmed)
 
@@ -558,7 +563,7 @@ class TestRescindOnConfirmedAdHoc(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.adhoc_assignment.refresh_from_db()
-        self.assertIsNone(self.adhoc_assignment.duty_officer)
+        self.assertIsNone(self.adhoc_assignment.member_for("duty_officer"))
         # Confirmation should be recalculated - no duty officer means not confirmed
         self.assertFalse(self.adhoc_assignment.is_confirmed)
 
@@ -584,4 +589,4 @@ class TestRescindOnConfirmedAdHoc(TestCase):
         self.assertEqual(response.status_code, 200)
 
         self.adhoc_assignment.refresh_from_db()
-        self.assertEqual(self.adhoc_assignment.tow_pilot, self.tow_member)
+        self.assertEqual(self.adhoc_assignment.member_for("towpilot"), self.tow_member)

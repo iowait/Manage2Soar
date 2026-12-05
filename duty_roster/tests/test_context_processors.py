@@ -140,8 +140,7 @@ class TestInstructorPendingRequests:
         # Create a future duty assignment with this instructor
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future_date,
-            instructor=instructor_user,
+            date=future_date, crew={"instructor": instructor_user}
         )
 
         # Create pending instruction slots
@@ -164,8 +163,7 @@ class TestInstructorPendingRequests:
         # Create a past duty assignment
         past_date = date.today() - timedelta(days=1)
         assignment = DutyAssignment.objects.create(
-            date=past_date,
-            instructor=instructor_user,
+            date=past_date, crew={"instructor": instructor_user}
         )
 
         # Create pending instruction slot for past date
@@ -190,8 +188,7 @@ class TestInstructorPendingRequests:
         # Create a future duty assignment
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future_date,
-            instructor=instructor_user,
+            date=future_date, crew={"instructor": instructor_user}
         )
 
         # Create cancelled instruction slot
@@ -217,8 +214,10 @@ class TestInstructorPendingRequests:
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
             date=future_date,
-            instructor=instructor_user,
-            surge_instructor=surge_instructor_user,
+            crew={
+                "instructor": instructor_user,
+                "surge_instructor": surge_instructor_user,
+            },
         )
 
         # Create pending instruction slot
@@ -247,8 +246,7 @@ class TestCaching:
         # Create a pending request
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future_date,
-            instructor=instructor_user,
+            date=future_date, crew={"instructor": instructor_user}
         )
         InstructionSlot.objects.create(
             assignment=assignment,
@@ -279,8 +277,7 @@ class TestCaching:
         # Create a pending request
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future_date,
-            instructor=instructor_user,
+            date=future_date, crew={"instructor": instructor_user}
         )
         InstructionSlot.objects.create(
             assignment=assignment,
@@ -341,8 +338,7 @@ class TestCaching:
         # Create a pending request
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future_date,
-            instructor=instructor_user,
+            date=future_date, crew={"instructor": instructor_user}
         )
 
         # Manually invalidate cache (signals do this automatically)
@@ -370,8 +366,7 @@ class TestCaching:
         # Create a pending request
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future_date,
-            instructor=instructor_user,
+            date=future_date, crew={"instructor": instructor_user}
         )
 
         slot = InstructionSlot.objects.create(

@@ -165,13 +165,15 @@ class TestSendRosterPublishedNotifications:
         # Create assignments
         assignment1 = DutyAssignment.objects.create(
             date=base_date,
-            duty_officer=test_members["duty_officer"],
-            instructor=test_members["instructor"],
-            tow_pilot=test_members["tow_pilot"],
+            crew={
+                "duty_officer": test_members["duty_officer"],
+                "instructor": test_members["instructor"],
+                "towpilot": test_members["tow_pilot"],
+            },
         )
         assignment2 = DutyAssignment.objects.create(
             date=base_date + timedelta(days=7),
-            duty_officer=test_members["duty_officer"],
+            crew={"duty_officer": test_members["duty_officer"]},
         )
 
         with patch(
@@ -196,12 +198,11 @@ class TestSendRosterPublishedNotifications:
 
         # Create two assignments for same member
         assignment1 = DutyAssignment.objects.create(
-            date=base_date,
-            duty_officer=test_members["duty_officer"],
+            date=base_date, crew={"duty_officer": test_members["duty_officer"]}
         )
         assignment2 = DutyAssignment.objects.create(
             date=base_date + timedelta(days=7),
-            duty_officer=test_members["duty_officer"],
+            crew={"duty_officer": test_members["duty_officer"]},
         )
 
         with patch(
@@ -239,8 +240,7 @@ class TestSendRosterPublishedNotifications:
         )
 
         assignment = DutyAssignment.objects.create(
-            date=base_date,
-            duty_officer=member_no_email,
+            date=base_date, crew={"duty_officer": member_no_email}
         )
 
         with patch(
@@ -270,16 +270,15 @@ class TestSendRosterPublishedNotifications:
 
         # Create 3 assignments for same member with different roles
         assignment1 = DutyAssignment.objects.create(
-            date=base_date,
-            duty_officer=test_members["duty_officer"],
+            date=base_date, crew={"duty_officer": test_members["duty_officer"]}
         )
         assignment2 = DutyAssignment.objects.create(
             date=base_date + timedelta(days=7),
-            duty_officer=test_members["duty_officer"],
+            crew={"duty_officer": test_members["duty_officer"]},
         )
         assignment3 = DutyAssignment.objects.create(
             date=base_date + timedelta(days=14),
-            duty_officer=test_members["duty_officer"],
+            crew={"duty_officer": test_members["duty_officer"]},
         )
 
         with patch(
@@ -306,8 +305,7 @@ class TestSendRosterPublishedNotifications:
         base_date = date(2025, 2, 8)
 
         assignment = DutyAssignment.objects.create(
-            date=base_date,
-            duty_officer=test_members["duty_officer"],
+            date=base_date, crew={"duty_officer": test_members["duty_officer"]}
         )
 
         with patch(
@@ -330,8 +328,7 @@ class TestSendRosterPublishedNotifications:
         base_date = date(2025, 2, 8)
 
         assignment = DutyAssignment.objects.create(
-            date=base_date,
-            duty_officer=test_members["duty_officer"],
+            date=base_date, crew={"duty_officer": test_members["duty_officer"]}
         )
 
         with patch(

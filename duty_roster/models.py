@@ -364,6 +364,19 @@ class DutyAvoidance(models.Model):
         return f"{self.member.full_display_name} must not work with {self.avoid_with.full_display_name}"
 
 
+class DutyAssignmentQuerySet(models.QuerySet):
+    def create(self, crew=None, **kwargs):
+        """Create a duty day; ``crew`` is ``{position key: member}``.
+
+        e.g. ``DutyAssignment.objects.create(date=d, crew={"towpilot": m})``.
+        """
+        assignment = super().create(**kwargs)
+        for role_key, member in (crew or {}).items():
+            if member is not None:
+                assignment.assign(role_key, member)
+        return assignment
+
+
 class DutyAssignment(models.Model):
     LEGACY_ROLE_TO_FIELD = {
         "instructor": "instructor",
@@ -435,6 +448,8 @@ class DutyAssignment(models.Model):
     # Only used if is_scheduled is False
     is_confirmed = models.BooleanField(default=True)
     notes = models.TextField(blank=True)
+
+    objects = DutyAssignmentQuerySet.as_manager()
 
     class Meta:
         ordering = ["date"]

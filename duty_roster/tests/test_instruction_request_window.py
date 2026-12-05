@@ -88,9 +88,7 @@ def make_assignment(days_ahead: int, instructor: Member, airfield: Airfield):
     """Create a DutyAssignment that many days into the future."""
     future_date = date.today() + timedelta(days=days_ahead)
     assignment = DutyAssignment.objects.create(
-        date=future_date,
-        instructor=instructor,
-        location=airfield,
+        date=future_date, location=airfield, crew={"instructor": instructor}
     )
     return assignment, future_date
 

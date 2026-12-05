@@ -32,36 +32,32 @@ def tow_member():
 
 
 @pytest.mark.django_db
-def test_assignment_post_save_syncs_legacy_role_rows(instructor_member):
-    assignment = DutyAssignment.objects.create(
-        date=date(2026, 4, 5),
-        instructor=instructor_member,
+def test_saving_an_assignment_keeps_its_role_rows(instructor_member):
+    """The role rows are the crew: saving the day no longer rebuilds them
+    from the old columns, so a row with an empty column survives."""
+    assignment = DutyAssignment.objects.create(date=date(2026, 4, 5))
+    DutyAssignmentRole.objects.create(
+        assignment=assignment, role_key="instructor", member=instructor_member
     )
+    assert assignment.instructor_id is None
 
-    role_row = DutyAssignmentRole.objects.get(
-        assignment=assignment, role_key="instructor"
+    assignment.notes = "Windy"
+    assignment.save()
+
+    assert (
+        DutyAssignment.objects.get(pk=assignment.pk).member_for("instructor")
+        == instructor_member
     )
-    assert role_row.member == instructor_member
-    assert role_row.legacy_role_key == "instructor"
 
 
 @pytest.mark.django_db
-def test_assignment_post_save_removes_legacy_row_when_field_cleared(instructor_member):
+def test_assign_none_removes_the_row(instructor_member):
     assignment = DutyAssignment.objects.create(
-        date=date(2026, 4, 12),
-        instructor=instructor_member,
+        date=date(2026, 4, 12), crew={"instructor": instructor_member}
     )
-    assert DutyAssignmentRole.objects.filter(
-        assignment=assignment,
-        role_key="instructor",
-    ).exists()
-
-    assignment.instructor = None
-    assignment.save(update_fields=["instructor"])
-
+    assignment.assign("instructor", None)
     assert not DutyAssignmentRole.objects.filter(
-        assignment=assignment,
-        role_key="instructor",
+        assignment=assignment, role_key="instructor"
     ).exists()
 
 

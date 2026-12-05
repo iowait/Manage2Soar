@@ -105,7 +105,7 @@ def test_get_redirects_if_role_already_filled(client, django_user_model):
     _make_config()
     filler = _make_user(django_user_model, username="filler", roles=["instructor"])
     assignment = _future_assignment()
-    assignment.instructor = filler
+    assignment.assign("instructor", filler)
     assignment.save(update_fields=["instructor"])
 
     volunteer = _make_user(
@@ -224,7 +224,7 @@ def test_post_race_condition_guard(client, django_user_model):
     assignment = _future_assignment()
 
     # Fill the slot in the DB before `second` submits their POST.
-    assignment.instructor = first
+    assignment.assign("instructor", first)
     assignment.save(update_fields=["instructor"])
 
     client.force_login(second)
@@ -233,7 +233,7 @@ def test_post_race_condition_guard(client, django_user_model):
     assert response.status_code == 302
     assignment.refresh_from_db()
     # second should NOT have overwritten first
-    assert assignment.instructor == first
+    assert assignment.member_for("instructor") == first
 
 
 @pytest.mark.django_db
@@ -248,7 +248,7 @@ def test_post_rejected_for_unqualified_member(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.instructor is None
+    assert assignment.member_for("instructor") is None
 
 
 @pytest.mark.django_db
@@ -267,7 +267,7 @@ def test_post_assigns_when_flag_off_but_qualified(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.instructor == user
+    assert assignment.member_for("instructor") == user
 
 
 @pytest.mark.django_db
@@ -296,7 +296,7 @@ def test_post_rejects_unqualified_when_flag_off(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.tow_pilot is None
+    assert assignment.member_for("towpilot") is None
 
 
 @pytest.mark.django_db
@@ -311,14 +311,14 @@ def test_concurrent_claim_flag_off(client, django_user_model):
     client.force_login(first)
     client.post(_url(assignment.id, "instructor"))
     assignment.refresh_from_db()
-    assert assignment.instructor == first
+    assert assignment.member_for("instructor") == first
 
     # Second is rejected (slot already filled)
     client.force_login(second)
     response = client.post(_url(assignment.id, "instructor"))
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.instructor == first
+    assert assignment.member_for("instructor") == first
 
 
 @pytest.mark.django_db
@@ -364,7 +364,7 @@ def test_post_instructor_rejected_when_user_is_towpilot_flag_off(
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     # User is already the tow pilot.
-    assignment.tow_pilot = user
+    assignment.assign("towpilot", user)
     assignment.save(update_fields=["tow_pilot"])
 
     client.force_login(user)
@@ -373,8 +373,8 @@ def test_post_instructor_rejected_when_user_is_towpilot_flag_off(
     assert response.status_code == 302
     assignment.refresh_from_db()
     # Must NOT be assigned to both roles.
-    assert assignment.instructor is None
-    assert assignment.tow_pilot == user
+    assert assignment.member_for("instructor") is None
+    assert assignment.member_for("towpilot") == user
 
 
 @pytest.mark.django_db
@@ -389,7 +389,7 @@ def test_post_towpilot_rejected_when_user_is_instructor_flag_off(
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
     # User is already the instructor.
-    assignment.instructor = user
+    assignment.assign("instructor", user)
     assignment.save(update_fields=["instructor"])
 
     client.force_login(user)
@@ -397,8 +397,8 @@ def test_post_towpilot_rejected_when_user_is_instructor_flag_off(
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.tow_pilot is None
-    assert assignment.instructor == user
+    assert assignment.member_for("towpilot") is None
+    assert assignment.member_for("instructor") == user
 
 
 @pytest.mark.django_db
@@ -410,7 +410,7 @@ def test_modal_hides_conflicting_instructor_hole_flag_off(client, django_user_mo
     _make_config(scheduled_positions={"instructor": False, "towpilot": False})
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
-    assignment.tow_pilot = user
+    assignment.assign("towpilot", user)
     assignment.save(update_fields=["tow_pilot"])
 
     client.force_login(user)
@@ -440,7 +440,7 @@ def test_modal_hides_conflicting_towpilot_hole_flag_off(client, django_user_mode
     _make_config(scheduled_positions={"instructor": False, "towpilot": False})
     user = _make_user(django_user_model, roles=["instructor", "towpilot"])
     assignment = _future_assignment()
-    assignment.instructor = user
+    assignment.assign("instructor", user)
     assignment.save(update_fields=["instructor"])
 
     client.force_login(user)
@@ -591,7 +591,7 @@ def test_commercial_post_rejected_when_rides_disabled(client, django_user_model)
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.commercial_pilot is None
+    assert assignment.member_for("commercial_pilot") is None
 
 
 @pytest.mark.django_db
@@ -614,7 +614,7 @@ def test_commercial_post_rejected_when_scheduling_disabled(client, django_user_m
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.commercial_pilot is None
+    assert assignment.member_for("commercial_pilot") is None
 
 
 @pytest.mark.django_db
@@ -637,7 +637,7 @@ def test_commercial_post_rejected_when_both_flags_off(client, django_user_model)
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.commercial_pilot is None
+    assert assignment.member_for("commercial_pilot") is None
 
 
 @pytest.mark.django_db
@@ -682,7 +682,7 @@ def test_commercial_post_assigns_when_both_flags_on(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.commercial_pilot == user
+    assert assignment.member_for("commercial_pilot") == user
 
 
 @pytest.mark.django_db
@@ -753,7 +753,7 @@ def test_no_volunteerable_holes_when_roles_filled(client, django_user_model):
     _make_config()
     instructor = _make_user(django_user_model, username="instr", roles=["instructor"])
     assignment = _future_assignment()
-    assignment.instructor = instructor
+    assignment.assign("instructor", instructor)
     assignment.save(update_fields=["instructor"])
 
     client.force_login(instructor)
@@ -800,7 +800,7 @@ def test_post_fires_notify_ops_status_for_adhoc_day(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.instructor == user
+    assert assignment.member_for("instructor") == user
     mock_notify.assert_called_once()
 
 
@@ -824,7 +824,7 @@ def test_post_does_not_fire_notify_when_concurrent_fill(client, django_user_mode
     )
 
     # Pre-fill the slot so second's POST finds 0 rows
-    assignment.instructor = first
+    assignment.assign("instructor", first)
     assignment.save(update_fields=["instructor"])
 
     client.force_login(second)
@@ -916,7 +916,7 @@ def test_post_race_guard_redirects_to_next(client, django_user_model):
     first = _make_user(django_user_model, username="first", roles=["instructor"])
     second = _make_user(django_user_model, username="second", roles=["instructor"])
     assignment = _future_assignment()
-    assignment.instructor = first
+    assignment.assign("instructor", first)
     assignment.save(update_fields=["instructor"])
 
     client.force_login(second)
@@ -926,7 +926,7 @@ def test_post_race_guard_redirects_to_next(client, django_user_model):
     assert response.status_code == 302
     assert response["Location"] == day_url
     assignment.refresh_from_db()
-    assert assignment.instructor == first
+    assert assignment.member_for("instructor") == first
 
 
 @pytest.mark.django_db

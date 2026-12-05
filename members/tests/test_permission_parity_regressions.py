@@ -144,7 +144,7 @@ def test_training_record_grant_is_not_flying_instructor_eligibility(client, memb
     )
     assert response.status_code == 403
     assignment.refresh_from_db()
-    assert assignment.instructor_id is None
+    assert assignment.member_id_for("instructor") is None
 
 
 def test_active_member_retains_written_test_practice_builder(client, member):

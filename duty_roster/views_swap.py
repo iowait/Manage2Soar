@@ -43,7 +43,7 @@ from .models import (
 )
 from .permissions import has_all_swap_requests_access
 from .utils.ics import generate_swap_ics
-from .utils.positions import SWAP_CODE_TO_KEY
+from .utils.positions import SWAP_CODE_TO_KEY, is_builtin_alias
 from .utils.role_resolution import RoleResolutionService
 from .utils.roles import commercial_duty_enabled, member_is_commercial_pilot
 
@@ -1046,13 +1046,10 @@ def update_duty_assignments(swap_request, offer):
         original_legacy_role_key = (
             original_row.legacy_role_key or resolved_legacy_role_key
         )
-        if original_legacy_role_key:
-            legacy_field_name = DutyAssignment.LEGACY_ROLE_TO_FIELD.get(
-                original_legacy_role_key
-            )
-            if legacy_field_name:
-                setattr(original_assignment, legacy_field_name, offer.offered_by)
-                original_assignment.save(update_fields=[legacy_field_name])
+        # A club position that stands in for a built-in one (its legacy key)
+        # also fills that built-in position.
+        if is_builtin_alias(original_legacy_role_key, original_row.role_key):
+            original_assignment.assign(original_legacy_role_key, offer.offered_by)
 
         if offer.offer_type == "swap" and offer.proposed_swap_date:
             swap_assignment, _created = DutyAssignment.objects.get_or_create(
@@ -1093,13 +1090,9 @@ def update_duty_assignments(swap_request, offer):
             if swap_row_fields_to_update:
                 swap_row.save(update_fields=swap_row_fields_to_update)
 
-            if swap_row.legacy_role_key:
-                legacy_field_name = DutyAssignment.LEGACY_ROLE_TO_FIELD.get(
-                    swap_row.legacy_role_key
-                )
-                if legacy_field_name:
-                    setattr(swap_assignment, legacy_field_name, swap_request.requester)
-                    swap_assignment.save(update_fields=[legacy_field_name])
+            if is_builtin_alias(swap_row.legacy_role_key, swap_row.role_key):
+                swap_assignment.assign(swap_row.legacy_role_key, swap_request.requester)
+
         return
 
     position_key = SWAP_CODE_TO_KEY.get(swap_request.role)

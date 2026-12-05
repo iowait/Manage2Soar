@@ -51,8 +51,7 @@ def student(db):
 def accepted_slot(db, instructor, student):
     """Create an accepted instruction slot with an assigned instructor."""
     assignment = DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=7),
-        instructor=instructor,
+        date=date.today() + timedelta(days=7), crew={"instructor": instructor}
     )
     return InstructionSlot.objects.create(
         assignment=assignment,
