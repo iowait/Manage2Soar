@@ -138,6 +138,25 @@ CREW_ORDER = (
 )
 
 
+# Logsheet crew field -> the roster position it is prefilled from.
+LOGSHEET_CREW_POSITIONS = {
+    "duty_officer": "duty_officer",
+    "assistant_duty_officer": "assistant_duty_officer",
+    "duty_instructor": "instructor",
+    "surge_instructor": "surge_instructor",
+    "tow_pilot": "towpilot",
+    "surge_tow_pilot": "surge_towpilot",
+}
+
+
+def logsheet_crew_initial(assignment):
+    """``{logsheet crew field: member id or None}`` from a duty day's crew."""
+    return {
+        field: (assignment.member_id_for(key) if assignment else None)
+        for field, key in LOGSHEET_CREW_POSITIONS.items()
+    }
+
+
 def position_titles(config=None):
     """``{position key: title}`` for every position a day's crew can fill.
 

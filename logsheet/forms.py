@@ -840,23 +840,14 @@ class CreateLogsheetForm(forms.ModelForm):
         if duty_assignment_date:
             try:
                 from duty_roster.models import DutyAssignment
+                from duty_roster.utils.positions import logsheet_crew_initial
 
                 assignment = DutyAssignment.objects.filter(
                     date=duty_assignment_date
                 ).first()
                 if assignment:
-                    self.fields["duty_officer"].initial = assignment.duty_officer_id
-                    self.fields["assistant_duty_officer"].initial = (
-                        assignment.assistant_duty_officer_id
-                    )
-                    self.fields["duty_instructor"].initial = assignment.instructor_id
-                    self.fields["surge_instructor"].initial = (
-                        assignment.surge_instructor_id
-                    )
-                    self.fields["tow_pilot"].initial = assignment.tow_pilot_id
-                    self.fields["surge_tow_pilot"].initial = (
-                        assignment.surge_tow_pilot_id
-                    )
+                    for field, member_id in logsheet_crew_initial(assignment).items():
+                        self.fields[field].initial = member_id
             except Exception as e:
                 logging.warning(
                     f"Failed to set initial values from duty assignment: {e}"

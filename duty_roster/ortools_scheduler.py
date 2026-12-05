@@ -1114,7 +1114,6 @@ def extract_scheduling_data(
     from django.utils.timezone import now
 
     from duty_roster.roster_generator import (
-        DUTY_ROLE_TO_ASSIGNMENT_FIELD,
         count_calendar_months_inclusive,
         get_duty_dates_in_range,
         get_previous_scheduled_assignment,
@@ -1254,9 +1253,7 @@ def extract_scheduling_data(
         previous_assignment = get_previous_scheduled_assignment(duty_days[0])
         if previous_assignment:
             for role in roles:
-                field_name = DUTY_ROLE_TO_ASSIGNMENT_FIELD.get(role)
-                if field_name:
-                    prior_assignments[role] = getattr(previous_assignment, field_name)
+                prior_assignments[role] = previous_assignment.member_id_for(role)
 
     return SchedulingData(
         members=members,
