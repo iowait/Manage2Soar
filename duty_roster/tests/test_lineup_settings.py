@@ -63,14 +63,14 @@ def test_hole_follows_shown_as_hole(client, config):
 
     assert client.post(url).status_code == 302
     assignment.refresh_from_db()
-    assert assignment.tow_pilot_id == member.pk
+    assert assignment.member_id_for("towpilot") == member.pk
 
-    assignment.tow_pilot = None
+    assignment.assign("towpilot", None)
     assignment.save()
     _set(config, "towpilot", shown_as_hole=False)
     client.post(url)
     assignment.refresh_from_db()
-    assert assignment.tow_pilot_id is None
+    assert assignment.member_id_for("towpilot") is None
 
 
 @pytest.mark.django_db
@@ -99,7 +99,7 @@ def test_adhoc_day_confirms_when_required_positions_are_filled(mock_send, config
         date=date.today() + timedelta(days=3),
         is_scheduled=False,
         is_confirmed=False,
-        tow_pilot=tug,
+        crew={"towpilot": tug},
     )
     notify_ops_status(day)
     day.refresh_from_db()
@@ -108,7 +108,7 @@ def test_adhoc_day_confirms_when_required_positions_are_filled(mock_send, config
     # A club that needs only an instructor and a tow pilot.
     _set(config, "duty_officer", required_for_operations=False)
     _set(config, "instructor", required_for_operations=True)
-    day.instructor = instructor
+    day.assign("instructor", instructor)
     day.save()
     notify_ops_status(day)
     day.refresh_from_db()

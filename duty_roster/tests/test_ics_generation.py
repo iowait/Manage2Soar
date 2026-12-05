@@ -224,7 +224,7 @@ class TestGeneratePreopIcs:
         assignment = DutyAssignment.objects.create(
             date=date.today() + timedelta(days=1),
             is_scheduled=True,
-            tow_pilot=member,
+            crew={"towpilot": member},
         )
 
         ics_content = generate_preop_ics(
@@ -415,9 +415,7 @@ class TestIcsAttachmentInEmails:
 
         target_date = date.today() + timedelta(days=1)
         DutyAssignment.objects.create(
-            date=target_date,
-            is_scheduled=True,
-            duty_officer=member,
+            date=target_date, is_scheduled=True, crew={"duty_officer": member}
         )
 
         # Mock email sending

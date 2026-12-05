@@ -53,9 +53,9 @@ def _make_member(django_user_model, username, **extra):
 
 def _make_assignment(primary, date_offset=60, surge=None):
     test_date = date.today() + timedelta(days=date_offset)
-    a = DutyAssignment.objects.create(date=test_date, instructor=primary)
+    a = DutyAssignment.objects.create(date=test_date, crew={"instructor": primary})
     if surge:
-        a.surge_instructor = surge
+        a.assign("surge_instructor", surge)
         a.save(update_fields=["surge_instructor"])
     return a
 
@@ -123,7 +123,7 @@ def test_signup_assigns_surge_when_only_surge_present(django_user_model):
     # Create assignment with no primary; set surge manually
     test_date = date.today() + timedelta(days=62)
     assignment = DutyAssignment.objects.create(
-        date=test_date, instructor=None, surge_instructor=surge
+        date=test_date, crew={"instructor": None, "surge_instructor": surge}
     )
 
     form = InstructionRequestForm(

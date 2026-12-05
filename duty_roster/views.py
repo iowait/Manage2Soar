@@ -84,6 +84,7 @@ from .roster_generator import (
 from .utils.positions import (
     SWAP_CODE_TO_KEY,
     hole_builtin_roles,
+    is_builtin_alias,
     minimum_crew_present,
     roster_positions_enabled,
     scheduled_builtin_roles,
@@ -2023,17 +2024,13 @@ def assignment_save_form(request, year, month, day):
 
     form = DutyAssignmentForm(request.POST, instance=assignment)
     if form.is_valid():
-        assignment = form.save(commit=False)
+        assignment = form.save()
 
-        # Check for tow pilot to confirm ad-hoc day
+        # Confirm an ad-hoc day once every required position is filled.
         if not assignment.is_confirmed and not assignment.is_scheduled:
-            # The form has set the columns but not saved yet, so read them.
-            if assignment.tow_pilot and assignment.duty_officer:
+            if minimum_crew_present(assignment):
                 assignment.is_confirmed = True
-
-        assignment.save()
-
-        form.save()
+                assignment.save(update_fields=["is_confirmed"])
 
         # Return HTMX response to refresh calendar body with specific month context
         return calendar_refresh_response(year, month)
@@ -3383,7 +3380,6 @@ def propose_roster(request):
                         date__lte=active_end,
                     ).delete()
 
-                    unsupported_assigned_roles = set()
                     for e in draft_entries:
                         try:
                             edt = dt_date.fromisoformat(e["date"])
@@ -3392,33 +3388,17 @@ def propose_roster(request):
                                 "Skipping draft entry with invalid publish date: %r", e
                             )
                             continue
-                        assignment_data = {
-                            "date": edt,
-                            "location": default_field,
-                        }
-                        normalized_role_rows = []
+                        assignment = DutyAssignment.objects.create(
+                            date=edt, location=default_field
+                        )
+                        created_assignments.append(assignment)
                         for role, mem in e["slots"].items():
                             if not mem:
                                 continue
-
-                            role_def = role_definitions_by_key.get(role)
-                            legacy_role_key = (
-                                role_def.legacy_role_key
-                                if role_def and role_def.legacy_role_key
-                                else role
-                            )
-                            field_name = DutyAssignment.LEGACY_ROLE_TO_FIELD.get(
-                                legacy_role_key
-                            )
-
-                            if not field_name:
-                                unsupported_assigned_roles.add(get_role_title(role))
-
                             try:
                                 member = members_by_id.get(int(mem))
                             except (TypeError, ValueError):
                                 member = None
-
                             if not member:
                                 logger.warning(
                                     "Skipping missing/invalid member id %s for role %s on %s",
@@ -3428,49 +3408,25 @@ def propose_roster(request):
                                 )
                                 continue
 
-                            if field_name:
-                                try:
-                                    assignment_data[field_name] = member
-                                except Exception:
-                                    logger.exception(
-                                        "Failed assigning legacy field %s for %s",
-                                        field_name,
-                                        edt.isoformat(),
+                            assignment.assign(role, member)
+                            role_def = role_definitions_by_key.get(role)
+                            if role_def:
+                                row_fields = {
+                                    "role_definition": role_def,
+                                    "shift_code": role_def.shift_code or "",
+                                }
+                                if role_def.legacy_role_key:
+                                    row_fields["legacy_role_key"] = (
+                                        role_def.legacy_role_key
                                     )
+                                DutyAssignmentRole.objects.filter(
+                                    assignment=assignment, role_key=role
+                                ).update(**row_fields)
+                                # A club position standing in for a built-in
+                                # one also fills that built-in position.
+                                if is_builtin_alias(role_def.legacy_role_key, role):
+                                    assignment.assign(role_def.legacy_role_key, member)
 
-                            # Keep dynamic role rows separate from legacy rows.
-                            # Legacy rows are synced from assignment fields post-save.
-                            if role not in DutyAssignment.LEGACY_ROLE_TO_FIELD:
-                                normalized_role_rows.append(
-                                    DutyAssignmentRole(
-                                        assignment=None,
-                                        role_key=role,
-                                        member=member,
-                                        role_definition=role_def,
-                                        legacy_role_key=(
-                                            legacy_role_key if field_name else ""
-                                        ),
-                                        shift_code=(
-                                            role_def.shift_code if role_def else ""
-                                        ),
-                                    )
-                                )
-
-                        assignment = DutyAssignment.objects.create(**assignment_data)
-                        created_assignments.append(assignment)
-                        if normalized_role_rows:
-                            for row in normalized_role_rows:
-                                row.assignment = assignment
-                            DutyAssignmentRole.objects.bulk_create(normalized_role_rows)
-
-                if unsupported_assigned_roles:
-                    unsupported_list = ", ".join(sorted(unsupported_assigned_roles))
-                    messages.warning(
-                        request,
-                        "Some configured dynamic roles do not map to legacy assignment "
-                        "columns. They were stored in normalized assignment rows only: "
-                        f"{unsupported_list}.",
-                    )
             except Exception:
                 logger.exception("Failed publishing proposed roster")
                 messages.error(

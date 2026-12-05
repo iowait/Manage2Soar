@@ -140,7 +140,7 @@ def test_propose_roster_legacy_role_discovery_unchanged_when_dynamic_disabled(
 
 
 @pytest.mark.django_db
-def test_publish_warns_and_skips_unmappable_dynamic_roles(
+def test_publish_stores_club_positions_without_warning(
     client, rostermeister, helper_member
 ):
     config = SiteConfiguration.objects.create(
@@ -195,14 +195,15 @@ def test_publish_warns_and_skips_unmappable_dynamic_roles(
 
     assert response.status_code == 200
     messages = [str(m) for m in get_messages(response.wsgi_request)]
-    assert any("normalized assignment rows only" in message for message in messages)
+    # Club positions are stored in the role rows like any other position.
+    assert not any("normalized assignment rows only" in message for message in messages)
 
     assignment = DutyAssignment.objects.get(date=date(2026, 3, 7))
-    assert assignment.instructor is None
-    assert assignment.tow_pilot is None
-    assert assignment.duty_officer is None
-    assert assignment.assistant_duty_officer is None
-    assert assignment.commercial_pilot is None
+    assert assignment.member_for("instructor") is None
+    assert assignment.member_for("towpilot") is None
+    assert assignment.member_for("duty_officer") is None
+    assert assignment.member_for("assistant_duty_officer") is None
+    assert assignment.member_for("commercial_pilot") is None
 
     role_row = DutyAssignmentRole.objects.get(assignment=assignment, role_key="am_tow")
     assert role_row.member == helper_member
@@ -260,7 +261,7 @@ def test_publish_dual_writes_legacy_and_normalized_rows(
     assert response.status_code == 200
 
     assignment = DutyAssignment.objects.get(date=date(2026, 3, 14))
-    assert assignment.instructor == helper_member
+    assert assignment.member_for("instructor") == helper_member
 
     role_row = DutyAssignmentRole.objects.get(
         assignment=assignment,
@@ -328,7 +329,7 @@ def test_publish_dynamic_role_with_legacy_mapping_writes_both_paths(
     assert response.status_code == 200
 
     assignment = DutyAssignment.objects.get(date=date(2026, 3, 21))
-    assert assignment.tow_pilot == helper_member
+    assert assignment.member_for("towpilot") == helper_member
 
     dynamic_row = DutyAssignmentRole.objects.get(
         assignment=assignment, role_key="am_tow"

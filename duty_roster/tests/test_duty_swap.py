@@ -170,8 +170,7 @@ def ado_inactive(db):
 def alice_duty_assignment(alice, db):
     """Create a duty assignment for Alice (tow pilot) in the future."""
     return DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=14),
-        tow_pilot=alice,
+        date=date.today() + timedelta(days=14), crew={"towpilot": alice}
     )
 
 
@@ -179,8 +178,7 @@ def alice_duty_assignment(alice, db):
 def bob_duty_assignment(bob, db):
     """Create a duty assignment for Bob (tow pilot) in the future."""
     return DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=21),
-        tow_pilot=bob,
+        date=date.today() + timedelta(days=21), crew={"towpilot": bob}
     )
 
 
@@ -213,7 +211,7 @@ def ado_duty_assignment(ado_requester, db):
     """Create a future duty assignment for an assistant duty officer."""
     return DutyAssignment.objects.create(
         date=date.today() + timedelta(days=16),
-        assistant_duty_officer=ado_requester,
+        crew={"assistant_duty_officer": ado_requester},
     )
 
 
@@ -293,7 +291,7 @@ class TestDutySwapRequestModel:
     def test_get_urgency_level_normal(self, alice, db):
         """>14 days out is normal urgency."""
         future_date = date.today() + timedelta(days=21)
-        DutyAssignment.objects.create(date=future_date, tow_pilot=alice)
+        DutyAssignment.objects.create(date=future_date, crew={"towpilot": alice})
         request = DutySwapRequest.objects.create(
             requester=alice,
             original_date=future_date,
@@ -304,7 +302,7 @@ class TestDutySwapRequestModel:
     def test_get_urgency_level_soon(self, alice, db):
         """8-14 days out is 'soon' urgency."""
         future_date = date.today() + timedelta(days=10)
-        DutyAssignment.objects.create(date=future_date, tow_pilot=alice)
+        DutyAssignment.objects.create(date=future_date, crew={"towpilot": alice})
         request = DutySwapRequest.objects.create(
             requester=alice,
             original_date=future_date,
@@ -315,7 +313,7 @@ class TestDutySwapRequestModel:
     def test_get_urgency_level_urgent(self, alice, db):
         """3-7 days out is 'urgent' urgency."""
         future_date = date.today() + timedelta(days=5)
-        DutyAssignment.objects.create(date=future_date, tow_pilot=alice)
+        DutyAssignment.objects.create(date=future_date, crew={"towpilot": alice})
         request = DutySwapRequest.objects.create(
             requester=alice,
             original_date=future_date,
@@ -326,7 +324,7 @@ class TestDutySwapRequestModel:
     def test_get_urgency_level_emergency(self, alice, db):
         """<3 days out is 'emergency' urgency."""
         future_date = date.today() + timedelta(days=1)
-        DutyAssignment.objects.create(date=future_date, tow_pilot=alice)
+        DutyAssignment.objects.create(date=future_date, crew={"towpilot": alice})
         request = DutySwapRequest.objects.create(
             requester=alice,
             original_date=future_date,
@@ -562,9 +560,7 @@ class TestDutySwapOfferForm:
         """Swap date choices should exclude ad-hoc assignments for static roles."""
         adhoc_date = date.today() + timedelta(days=28)
         DutyAssignment.objects.create(
-            date=adhoc_date,
-            tow_pilot=bob,
-            is_scheduled=False,
+            date=adhoc_date, is_scheduled=False, crew={"towpilot": bob}
         )
 
         form = DutySwapOfferForm(swap_request=swap_request, offered_by=bob)
@@ -888,7 +884,7 @@ class TestSwapOfferWorkflow:
         assert swap_request.accepted_offer == offer
 
         updated_assignment = DutyAssignment.objects.get(date=swap_request.original_date)
-        assert updated_assignment.tow_pilot == bob
+        assert updated_assignment.member_for("towpilot") == bob
 
     def test_make_swap_offer(
         self, client, bob, swap_request, bob_duty_assignment, site_config
@@ -989,7 +985,10 @@ class TestSwapOfferWorkflow:
         updated_assignment = DutyAssignment.objects.get(
             date=ado_swap_request.original_date
         )
-        assert updated_assignment.assistant_duty_officer == ado_helper_probationary
+        assert (
+            updated_assignment.member_for("assistant_duty_officer")
+            == ado_helper_probationary
+        )
 
     def test_ado_non_qualified_member_is_rejected(
         self, client, ado_non_qualified, ado_swap_request, site_config
@@ -1409,12 +1408,10 @@ class TestDynamicAssignmentUpdateEdgeCases:
         original_date = date.today() + timedelta(days=22)
         proposed_swap_date = date.today() + timedelta(days=29)
         original_assignment = DutyAssignment.objects.create(
-            date=original_date,
-            tow_pilot=alice,
+            date=original_date, crew={"towpilot": alice}
         )
         swap_assignment = DutyAssignment.objects.create(
-            date=proposed_swap_date,
-            tow_pilot=bob,
+            date=proposed_swap_date, crew={"towpilot": bob}
         )
 
         DutyAssignmentRole.objects.create(
@@ -1458,9 +1455,9 @@ class TestDynamicAssignmentUpdateEdgeCases:
 
         assert recreated_original_row.member == bob
         assert recreated_original_row.legacy_role_key == "towpilot"
-        assert original_assignment.tow_pilot == bob
+        assert original_assignment.member_for("towpilot") == bob
         assert swap_row.member == alice
-        assert swap_assignment.tow_pilot == alice
+        assert swap_assignment.member_for("towpilot") == alice
 
     def test_dynamic_swap_creates_missing_role_row_on_proposed_swap_date(
         self, alice, bob, site_config
@@ -1479,12 +1476,10 @@ class TestDynamicAssignmentUpdateEdgeCases:
         original_date = date.today() + timedelta(days=13)
         proposed_swap_date = date.today() + timedelta(days=20)
         original_assignment = DutyAssignment.objects.create(
-            date=original_date,
-            tow_pilot=alice,
+            date=original_date, crew={"towpilot": alice}
         )
         swap_assignment = DutyAssignment.objects.create(
-            date=proposed_swap_date,
-            tow_pilot=bob,
+            date=proposed_swap_date, crew={"towpilot": bob}
         )
 
         original_row = DutyAssignmentRole.objects.create(
@@ -1523,10 +1518,10 @@ class TestDynamicAssignmentUpdateEdgeCases:
         )
 
         assert original_row.member == bob
-        assert original_assignment.tow_pilot == bob
+        assert original_assignment.member_for("towpilot") == bob
         assert created_swap_row.member == alice
         assert created_swap_row.legacy_role_key == "towpilot"
-        assert swap_assignment.tow_pilot == alice
+        assert swap_assignment.member_for("towpilot") == alice
 
     def test_dynamic_swap_backfills_existing_swap_row_metadata_and_surge_legacy_sync(
         self, alice, bob, site_config
@@ -1547,12 +1542,10 @@ class TestDynamicAssignmentUpdateEdgeCases:
         proposed_swap_date = date.today() + timedelta(days=24)
 
         original_assignment = DutyAssignment.objects.create(
-            date=original_date,
-            surge_tow_pilot=alice,
+            date=original_date, crew={"surge_towpilot": alice}
         )
         swap_assignment = DutyAssignment.objects.create(
-            date=proposed_swap_date,
-            surge_tow_pilot=bob,
+            date=proposed_swap_date, crew={"surge_towpilot": bob}
         )
 
         DutyAssignmentRole.objects.create(
@@ -1596,8 +1589,8 @@ class TestDynamicAssignmentUpdateEdgeCases:
             role_key="surge_launch_coord",
         )
 
-        assert original_assignment.surge_tow_pilot == bob
-        assert swap_assignment.surge_tow_pilot == alice
+        assert original_assignment.member_for("surge_towpilot") == bob
+        assert swap_assignment.member_for("surge_towpilot") == alice
         assert swap_row.member == alice
         assert swap_row.legacy_role_key == "surge_towpilot"
         assert swap_row.shift_code == "pm"
@@ -2479,9 +2472,7 @@ class TestVolunteerOpportunitiesEdgeCases:
         """No opportunity is shown for a role that is already filled."""
         future = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=future,
-            is_scheduled=True,
-            tow_pilot=alice,  # alice's own slot is filled
+            date=future, is_scheduled=True, crew={"towpilot": alice}
         )
         client.force_login(alice)
         url = reverse("duty_roster:open_swap_requests")
@@ -2530,9 +2521,7 @@ class TestVolunteerOpportunitiesEdgeCases:
         )
         future = date.today() + timedelta(days=8)
         DutyAssignment.objects.create(
-            date=future,
-            is_scheduled=True,
-            instructor=multi_role,  # already has instructor role
+            date=future, is_scheduled=True, crew={"instructor": multi_role}
         )
         client.force_login(multi_role)
         url = reverse("duty_roster:open_swap_requests")
@@ -2568,9 +2557,7 @@ class TestVolunteerOpportunitiesEdgeCases:
         )
         future = date.today() + timedelta(days=9)
         DutyAssignment.objects.create(
-            date=future,
-            is_scheduled=True,
-            tow_pilot=multi_role,  # already has tow pilot role
+            date=future, is_scheduled=True, crew={"towpilot": multi_role}
         )
         client.force_login(multi_role)
         url = reverse("duty_roster:open_swap_requests")

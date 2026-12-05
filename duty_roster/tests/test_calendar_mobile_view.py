@@ -45,9 +45,7 @@ def test_calendar_renders_compact_role_icons_markup(client):
     )
 
     DutyAssignment.objects.create(
-        date=day,
-        instructor=instructor,
-        tow_pilot=towpilot,
+        date=day, crew={"instructor": instructor, "towpilot": towpilot}
     )
 
     client.force_login(viewer)
@@ -139,7 +137,9 @@ def test_agenda_quick_actions_show_disabled_plan_to_fly_when_instruction_exists(
         roles=["instructor"],
     )
 
-    assignment = DutyAssignment.objects.create(date=day, instructor=instructor)
+    assignment = DutyAssignment.objects.create(
+        date=day, crew={"instructor": instructor}
+    )
     InstructionSlot.objects.create(assignment=assignment, student=viewer)
 
     client.force_login(viewer)
@@ -183,7 +183,7 @@ def test_agenda_hides_duty_phone_when_per_field_preference_is_hidden(client):
         membership_status="Full Member",
     )
     day = date.today() + timedelta(days=7)
-    DutyAssignment.objects.create(date=day, instructor=instructor)
+    DutyAssignment.objects.create(date=day, crew={"instructor": instructor})
 
     client.force_login(viewer)
     response = client.get(
@@ -394,7 +394,7 @@ def test_agenda_quick_actions_open_modal_panel_urls(client):
         roles=["instructor"],
     )
 
-    DutyAssignment.objects.create(date=day, instructor=instructor)
+    DutyAssignment.objects.create(date=day, crew={"instructor": instructor})
 
     client.force_login(viewer)
     response = client.get(

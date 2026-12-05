@@ -157,6 +157,15 @@ def logsheet_crew_initial(assignment):
     }
 
 
+def is_builtin_alias(legacy_key, role_key) -> bool:
+    """Whether a position ``role_key`` stands in for built-in ``legacy_key``.
+
+    A club position with a legacy key (e.g. "tow_am" for "towpilot") also
+    fills the built-in position it maps to.
+    """
+    return bool(legacy_key) and legacy_key != role_key and legacy_key in CREW_ORDER
+
+
 def position_titles(config=None):
     """``{position key: title}`` for every position a day's crew can fill.
 

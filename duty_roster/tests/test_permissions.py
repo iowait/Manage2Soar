@@ -131,7 +131,7 @@ def test_inactive_rostermeister_cannot_mutate_assignment_edit_form(
 
     assignment.refresh_from_db()
     assert response.status_code == 403
-    assert assignment.instructor_id is None
+    assert assignment.member_id_for("instructor") is None
 
 
 @pytest.mark.django_db

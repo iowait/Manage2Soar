@@ -589,8 +589,8 @@ class InstructionSlotModelTests(TestCase):
         self.future_date = date.today() + timedelta(days=7)
         self.assignment = DutyAssignment.objects.create(
             date=self.future_date,
-            instructor=self.instructor,
             location=self.airfield,
+            crew={"instructor": self.instructor},
         )
 
     def test_instruction_slot_creation(self):
@@ -702,8 +702,8 @@ class InstructionRequestViewTests(TestCase):
         self.future_date = date.today() + timedelta(days=7)
         self.assignment = DutyAssignment.objects.create(
             date=self.future_date,
-            instructor=self.instructor,
             location=self.airfield,
+            crew={"instructor": self.instructor},
         )
 
     def test_student_can_request_instruction(self):
@@ -887,8 +887,8 @@ class InstructorManagementViewTests(TestCase):
         self.future_date = date.today() + timedelta(days=7)
         self.assignment = DutyAssignment.objects.create(
             date=self.future_date,
-            instructor=self.instructor,
             location=self.airfield,
+            crew={"instructor": self.instructor},
         )
 
     def test_instructor_can_see_requests(self):
@@ -1111,9 +1111,7 @@ class InstructionRequestEdgeCaseTests(TestCase):
 
         past_date = date.today() - timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=past_date,
-            instructor=self.instructor,
-            location=self.airfield,
+            date=past_date, location=self.airfield, crew={"instructor": self.instructor}
         )
 
         self.client.login(username="student", password="testpass123")
@@ -1147,9 +1145,7 @@ class InstructionRequestEdgeCaseTests(TestCase):
 
         past_date = date.today() - timedelta(days=7)
         assignment = DutyAssignment.objects.create(
-            date=past_date,
-            instructor=self.instructor,
-            location=self.airfield,
+            date=past_date, location=self.airfield, crew={"instructor": self.instructor}
         )
 
         slot = InstructionSlot.objects.create(
@@ -1179,8 +1175,8 @@ class InstructionRequestEdgeCaseTests(TestCase):
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
             date=future_date,
-            instructor=self.instructor,
             location=self.airfield,
+            crew={"instructor": self.instructor},
         )
 
         slot = InstructionSlot.objects.create(
@@ -1207,9 +1203,8 @@ class InstructionRequestEdgeCaseTests(TestCase):
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
             date=future_date,
-            instructor=None,
-            surge_instructor=None,
             location=self.airfield,
+            crew={"instructor": None, "surge_instructor": None},
         )
 
         self.client.login(username="student", password="testpass123")
@@ -1253,9 +1248,8 @@ class InstructionRequestEdgeCaseTests(TestCase):
         future_date = date.today() + timedelta(days=7)
         assignment = DutyAssignment.objects.create(
             date=future_date,
-            instructor=None,
-            surge_instructor=surge_instructor,
             location=self.airfield,
+            crew={"instructor": None, "surge_instructor": surge_instructor},
         )
 
         self.client.login(username="student", password="testpass123")

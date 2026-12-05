@@ -44,9 +44,9 @@ def _make_site_config():
 
 def _make_assignment(primary, date_offset=60, surge=None):
     test_date = date.today() + timedelta(days=date_offset)
-    a = DutyAssignment.objects.create(date=test_date, instructor=primary)
+    a = DutyAssignment.objects.create(date=test_date, crew={"instructor": primary})
     if surge:
-        a.surge_instructor = surge
+        a.assign("surge_instructor", surge)
         a.save(update_fields=["surge_instructor"])
     return a
 

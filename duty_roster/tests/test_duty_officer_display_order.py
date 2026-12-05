@@ -57,12 +57,14 @@ def test_calendar_day_modal_orders_do_ado_before_surge_roles(client):
     target_day = date.today() + timedelta(days=7)
     assignment = DutyAssignment.objects.create(
         date=target_day,
-        instructor=instructor,
-        tow_pilot=tow,
-        duty_officer=do_member,
-        assistant_duty_officer=ado_member,
-        surge_instructor=surge_instructor,
-        surge_tow_pilot=surge_tow,
+        crew={
+            "instructor": instructor,
+            "towpilot": tow,
+            "duty_officer": do_member,
+            "assistant_duty_officer": ado_member,
+            "surge_instructor": surge_instructor,
+            "surge_towpilot": surge_tow,
+        },
     )
 
     client.force_login(viewer)
@@ -107,8 +109,7 @@ def test_calendar_agenda_shows_bootstrap_icons_for_do_and_ado(client):
     target_day = date.today() + timedelta(days=10)
     DutyAssignment.objects.create(
         date=target_day,
-        duty_officer=do_member,
-        assistant_duty_officer=ado_member,
+        crew={"duty_officer": do_member, "assistant_duty_officer": ado_member},
     )
 
     client.force_login(viewer)

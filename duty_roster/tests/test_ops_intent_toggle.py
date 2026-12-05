@@ -49,7 +49,7 @@ def test_ops_intent_toggle_sends_member_flight_intent_email_for_club_single(
     )
 
     ops_day = date.today() + timedelta(days=7)
-    DutyAssignment.objects.create(date=ops_day, instructor=instructor)
+    DutyAssignment.objects.create(date=ops_day, crew={"instructor": instructor})
 
     client.force_login(pilot)
     mail.outbox.clear()
@@ -96,7 +96,7 @@ def test_ops_intent_toggle_does_not_notify_for_private_only_intent(
     )
 
     ops_day = date.today() + timedelta(days=8)
-    DutyAssignment.objects.create(date=ops_day, instructor=instructor)
+    DutyAssignment.objects.create(date=ops_day, crew={"instructor": instructor})
 
     client.force_login(pilot)
     mail.outbox.clear()
@@ -137,7 +137,9 @@ def test_ops_intent_toggle_blocks_new_intent_when_instruction_request_exists(
     )
 
     ops_day = date.today() + timedelta(days=9)
-    assignment = DutyAssignment.objects.create(date=ops_day, instructor=instructor)
+    assignment = DutyAssignment.objects.create(
+        date=ops_day, crew={"instructor": instructor}
+    )
     InstructionSlot.objects.create(
         assignment=assignment,
         student=pilot,

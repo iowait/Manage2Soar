@@ -32,7 +32,9 @@ def _make_member(django_user_model, username, **extra):
 
 def _make_assignment(instructor, date_offset=30):
     test_date = date.today() + timedelta(days=date_offset)
-    return DutyAssignment.objects.create(date=test_date, instructor=instructor)
+    return DutyAssignment.objects.create(
+        date=test_date, crew={"instructor": instructor}
+    )
 
 
 def _make_accepted_students(django_user_model, assignment, count=4):
@@ -99,7 +101,7 @@ def test_surge_instructor_cannot_send_surge_request(client, django_user_model):
     primary = _make_member(django_user_model, "primary2", roles=["instructor"])
     surge = _make_member(django_user_model, "surge2", roles=["instructor"])
     assignment = _make_assignment(primary, date_offset=31)
-    assignment.surge_instructor = surge
+    assignment.assign("surge_instructor", surge)
     assignment.save(update_fields=["surge_instructor"])
 
     client.force_login(surge)
@@ -181,8 +183,8 @@ def test_resend_surge_request_sends_email_even_when_already_notified(
     # Pre-set surge_notified=True (simulates a previous notification)
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=34),
-        instructor=instructor,
         surge_notified=True,
+        crew={"instructor": instructor},
     )
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -295,8 +297,8 @@ def test_template_shows_resend_button_when_surge_already_notified(
     instructor = _make_member(django_user_model, "tmpl_instr2", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=41),
-        instructor=instructor,
         surge_notified=True,
+        crew={"instructor": instructor},
     )
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -331,8 +333,7 @@ def test_template_shows_assigned_message_when_surge_instructor_set(
     )
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=42),
-        instructor=instructor,
-        surge_instructor=surge,
+        crew={"instructor": instructor, "surge_instructor": surge},
     )
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -369,8 +370,7 @@ def test_template_shows_static_text_to_non_primary_instructor(
     )
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=43),
-        instructor=primary,
-        surge_instructor=surge,
+        crew={"instructor": primary, "surge_instructor": surge},
     )
     _make_accepted_students(django_user_model, assignment, count=4)
 
@@ -405,8 +405,7 @@ def test_surge_request_blocked_when_surge_instructor_already_assigned(
     surge = _make_member(django_user_model, "surge_blk", roles=["instructor"])
     assignment = DutyAssignment.objects.create(
         date=date.today() + timedelta(days=50),
-        instructor=primary,
-        surge_instructor=surge,
+        crew={"instructor": primary, "surge_instructor": surge},
     )
 
     client.force_login(primary)

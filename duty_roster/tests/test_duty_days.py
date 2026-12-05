@@ -170,11 +170,17 @@ def test_adhoc_emails_name_the_required_positions(config, settings):
     html = proposed.alternatives[0][0]
     assert "<strong>Tug Driver:</strong>" in html
 
-    day.instructor = Member.objects.create_user(
-        username="cfi", membership_status="Full Member", roles=["instructor"]
+    day.assign(
+        "instructor",
+        Member.objects.create_user(
+            username="cfi", membership_status="Full Member", roles=["instructor"]
+        ),
     )
-    day.tow_pilot = Member.objects.create_user(
-        username="tug", membership_status="Full Member", roles=["towpilot"]
+    day.assign(
+        "towpilot",
+        Member.objects.create_user(
+            username="tug", membership_status="Full Member", roles=["towpilot"]
+        ),
     )
     day.save()
     notify_ops_status(day)

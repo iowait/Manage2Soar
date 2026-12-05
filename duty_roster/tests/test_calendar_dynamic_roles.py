@@ -558,8 +558,7 @@ def test_calendar_day_modal_mapped_dynamic_role_shows_coverage_link(client):
 
     duty_date = date.today() + timedelta(days=12)
     assignment = DutyAssignment.objects.create(
-        date=duty_date,
-        tow_pilot=dynamic_member,
+        date=duty_date, crew={"towpilot": dynamic_member}
     )
     DutyAssignmentRole.objects.create(
         assignment=assignment,

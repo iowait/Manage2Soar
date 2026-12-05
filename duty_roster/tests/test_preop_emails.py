@@ -104,9 +104,11 @@ def duty_assignment(db, members, tomorrow):
     return DutyAssignment.objects.create(
         date=tomorrow,
         is_scheduled=True,
-        instructor=members["instructor"],
-        tow_pilot=members["tow_pilot"],
-        duty_officer=members["duty_officer"],
+        crew={
+            "instructor": members["instructor"],
+            "towpilot": members["tow_pilot"],
+            "duty_officer": members["duty_officer"],
+        },
     )
 
 
@@ -467,9 +469,11 @@ class TestSendDutyPreopEmails:
             date=tomorrow,
             is_scheduled=False,
             is_confirmed=True,
-            instructor=members["instructor"],
-            tow_pilot=members["tow_pilot"],
-            duty_officer=members["duty_officer"],
+            crew={
+                "instructor": members["instructor"],
+                "towpilot": members["tow_pilot"],
+                "duty_officer": members["duty_officer"],
+            },
         )
 
         out = StringIO()
@@ -497,9 +501,11 @@ class TestSendDutyPreopEmails:
             date=tomorrow,
             is_scheduled=False,
             is_confirmed=False,
-            instructor=members["instructor"],
-            tow_pilot=members["tow_pilot"],
-            duty_officer=members["duty_officer"],
+            crew={
+                "instructor": members["instructor"],
+                "towpilot": members["tow_pilot"],
+                "duty_officer": members["duty_officer"],
+            },
         )
 
         out = StringIO()
@@ -991,9 +997,11 @@ class TestSendDutyPreopEmails:
         past_assignment = DutyAssignment.objects.create(
             date=yesterday,
             is_scheduled=True,
-            instructor=members["instructor"],
-            duty_officer=members["duty_officer"],
-            tow_pilot=members["tow_pilot"],
+            crew={
+                "instructor": members["instructor"],
+                "duty_officer": members["duty_officer"],
+                "towpilot": members["tow_pilot"],
+            },
         )
         InstructionSlot.objects.create(
             assignment=past_assignment,
@@ -1043,9 +1051,11 @@ class TestSendDutyPreopEmails:
         DutyAssignment.objects.create(
             date=local_tomorrow,
             is_scheduled=True,
-            instructor=members["instructor"],
-            tow_pilot=members["tow_pilot"],
-            duty_officer=members["duty_officer"],
+            crew={
+                "instructor": members["instructor"],
+                "towpilot": members["tow_pilot"],
+                "duty_officer": members["duty_officer"],
+            },
         )
 
         out = StringIO()

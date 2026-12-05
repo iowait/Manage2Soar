@@ -45,7 +45,7 @@ def _make_member(django_user_model, username, **extra):
 
 def _make_assignment(tow_pilot, date_offset=60):
     test_date = date.today() + timedelta(days=date_offset)
-    return DutyAssignment.objects.create(date=test_date, tow_pilot=tow_pilot)
+    return DutyAssignment.objects.create(date=test_date, crew={"towpilot": tow_pilot})
 
 
 def _make_site_config():
@@ -128,7 +128,9 @@ def test_get_rejected_for_past_duty_day(client, django_user_model):
     volunteer = _make_member(django_user_model, "tp_past_vol", roles=["towpilot"])
     # Create assignment in the past (negative offset)
     past_date = date.today() - timedelta(days=1)
-    assignment = DutyAssignment.objects.create(date=past_date, tow_pilot=primary)
+    assignment = DutyAssignment.objects.create(
+        date=past_date, crew={"towpilot": primary}
+    )
 
     client.force_login(volunteer)
     url = reverse(
@@ -139,7 +141,7 @@ def test_get_rejected_for_past_duty_day(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot is None  # not assigned
+    assert assignment.member_for("surge_towpilot") is None  # not assigned
 
 
 @pytest.mark.django_db
@@ -148,7 +150,7 @@ def test_get_rejected_when_no_primary_tow_pilot(client, django_user_model):
     volunteer = _make_member(django_user_model, "tp_noprimary_vol", roles=["towpilot"])
     # Assignment with no tow pilot set
     assignment = DutyAssignment.objects.create(
-        date=date.today() + timedelta(days=30), tow_pilot=None
+        date=date.today() + timedelta(days=30), crew={"towpilot": None}
     )
 
     client.force_login(volunteer)
@@ -160,7 +162,7 @@ def test_get_rejected_when_no_primary_tow_pilot(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot is None
+    assert assignment.member_for("surge_towpilot") is None
 
 
 @pytest.mark.django_db
@@ -178,7 +180,7 @@ def test_get_rejected_when_volunteer_is_the_primary(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot is None
+    assert assignment.member_for("surge_towpilot") is None
 
 
 @pytest.mark.django_db
@@ -189,7 +191,7 @@ def test_get_redirects_if_surge_already_assigned_by_other(client, django_user_mo
     volunteer = _make_member(django_user_model, "tp_late4", roles=["towpilot"])
 
     assignment = _make_assignment(primary, date_offset=63)
-    assignment.surge_tow_pilot = existing_surge
+    assignment.assign("surge_towpilot", existing_surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(volunteer)
@@ -211,7 +213,7 @@ def test_get_redirects_with_info_if_user_is_already_the_surge(
     surge = _make_member(django_user_model, "tp_surge5", roles=["towpilot"])
 
     assignment = _make_assignment(primary, date_offset=64)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(surge)
@@ -253,7 +255,7 @@ def test_post_assigns_surge_tow_pilot(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot == volunteer
+    assert assignment.member_for("surge_towpilot") == volunteer
 
 
 @pytest.mark.django_db
@@ -363,7 +365,7 @@ def test_post_race_condition_guard(client, django_user_model):
     assignment = _make_assignment(primary, date_offset=69)
 
     # Pre-fill the surge slot so the POST sees it on refresh_from_db
-    assignment.surge_tow_pilot = first_volunteer
+    assignment.assign("surge_towpilot", first_volunteer)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(late_volunteer)
@@ -375,7 +377,9 @@ def test_post_race_condition_guard(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot == first_volunteer  # first volunteer kept
+    assert (
+        assignment.member_for("surge_towpilot") == first_volunteer
+    )  # first volunteer kept
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +393,7 @@ def test_retract_get_shows_confirmation_page(client, django_user_model):
     primary = _make_member(django_user_model, "tp_ret_get_primary", roles=["towpilot"])
     surge = _make_member(django_user_model, "tp_ret_get_surge", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=40)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(surge)
@@ -415,7 +419,7 @@ def test_retract_post_clears_surge_tow_pilot(client, django_user_model):
     )
     surge = _make_member(django_user_model, "tp_ret_post_surge", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=41)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(surge)
@@ -429,7 +433,7 @@ def test_retract_post_clears_surge_tow_pilot(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot is None
+    assert assignment.member_for("surge_towpilot") is None
 
 
 @pytest.mark.django_db
@@ -441,7 +445,7 @@ def test_retract_post_forbidden_for_non_owner(client, django_user_model):
     surge = _make_member(django_user_model, "tp_ret_forbid_surge", roles=["towpilot"])
     other = _make_member(django_user_model, "tp_ret_forbid_other", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=42)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     client.force_login(other)
@@ -453,7 +457,7 @@ def test_retract_post_forbidden_for_non_owner(client, django_user_model):
 
     assert response.status_code == 403
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot == surge
+    assert assignment.member_for("surge_towpilot") == surge
 
 
 @pytest.mark.django_db
@@ -463,8 +467,7 @@ def test_retract_post_rejected_for_past_day(client, django_user_model):
     surge = _make_member(django_user_model, "tp_ret_past_surge", roles=["towpilot"])
     assignment = DutyAssignment.objects.create(
         date=date.today() - timedelta(days=1),
-        tow_pilot=primary,
-        surge_tow_pilot=surge,
+        crew={"towpilot": primary, "surge_towpilot": surge},
     )
 
     client.force_login(surge)
@@ -476,7 +479,7 @@ def test_retract_post_rejected_for_past_day(client, django_user_model):
 
     assert response.status_code == 302
     assignment.refresh_from_db()
-    assert assignment.surge_tow_pilot == surge
+    assert assignment.member_for("surge_towpilot") == surge
 
 
 # ---------------------------------------------------------------------------
@@ -529,7 +532,7 @@ def test_notify_helper_returns_true_on_success(django_user_model):
     )
     surge = _make_member(django_user_model, "tp_notify_surge1", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=71)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
@@ -549,7 +552,7 @@ def test_notify_helper_returns_false_when_no_primary_email(django_user_model):
     )
     surge = _make_member(django_user_model, "tp_notify_surge2", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=72)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
@@ -568,7 +571,7 @@ def test_notify_helper_returns_false_on_smtp_error(django_user_model):
     )
     surge = _make_member(django_user_model, "tp_notify_surge3", roles=["towpilot"])
     assignment = _make_assignment(primary, date_offset=73)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail", side_effect=Exception("SMTP error")):
@@ -605,7 +608,7 @@ def test_notify_tow_broadcast_includes_site_url(django_user_model):
         django_user_model, "tb_surge", roles=["towpilot"], email="tb_surge@sky.org"
     )
     assignment = _make_assignment(primary, date_offset=75)
-    assignment.surge_tow_pilot = surge
+    assignment.assign("surge_towpilot", surge)
     assignment.save(update_fields=["surge_tow_pilot"])
 
     with patch("duty_roster.views.send_mail") as mock_send:
