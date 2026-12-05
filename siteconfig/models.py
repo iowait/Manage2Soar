@@ -152,6 +152,31 @@ class Weekday(models.IntegerChoices):
     SUNDAY = 6, "Sunday"
 
 
+DEFAULT_DUTY_DAYS = "5,6"  # Saturday and Sunday
+
+
+def parse_duty_days(value):
+    """Weekday numbers in a ``"5,6"``-style duty-days value, sorted."""
+    days = set()
+    for part in (value or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if not part.isdigit() or int(part) not in Weekday.values:
+            raise ValueError(f"Not a weekday number (0–6): {part!r}")
+        days.add(int(part))
+    return tuple(sorted(days))
+
+
+def validate_duty_days(value):
+    try:
+        days = parse_duty_days(value)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    if not days:
+        raise ValidationError("Choose at least one duty day.")
+
+
 class MailingList(models.Model):
     """
     Configurable mailing list definitions for the club email system.
@@ -1077,6 +1102,15 @@ class SiteConfiguration(models.Model):
         default="Last weekend of October",
         help_text="When club operations typically end each year. Examples: 'Last weekend of October', '2nd weekend of Dec', 'Third weekend in November'. Leave both fields blank to include all dates year-round.",
     )
+    duty_days = models.CharField(
+        max_length=20,
+        default=DEFAULT_DUTY_DAYS,
+        validators=[validate_duty_days],
+        help_text=(
+            "Days of the week the roster generator schedules duty, as weekday "
+            "numbers (0 = Monday … 6 = Sunday). Defaults to Saturday and Sunday."
+        ),
+    )
 
     # Visiting Pilot Configuration (Issue #209)
     visiting_pilot_enabled = models.BooleanField(
@@ -1264,6 +1298,13 @@ class SiteConfiguration(models.Model):
                 except ValueError:
                     continue  # Skip invalid entries
         return altitudes
+
+    def get_duty_weekdays(self):
+        """Weekday numbers (0 = Monday) the roster generator schedules."""
+        try:
+            return parse_duty_days(self.duty_days) or parse_duty_days(DEFAULT_DUTY_DAYS)
+        except ValueError:
+            return parse_duty_days(DEFAULT_DUTY_DAYS)
 
     def get_contact_spam_keywords_list(self):
         """Return normalized contact spam keywords from newline-delimited config."""

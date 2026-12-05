@@ -66,8 +66,9 @@
                                         <h2 style="margin: 0 0 15px 0; color: #333333; font-size: 18px;">✓ Minimum Crew Confirmed</h2>
 
                                         <ul style="margin: 0; padding-left: 20px; color: #666666; font-size: 14px; line-height: 1.8;">
-                                            <li><strong style="color: #28a745;">Tow Pilot:</strong> Confirmed</li>
-                                            <li><strong style="color: #28a745;">Duty Officer:</strong> Confirmed</li>
+                                            {% for title in required_titles %}
+                                            <li><strong style="color: #28a745;">{{ title }}:</strong> Confirmed</li>
+                                            {% endfor %}
                                         </ul>
                                     </td>
                                 </tr>

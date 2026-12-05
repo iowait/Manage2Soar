@@ -106,6 +106,7 @@ erDiagram
 - **Member Contact Sharing Defaults:** `share_member_email_by_default`, `share_member_phone_by_default`, and `share_member_address_by_default` control regular-member visibility when a member has no explicit per-field preference. All three default to `True`.
 - **Role Titles:** All staff positions configurable (Duty Officer, Instructor, Tow Pilot, etc.)
 - **Operational Settings:** Scheduling preferences, reservation controls, towplane rental permissions, notification settings
+- **Duty days:** `duty_days` stores the weekdays the roster generator schedules (`"5,6"`, Saturday and Sunday, by default; 0 = Monday). The admin shows them as checkboxes; the blackout calendar offers only these days. `get_duty_weekdays()` returns them as a tuple.
 - **Billing Settings:**
     - `billing_app_enabled`: Master on/off switch for ledger and billing workflows.
     - `billing_rules_enabled`: Optional pricing-rule modifiers used only when `billing_app_enabled` is enabled.

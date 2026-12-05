@@ -4,9 +4,8 @@
 Great news! Ad-hoc operations for {{ ops_date }} have been confirmed.
 
 MINIMUM CREW ACHIEVED:
-✓ Tow Pilot: Confirmed
-✓ Duty Officer: Confirmed
-
+{% for title in required_titles %}✓ {{ title }}: Confirmed
+{% endfor %}
 We've achieved minimum crew and operations will proceed as scheduled.
 
 Check the duty roster to see the full crew list and add yourself if you'd

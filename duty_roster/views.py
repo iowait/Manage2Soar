@@ -75,8 +75,9 @@ from .roster_generator import (
     count_calendar_months_inclusive,
     generate_roster,
     get_default_max_assignments_per_month,
+    get_duty_dates_in_range,
+    get_duty_weekdays,
     get_operational_season_bounds,
-    get_weekend_dates_in_range,
     is_within_operational_season,
     resolve_roster_date_range,
 )
@@ -327,6 +328,7 @@ def blackout_manage(request):
         return weeks
 
     min_blackout_date, max_blackout_date = _blackout_date_window(today)
+    duty_weekdays = get_duty_weekdays()
 
     months = []
     for i in range(BLACKOUT_CALENDAR_MONTHS):
@@ -623,6 +625,10 @@ def blackout_manage(request):
             "months": months,
             "existing_dates": existing_dates,
             "today": today,
+            "duty_weekdays": duty_weekdays,
+            "duty_day_names": ", ".join(
+                calendar.day_name[day] for day in duty_weekdays
+            ),
             "percent_options": percent_options,
             "role_percent_choices": role_choices,
             "preference": preference,
@@ -3194,9 +3200,9 @@ def propose_roster(request):
     filtered_dates = []
     if siteconfig:
         try:
-            all_weekend_dates = get_weekend_dates_in_range(range_start, range_end)
+            all_duty_dates = get_duty_dates_in_range(range_start, range_end)
             filtered_dates = [
-                d for d in all_weekend_dates if not is_within_operational_season(d)
+                d for d in all_duty_dates if not is_within_operational_season(d)
             ]
 
             if range_start.year == range_end.year:
@@ -3275,14 +3281,14 @@ def propose_roster(request):
             )
             if not raw:
                 exclude_set = set(exclude_dates)
-                weekend = [
+                duty_dates = [
                     d
-                    for d in get_weekend_dates_in_range(range_start, range_end)
+                    for d in get_duty_dates_in_range(range_start, range_end)
                     if is_within_operational_season(d) and d not in exclude_set
                 ]
                 raw = [
                     {"date": d, "slots": {r: None for r in enabled_roles}}
-                    for d in weekend
+                    for d in duty_dates
                 ]
                 incomplete = True
             draft = [
@@ -3582,13 +3588,14 @@ def propose_roster(request):
         )
         if not raw:
             exclude_set = set(exclude_dates)
-            weekend = [
+            duty_dates = [
                 d
-                for d in get_weekend_dates_in_range(range_start, range_end)
+                for d in get_duty_dates_in_range(range_start, range_end)
                 if is_within_operational_season(d) and d not in exclude_set
             ]
             raw = [
-                {"date": d, "slots": {r: None for r in enabled_roles}} for d in weekend
+                {"date": d, "slots": {r: None for r in enabled_roles}}
+                for d in duty_dates
             ]
             incomplete = True
         draft = [

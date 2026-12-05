@@ -24,7 +24,7 @@ This document defines the complete constraint programming model for migrating th
 
 - `M` = Set of eligible members (active members with at least one role flag)
 - `R` = Set of roles to schedule (e.g., `['instructor', 'towpilot', 'duty_officer', 'assistant_duty_officer']`)
-- `D` = Set of duty days (weekend dates within operational season, excluding user-removed dates)
+- `D` = Set of duty days (dates on the club's duty days, by default Saturday and Sunday, within operational season, excluding user-removed dates)
 
 ## Hard Constraints (MUST be satisfied)
 
@@ -234,18 +234,19 @@ for m in M:
 ---
 
 ### 11. Operational Season Filtering
-**Description:** Only schedule on weekend dates within the club's operational season.
+**Description:** Only schedule on the club's duty days (`SiteConfiguration.duty_days`, by default Saturday and Sunday) within the club's operational season.
 
 **CP-SAT Formulation:** (Implemented in preprocessing, not as constraint)
 ```python
 # Date set D is pre-filtered by is_within_operational_season()
-weekend_dates = [
-    d for d in all_weekend_dates
+all_duty_dates = get_duty_dates_in_range(range_start, range_end)
+duty_days = [
+    d for d in all_duty_dates
     if is_within_operational_season(d)
 ]
 ```
 
-**Django ORM:** Query `SiteConfiguration.operations_start_period` and `operations_end_period`
+**Django ORM:** Query `SiteConfiguration.duty_days`, `operations_start_period` and `operations_end_period`
 
 **Note:** This is a data filtering step, not a solver constraint.
 
