@@ -60,6 +60,14 @@
                             </div>
                             {% endif %}
 
+                            {% if is_on_standby %}
+                            <div style="background-color: #fff8e6; border-left: 4px solid #f0ad4e; padding: 15px 20px; margin: 0 0 20px 0; border-radius: 4px;">
+                                <p style="margin: 0; color: #2d3748; font-size: 16px; line-height: 1.6;">
+                                    You're on standby for this day, so you're hearing about it first.
+                                </p>
+                            </div>
+                            {% endif %}
+
                             <p style="margin: 0 0 20px 0; color: #2d3748; font-size: 16px; line-height: 1.6;">
                                 {% if is_direct_request %}
                                 They need coverage for their

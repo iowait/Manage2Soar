@@ -530,6 +530,30 @@ def handle_instruction_slot_delete(sender, instance, **kwargs):
     _invalidate_instructor_cache_for_slot(instance)
 
 
+@receiver(post_delete, sender="duty_roster.DutyAssignmentRole")
+def tell_standby_a_place_opened(sender, instance, **kwargs):
+    """When someone leaves a position, email the members standing by.
+
+    Runs after the transaction commits, so a whole day being deleted (its
+    rows go with it) or a swap that refills the place sends nothing.
+    """
+    if not is_safe_to_run_signals() or not instance.member_id:
+        return
+    from django.db import transaction
+
+    assignment_id, role_key = instance.assignment_id, instance.role_key
+
+    def notify():
+        from duty_roster.models import DutyAssignment
+        from duty_roster.utils.standby import notify_place_opened
+
+        assignment = DutyAssignment.objects.filter(pk=assignment_id).first()
+        if assignment is not None:
+            notify_place_opened(assignment, role_key)
+
+    transaction.on_commit(notify)
+
+
 @receiver(post_save, sender=SiteConfiguration)
 def create_builtin_roster_positions(sender, instance, created, raw=False, **kwargs):
     """A new club gets a roster position for each built-in role."""

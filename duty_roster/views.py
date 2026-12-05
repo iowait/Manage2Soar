@@ -1597,6 +1597,21 @@ def calendar_day_detail(request, year, month, day):
                 extra_crew.append({"key": key, "title": title, "member": member})
             seen.add(key)
 
+    # Standby: offered on full positions; names shown to the day's duty
+    # officer and roster editors.
+    from .utils.standby import standby_offers
+
+    standby = standby_offers(
+        assignment,
+        request.user,
+        site_config,
+        can_see_names=request.user.is_authenticated
+        and (
+            has_roster_edit_access(request.user)
+            or bool(assignment and assignment.holds(request.user, "duty_officer"))
+        ),
+    )
+
     return render(
         request,
         template,
@@ -1604,6 +1619,20 @@ def calendar_day_detail(request, year, month, day):
             "day": day_date,
             "assignment": assignment,
             "extra_crew": extra_crew,
+            "standby_offers": standby,
+            # Positions the viewer holds that day (a position can have
+            # several members, so compare by holding, not by first member).
+            "user_positions": (
+                sorted(
+                    {
+                        key
+                        for key, members in assignment.crew_lists().items()
+                        if request.user in members
+                    }
+                )
+                if assignment and request.user.is_authenticated
+                else []
+            ),
             "scheduled_positions": scheduled_builtin_roles(site_config),
             "intent_exists": intent_exists,
             "intent_blocked_reason": intent_blocked_reason,
@@ -5773,3 +5802,57 @@ def volunteer_fill_role(request, assignment_id, role):
             "back_url": back_url,
         },
     )
+
+
+def _standby_back(assignment):
+    d = assignment.date
+    return redirect(
+        "duty_roster:calendar_day_detail", year=d.year, month=d.month, day=d.day
+    )
+
+
+@require_POST
+@active_member_required
+def standby_join(request, assignment_id, role):
+    """Stand by for a full position on a duty day ("available if needed")."""
+    from .utils.standby import STANDBY_SLUG_TO_KEY, can_stand_by, join_standby
+
+    assignment = get_object_or_404(DutyAssignment, id=assignment_id)
+    key = STANDBY_SLUG_TO_KEY.get(role)
+    if key is None:
+        messages.error(request, "Unknown role specified.")
+    elif not can_stand_by(assignment, key, request.user):
+        messages.info(
+            request,
+            "Standby is for positions that are full and that you can fill. "
+            "If a place is free, you can sign up for it instead.",
+        )
+    else:
+        join_standby(assignment, key, request.user)
+        messages.success(
+            request,
+            f"You're on standby for {get_role_title(key)} on "
+            f"{assignment.date.strftime('%B %d, %Y')}. We'll email you if a "
+            "place opens.",
+        )
+    return _standby_back(assignment)
+
+
+@require_POST
+@active_member_required
+def standby_leave(request, assignment_id, role):
+    """Stop standing by for a position on a duty day."""
+    from .utils.standby import STANDBY_SLUG_TO_KEY, leave_standby
+
+    assignment = get_object_or_404(DutyAssignment, id=assignment_id)
+    key = STANDBY_SLUG_TO_KEY.get(role)
+    if key is None:
+        messages.error(request, "Unknown role specified.")
+    else:
+        leave_standby(assignment, key, request.user)
+        messages.success(
+            request,
+            f"You're no longer on standby for {get_role_title(key)} on "
+            f"{assignment.date.strftime('%B %d, %Y')}.",
+        )
+    return _standby_back(assignment)
