@@ -79,11 +79,16 @@ def notify_ops_status(assignment, is_rescind=False):
     if not assignment or assignment.is_scheduled:
         return  # Ignore scheduled days
 
-    from duty_roster.utils.positions import position_filled, required_position_keys
+    from duty_roster.utils.positions import (
+        position_filled,
+        required_position_keys,
+        required_position_titles,
+    )
 
     ops_date = assignment.date.strftime("%A, %B %d, %Y")
     # Positions required for operations (by default Tow Pilot and Duty
     # Officer). With none required, a day is never confirmed automatically.
+    # The emails name the required positions by the club's own titles.
     required = required_position_keys()
     filled = [key for key in required if position_filled(assignment, key)]
     if required:
@@ -114,13 +119,9 @@ def notify_ops_status(assignment, is_rescind=False):
             "MEMBERS_MAILING_LIST", "members", email_config["config"]
         )
 
-        tow_title = get_role_title("towpilot") or "Tow Pilot"
-        do_title = get_role_title("duty_officer") or "Duty Officer"
-
         context = {
             "ops_date": ops_date,
-            "tow_title": tow_title,
-            "do_title": do_title,
+            "required_titles": required_position_titles(),
             "club_name": email_config["club_name"],
             "club_logo_url": get_absolute_club_logo_url(email_config["config"]),
             "roster_url": email_config["roster_url"],
@@ -154,13 +155,9 @@ def notify_ops_status(assignment, is_rescind=False):
                 "MEMBERS_MAILING_LIST", "members", email_config["config"]
             )
 
-            tow_title = get_role_title("towpilot") or "Tow Pilot"
-            do_title = get_role_title("duty_officer") or "Duty Officer"
-
             context = {
                 "ops_date": ops_date,
-                "tow_title": tow_title,
-                "do_title": do_title,
+                "required_titles": required_position_titles(),
                 "club_name": email_config["club_name"],
                 "club_logo_url": get_absolute_club_logo_url(email_config["config"]),
                 "roster_url": email_config["roster_url"],

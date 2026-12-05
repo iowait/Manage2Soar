@@ -22,7 +22,7 @@ from duty_roster.utils.role_resolution import RoleResolutionService
 from members.constants.membership import DEFAULT_ROLES, ROLE_FIELD_MAP
 from members.models import Member
 from members.roles import has_role
-from siteconfig.models import SiteConfiguration
+from siteconfig.models import DEFAULT_DUTY_DAYS, SiteConfiguration, parse_duty_days
 
 logger = logging.getLogger("duty_roster.generator")
 
@@ -192,15 +192,28 @@ def resolve_roster_date_range(
     return date(year, month, 1), date(year, month, month_last_day)
 
 
-def get_weekend_dates_in_range(start_date: date, end_date: date) -> list[date]:
-    """Return all Saturday/Sunday dates in inclusive [start_date, end_date] range."""
+def get_duty_weekdays() -> tuple[int, ...]:
+    """Weekday numbers (0 = Monday) the club schedules duty on.
+
+    Read from the Site Configuration's duty days; Saturday and Sunday when
+    there is no configuration.
+    """
+    config = SiteConfiguration.objects.first()
+    if config is None:
+        return parse_duty_days(DEFAULT_DUTY_DAYS)
+    return config.get_duty_weekdays()
+
+
+def get_duty_dates_in_range(start_date: date, end_date: date) -> list[date]:
+    """Return the club's duty-day dates in the inclusive [start_date, end_date]."""
+    duty_weekdays = set(get_duty_weekdays())
     current = start_date
-    weekend_dates = []
+    duty_dates = []
     while current <= end_date:
-        if current.weekday() in (5, 6):
-            weekend_dates.append(current)
+        if current.weekday() in duty_weekdays:
+            duty_dates.append(current)
         current += timedelta(days=1)
-    return weekend_dates
+    return duty_dates
 
 
 def get_previous_scheduled_assignment(anchor_date: date):
@@ -249,7 +262,7 @@ def calculate_role_scarcity(
     members,
     prefs,
     blackouts,
-    weekend_dates,
+    duty_dates,
     role,
     *,
     role_eligibility_fn=None,
@@ -265,7 +278,7 @@ def calculate_role_scarcity(
         members: List of active Member objects
         prefs: Dict of member_id -> DutyPreference
         blackouts: Set of (member_id, date) tuples
-        weekend_dates: List of date objects for the month
+        duty_dates: List of date objects for the month
         role: Role name (e.g., 'towpilot', 'instructor')
 
     Returns:
@@ -275,7 +288,7 @@ def calculate_role_scarcity(
             - 'scarcity_score': avg_available_per_day (lower = more critical)
             - 'availability_by_day': List of counts for each day
     """
-    if not weekend_dates:
+    if not duty_dates:
         return {
             "total_members": 0,
             "avg_available_per_day": 0,
@@ -314,7 +327,7 @@ def calculate_role_scarcity(
 
     # Count available members for each day
     availability_by_day = []
-    for day in weekend_dates:
+    for day in duty_dates:
         available_count = 0
         for m in members:
             # Check if member has the role flag
@@ -367,7 +380,7 @@ def calculate_role_scarcity(
 
     # Scarcity score: average available members per day
     # Lower score = fewer available = more constrained = should assign first
-    scarcity_score = avg_available if len(weekend_dates) > 0 else float("inf")
+    scarcity_score = avg_available if len(duty_dates) > 0 else float("inf")
 
     logger.debug(
         f"Role '{role}' scarcity: {total_with_role} total members, "
@@ -678,24 +691,24 @@ def _generate_roster_legacy(
         # Keep deterministic order for diagnostics/behavior.
         return sorted(set(fields))
 
-    all_weekend_dates = get_weekend_dates_in_range(start_date, end_date)
+    all_duty_dates = get_duty_dates_in_range(start_date, end_date)
 
-    # Filter weekend dates to only include those within operational season
-    weekend_dates = [d for d in all_weekend_dates if is_within_operational_season(d)]
+    # Filter duty dates to only include those within operational season
+    duty_dates = [d for d in all_duty_dates if is_within_operational_season(d)]
 
     # Log what dates were filtered out for debugging
-    filtered_out = [d for d in all_weekend_dates if d not in weekend_dates]
+    filtered_out = [d for d in all_duty_dates if d not in duty_dates]
     if filtered_out:
         logger.info(
-            f"Filtered out {len(filtered_out)} weekend dates outside operational season: {filtered_out}"
+            f"Filtered out {len(filtered_out)} duty dates outside operational season: {filtered_out}"
         )
 
     # Exclude dates the user has already removed from the proposed roster
     if exclude_dates:
         exclude_set = set(exclude_dates)
-        before_count = len(weekend_dates)
-        weekend_dates = [d for d in weekend_dates if d not in exclude_set]
-        excluded_count = before_count - len(weekend_dates)
+        before_count = len(duty_dates)
+        duty_dates = [d for d in duty_dates if d not in exclude_set]
+        excluded_count = before_count - len(duty_dates)
         if excluded_count:
             logger.info(
                 f"Excluded {excluded_count} user-removed dates from roster generation: "
@@ -852,7 +865,7 @@ def _generate_roster_legacy(
             members,
             prefs,
             blackouts,
-            weekend_dates,
+            duty_dates,
             role,
             role_eligibility_fn=_member_has_scheduled_role,
             eligible_percent_fields_fn=_eligible_percent_fields,
@@ -879,14 +892,14 @@ def _generate_roster_legacy(
 
     schedule = []
     last_assigned = {role: None for role in roles_to_schedule}
-    if weekend_dates:
-        previous_assignment = get_previous_scheduled_assignment(weekend_dates[0])
+    if duty_dates:
+        previous_assignment = get_previous_scheduled_assignment(duty_dates[0])
         if previous_assignment:
             for role in roles_to_schedule:
                 field_name = DUTY_ROLE_TO_ASSIGNMENT_FIELD.get(role)
                 if field_name:
                     last_assigned[role] = getattr(previous_assignment, field_name)
-    for day in weekend_dates:
+    for day in duty_dates:
         assigned_today = set()
         slots = {}
         diagnostics = {}

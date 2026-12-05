@@ -125,6 +125,27 @@ def required_position_keys(config=None):
     ]
 
 
+def required_position_titles(config=None):
+    """Display names of the positions required for ops, in roster order.
+
+    Built-in positions use the club's Site Configuration title (e.g. a club
+    that calls its duty officer "Field Manager"). Without a Site
+    Configuration, the built-in defaults apply.
+    """
+    from siteconfig.utils import get_role_title
+
+    if _config(config) is None:
+        return [get_role_title(row[0]) for row in BUILTIN_POSITIONS if row[4]]
+    titles = []
+    for position in active_positions(config).filter(required_for_operations=True):
+        key = position.legacy_role_key or position.key
+        if key in BUILTIN_KEYS:
+            titles.append(get_role_title(key) or position.display_name)
+        else:
+            titles.append(position.display_name)
+    return titles
+
+
 def is_position_required(key, config=None):
     return key in required_position_keys(config)
 

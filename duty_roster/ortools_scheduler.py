@@ -1116,8 +1116,8 @@ def extract_scheduling_data(
     from duty_roster.roster_generator import (
         DUTY_ROLE_TO_ASSIGNMENT_FIELD,
         count_calendar_months_inclusive,
+        get_duty_dates_in_range,
         get_previous_scheduled_assignment,
-        get_weekend_dates_in_range,
         resolve_roster_date_range,
     )
     from members.constants.membership import DEFAULT_ROLES
@@ -1133,13 +1133,13 @@ def extract_scheduling_data(
     roles = roles if roles is not None else DEFAULT_ROLES
     month_span = count_calendar_months_inclusive(range_start, range_end)
 
-    # Get all weekend dates in range
-    all_weekend_dates = get_weekend_dates_in_range(range_start, range_end)
+    # Get all duty-day dates in range
+    all_duty_dates = get_duty_dates_in_range(range_start, range_end)
 
     # Filter by operational season
     from duty_roster.roster_generator import is_within_operational_season
 
-    duty_days = [d for d in all_weekend_dates if is_within_operational_season(d)]
+    duty_days = [d for d in all_duty_dates if is_within_operational_season(d)]
 
     # Exclude user-removed dates
     if exclude_dates:

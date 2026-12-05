@@ -69,7 +69,7 @@
             </h4>
             <p class="text-muted mb-0 small">
               <i class="fas fa-lightbulb me-1"></i>
-              Click on weekend dates (Sat/Sun) to mark them as unavailable for duty assignments
+              Click on duty days ({{ duty_day_names }}) to mark them as unavailable for duty assignments
             </p>
           </div>
           <div class="card-body">
@@ -101,13 +101,13 @@
                           {% for day in week %}
                           <td class="calendar-day text-center p-0 position-relative
                                      {% if day %}
-                                       {% if day.weekday == 5 or day.weekday == 6 %}weekend-day{% else %}weekday-disabled{% endif %}
+                                       {% if day.weekday in duty_weekdays %}weekend-day{% else %}weekday-disabled{% endif %}
                                        {% if day < today %}past-day{% endif %}
                                      {% else %}
                                        empty-day
                                      {% endif %}">
                             {% if day %}
-                              {% if day.weekday == 5 or day.weekday == 6 %} <!-- Saturday (5) or Sunday (6) -->
+                              {% if day.weekday in duty_weekdays %}
                                 <label class="calendar-day-label d-block p-2 m-0 h-100 w-100 position-relative cursor-pointer">
                                   <input type="checkbox"
                                          name="blackout_dates"
@@ -143,7 +143,7 @@
                     <div class="d-flex flex-wrap gap-3 align-items-center justify-content-center small">
                       <div class="legend-item d-flex align-items-center">
                         <div class="legend-box weekend-sample me-2"></div>
-                        <span>Available weekend days</span>
+                        <span>Available duty days</span>
                       </div>
                       <div class="legend-item d-flex align-items-center">
                         <div class="legend-box selected-sample me-2"></div>

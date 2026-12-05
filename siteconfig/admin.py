@@ -22,6 +22,7 @@ from .models import (
     MembershipStatusRoleMapping,
     MembershipStatusRoleMappingEvent,
     SiteConfiguration,
+    Weekday,
 )
 
 
@@ -172,6 +173,13 @@ class SiteConfigurationAdminForm(forms.ModelForm):
     profile_policy_biography = forms.BooleanField(required=False)
     profile_policy_password = forms.BooleanField(required=False)
     profile_policy_contact_visibility = forms.BooleanField(required=False)
+    duty_days = forms.TypedMultipleChoiceField(
+        choices=Weekday.choices,
+        coerce=int,
+        widget=forms.CheckboxSelectMultiple,
+        label="Duty days",
+        help_text="Days of the week the roster generator schedules duty.",
+    )
 
     class Meta:
         model = SiteConfiguration
@@ -180,6 +188,8 @@ class SiteConfigurationAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.initial["duty_days"] = list(self.instance.get_duty_weekdays())
         policies = self.instance.member_profile_field_policies or {}
         for field in MEMBER_PROFILE_POLICY_FIELDS:
             policy_field = self.fields[f"profile_policy_{field}"]
@@ -240,6 +250,12 @@ class SiteConfigurationAdminForm(forms.ModelForm):
                 label=visiting_pilot_status_field.label,
                 help_text=visiting_pilot_status_field.help_text,
             )
+
+    def clean_duty_days(self):
+        days = sorted(set(self.cleaned_data.get("duty_days") or []))
+        if not days:
+            raise forms.ValidationError("Choose at least one duty day.")
+        return ",".join(str(day) for day in days)
 
     def _post_clean(self):
         if hasattr(self, "cleaned_data"):
@@ -481,10 +497,11 @@ class SiteConfigurationAdmin(AdminHelperMixin, admin.ModelAdmin):
                 "fields": (
                     "operations_start_period",
                     "operations_end_period",
+                    "duty_days",
                 ),
                 "description": (
                     "Configure when your club typically operates each year. This affects duty roster generation - "
-                    "only weekends within the operational season will be scheduled automatically. "
+                    "only the duty days within the operational season will be scheduled automatically. "
                     "💡 Examples: 'First weekend of May', '1st weekend of Apr', '2nd weekend Dec', 'Last weekend in October'. "
                     "By default, these fields are pre-filled. To include all dates year-round, delete both values and leave them blank."
                 ),
