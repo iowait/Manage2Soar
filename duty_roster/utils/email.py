@@ -72,10 +72,6 @@ def notify_ops_status(assignment, is_rescind=False):
     reaching the "no crew" state again does not re-send the initial proposal
     email (it was already sent when the day was first created).
     """
-    print(
-        f"🧠 State: tow_pilot={assignment.tow_pilot}, duty_officer={assignment.duty_officer}, confirmed={assignment.is_confirmed}"
-    )
-
     if not assignment or assignment.is_scheduled:
         return  # Ignore scheduled days
 
@@ -94,13 +90,7 @@ def notify_ops_status(assignment, is_rescind=False):
     if required:
         no_crew = not filled
     else:
-        no_crew = (
-            not any(
-                getattr(assignment, f"{field}_id", None)
-                for field in assignment.LEGACY_ROLE_TO_FIELD.values()
-            )
-            and not assignment.role_rows.filter(member__isnull=False).exists()
-        )
+        no_crew = not assignment.crew()
     minimum_crew = bool(required) and len(filled) == len(required)
 
     # 1. Ad-hoc day created (no crew yet)
@@ -198,35 +188,23 @@ def send_roster_published_notifications(year, month, assignments):
     # Group assignments by member
     member_assignments = defaultdict(list)
 
-    # Role field mapping
-    role_fields = [
-        ("duty_officer", "duty_officer"),
-        ("assistant_duty_officer", "assistant_duty_officer"),
-        ("instructor", "instructor"),
-        ("tow_pilot", "towpilot"),
-        ("commercial_pilot", "commercial_pilot"),
-        ("surge_instructor", "surge_instructor"),
-        ("surge_tow_pilot", "surge_towpilot"),
-    ]
+    from duty_roster.utils.positions import ordered_crew, position_titles
 
-    # Cache role titles to avoid repeated database lookups in get_role_title
-    role_titles = {role_key: get_role_title(role_key) for _, role_key in role_fields}
+    # Look the titles up once rather than per assignment.
+    titles = position_titles(config)
 
     for assignment in assignments:
-        for field_name, role_key in role_fields:
-            member = getattr(assignment, field_name, None)
-            if member and member.email:
-                role_title = role_titles.get(role_key)
-                # Skip if role title is None or empty
-                if not role_title:
-                    continue
-                member_assignments[member].append(
-                    {
-                        "date": assignment.date,
-                        "role": role_title,
-                        "assignment": assignment,
-                    }
-                )
+        for _key, role_title, member in ordered_crew(assignment, titles):
+            # Skip members without an email, and positions without a title.
+            if not member.email or not role_title:
+                continue
+            member_assignments[member].append(
+                {
+                    "date": assignment.date,
+                    "role": role_title,
+                    "assignment": assignment,
+                }
+            )
 
     if not member_assignments:
         return {"sent_count": 0, "member_count": 0, "errors": []}

@@ -30,12 +30,23 @@ from duty_roster.models import (
     OpsIntent,
 )
 from duty_roster.utils.ics import generate_ops_day_ics, generate_preop_ics
+from duty_roster.utils.positions import ordered_crew
 from logsheet.models import MaintenanceDeadline, MaintenanceIssue
 from siteconfig.models import SiteConfiguration
 from siteconfig.timezone_utils import get_club_today
-from siteconfig.utils import get_role_title
 from utils.email import enforce_noreply_from_email, get_dev_mode_info
 from utils.url_helpers import build_absolute_url, get_canonical_url
+
+# The pre-op email lists instruction first, then towing, then the duty desk.
+PREOP_CREW_ORDER = (
+    "instructor",
+    "surge_instructor",
+    "towpilot",
+    "surge_towpilot",
+    "duty_officer",
+    "assistant_duty_officer",
+    "commercial_pilot",
+)
 
 
 class Command(BaseCommand):
@@ -244,20 +255,15 @@ class Command(BaseCommand):
 
     def _get_crew_with_roles(self, assignment):
         """Get list of (member, role_title) tuples for crew members with emails."""
-        crew_roles = [
-            (assignment.instructor, get_role_title("instructor")),
-            (assignment.surge_instructor, get_role_title("surge_instructor")),
-            (assignment.tow_pilot, get_role_title("towpilot")),
-            (assignment.surge_tow_pilot, get_role_title("surge_towpilot")),
-            (assignment.duty_officer, get_role_title("duty_officer")),
-            (
-                assignment.assistant_duty_officer,
-                get_role_title("assistant_duty_officer"),
-            ),
-        ]
         return [
-            (member, role) for member, role in crew_roles if member and member.email
+            (member, title)
+            for _key, title, member in self._crew(assignment)
+            if member.email
         ]
+
+    def _crew(self, assignment):
+        """The day's filled positions, instruction first, as the email lists them."""
+        return ordered_crew(assignment, order=PREOP_CREW_ORDER)
 
     def _build_context(self, assignment, target_date, config, site_url):
         """Build the template context with all required data."""
@@ -320,20 +326,8 @@ class Command(BaseCommand):
             "duty_roster_url": build_absolute_url(
                 "/duty_roster/calendar/", canonical=site_url
             ),
-            # Duty crew
-            "instructor": assignment.instructor,
-            "surge_instructor": assignment.surge_instructor,
-            "tow_pilot": assignment.tow_pilot,
-            "surge_tow_pilot": assignment.surge_tow_pilot,
-            "duty_officer": assignment.duty_officer,
-            "assistant_duty_officer": assignment.assistant_duty_officer,
-            # Role titles
-            "instructor_title": get_role_title("instructor"),
-            "surge_instructor_title": get_role_title("surge_instructor"),
-            "towpilot_title": get_role_title("towpilot"),
-            "surge_towpilot_title": get_role_title("surge_towpilot"),
-            "duty_officer_title": get_role_title("duty_officer"),
-            "assistant_duty_officer_title": get_role_title("assistant_duty_officer"),
+            # Duty crew: [(position key, title, member)]
+            "crew": self._crew(assignment),
             # Students and members
             "instruction_requests": instruction_requests,
             "ops_intents": ops_intents,

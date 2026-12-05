@@ -5655,7 +5655,7 @@ def volunteer_fill_role(request, assignment_id, role):
         messages.error(request, "Unknown role specified.")
         return redirect(back_url)
 
-    qual_attr, assign_attr, config_title_attr, default_title, position_key = (
+    qual_attr, _column, config_title_attr, default_title, position_key = (
         _HOLE_FILL_ROLE_MAP[role]
     )
 
@@ -5710,24 +5710,21 @@ def volunteer_fill_role(request, assignment_id, role):
         # up front for a friendly message, then also enforce it atomically
         # below so a concurrent change cannot slip through.
         conflict_role = None
-        if role == "instructor" and assignment.tow_pilot_id == member.id:
+        if role == "instructor" and assignment.holds(member, "towpilot"):
             conflict_role = "tow_pilot"
-        elif role == "tow_pilot" and assignment.instructor_id == member.id:
+        elif role == "tow_pilot" and assignment.holds(member, "instructor"):
             conflict_role = "instructor"
+        exclusive_positions = {
+            "instructor": ("towpilot",),
+            "tow_pilot": ("instructor",),
+        }.get(role, ())
 
-        # Atomically claim the slot with a conditional UPDATE so concurrent
-        # volunteers cannot both succeed.  filter(..., <field>__isnull=True)
-        # matches only if the role is still empty; update() returns the number
-        # of rows actually modified, so 0 means the claim was refused.
-        claim_qs = DutyAssignment.objects.filter(
-            pk=assignment.id, **{f"{assign_attr}__isnull": True}
+        # Claim the position only if it is still empty, so concurrent
+        # volunteers cannot both succeed (exactly one claim wins).
+        claimed = assignment.claim(
+            position_key, member, unless_holding=exclusive_positions
         )
-        if role == "instructor":
-            claim_qs = claim_qs.exclude(tow_pilot_id=member.id)
-        elif role == "tow_pilot":
-            claim_qs = claim_qs.exclude(instructor_id=member.id)
-        rows = claim_qs.update(**{assign_attr: member.id})
-        if rows == 0:
+        if not claimed:
             if conflict_role:
                 other_title = (
                     getattr(config, _HOLE_FILL_ROLE_MAP[conflict_role][2], None)
@@ -5767,7 +5764,7 @@ def volunteer_fill_role(request, assignment_id, role):
 
     # GET – stale-navigation guard: if the slot was already filled before the
     # user loaded this page, give a friendly message rather than a blank confirm.
-    if getattr(assignment, assign_attr) is not None:
+    if assignment.member_for(position_key) is not None:
         messages.info(
             request,
             f"The {role_label} slot for {assignment.date.strftime('%B %d, %Y')} "

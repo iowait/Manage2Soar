@@ -9,13 +9,8 @@ Please review the information below and come prepared for a great day of flying!
 
 ASSIGNED DUTY CREW
 ------------------
-{% if instructor %}{{ instructor_title }}: {{ instructor.full_display_name }}
-{% endif %}{% if surge_instructor %}{{ surge_instructor_title }}: {{ surge_instructor.full_display_name }}
-{% endif %}{% if tow_pilot %}{{ towpilot_title }}: {{ tow_pilot.full_display_name }}
-{% endif %}{% if surge_tow_pilot %}{{ surge_towpilot_title }}: {{ surge_tow_pilot.full_display_name }}
-{% endif %}{% if duty_officer %}{{ duty_officer_title }}: {{ duty_officer.full_display_name }}
-{% endif %}{% if assistant_duty_officer %}{{ assistant_duty_officer_title }}: {{ assistant_duty_officer.full_display_name }}
-{% endif %}
+{% for key, title, member in crew %}{{ title }}: {{ member.full_display_name }}
+{% endfor %}
 {% if instruction_requests %}
 STUDENTS REQUESTING INSTRUCTION
 -------------------------------

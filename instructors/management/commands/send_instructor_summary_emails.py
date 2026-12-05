@@ -108,13 +108,10 @@ class Command(BaseCronJobCommand):
             # Collect instructors for this assignment
             # Avoid adding surge_instructor if same as primary instructor
             instructors = []
-            if assignment.instructor:
-                instructors.append(assignment.instructor)
-            if (
-                assignment.surge_instructor
-                and assignment.surge_instructor != assignment.instructor
-            ):
-                instructors.append(assignment.surge_instructor)
+            for position in ("instructor", "surge_instructor"):
+                member = assignment.member_for(position)
+                if member and member not in instructors:
+                    instructors.append(member)
 
             if not instructors:
                 self.stdout.write(
