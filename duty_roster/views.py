@@ -1576,9 +1576,16 @@ def calendar_day_detail(request, year, month, day):
         ).order_by("created_at", "pk")
     )
 
+    # In the calendar popup (HTMX) render the fragment; opened directly, e.g.
+    # after volunteering, render it inside the site layout.
+    template = (
+        "duty_roster/calendar_day_modal.html"
+        if request.htmx
+        else "duty_roster/calendar_day_page.html"
+    )
     return render(
         request,
-        "duty_roster/calendar_day_modal.html",
+        template,
         {
             "day": day_date,
             "assignment": assignment,

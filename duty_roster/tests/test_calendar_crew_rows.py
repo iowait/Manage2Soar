@@ -219,3 +219,25 @@ def test_volunteer_opportunities_read_rows(config):
     }
     assert empty_day in tow_days
     assert filled_day not in tow_days
+
+
+@pytest.mark.django_db
+def test_day_detail_is_a_full_page_unless_opened_in_the_popup(client, config):
+    viewer = _member("viewer")
+    day = date.today() + timedelta(days=6)
+    DutyAssignment.objects.create(date=day, is_scheduled=True)
+    url = reverse("duty_roster:calendar_day_detail", kwargs=_day_kwargs(day))
+    client.force_login(viewer)
+
+    # Opened directly (e.g. after volunteering): inside the site layout.
+    page = client.get(url)
+    assert "duty_roster/calendar_day_page.html" in [t.name for t in page.templates]
+    assert "<nav" in page.content.decode()
+    assert "Back to" in page.content.decode()
+
+    # Loaded into the calendar popup by HTMX: just the fragment.
+    fragment = client.get(url, HTTP_HX_REQUEST="true")
+    names = [t.name for t in fragment.templates]
+    assert "duty_roster/calendar_day_modal.html" in names
+    assert "duty_roster/calendar_day_page.html" not in names
+    assert "<nav" not in fragment.content.decode()

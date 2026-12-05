@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Duty Day – {{ day|date:"l, F j, Y" }}{% endblock %}
+
+{% block content %}
+  {# The day detail opened as a page (e.g. after volunteering), not in the calendar popup. #}
+  <div class="container py-3" style="max-width: 760px;">
+    {% include "duty_roster/_messages.html" %}
+
+    <a class="btn btn-sm btn-outline-secondary mb-3"
+       href="{% url 'duty_roster:duty_calendar_month' year=day.year month=day.month %}">
+      <i class="bi bi-arrow-left"></i> Back to {{ day|date:"F Y" }} calendar
+    </a>
+
+    <div class="card shadow-sm">
+      <div class="card-body" id="modal-body">
+        {% include "duty_roster/calendar_day_modal.html" %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Actions inside the day view ask the calendar to refresh; on this page,
+    // reload so the day shows its new state.
+    document.body.addEventListener('refreshCalendar', function () {
+      window.location.reload();
+    });
+  </script>
+{% endblock %}
