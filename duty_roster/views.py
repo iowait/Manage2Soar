@@ -5508,7 +5508,6 @@ def _notify_student_instructor_assigned(slot):
 @user_passes_test(
     lambda u: (
         u.is_superuser
-        or u.is_staff
         or u.has_perm(EDIT_ROSTER_MESSAGE_PERMISSION)
         or u.has_perm("duty_roster.edit_dutyroster_message")
         or in_office(u, "rostermeister")

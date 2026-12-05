@@ -78,7 +78,6 @@ def has_all_swap_requests_access(user):
         return False
     return bool(
         getattr(user, "is_superuser", False)
-        or getattr(user, "is_staff", False)
         or user.has_perm(VIEW_ALL_SWAP_REQUESTS_PERMISSION)
         or user.has_perm(MANAGE_ANY_SWAP_PERMISSION)
     )

@@ -110,9 +110,19 @@ def test_instructing_permissions_moved_from_instructor_admins_to_instructor_role
         "Instructor Admins", "instructors", "traininglesson", "add_traininglesson"
     )
     group = Group.objects.get(name="Instructor Admins")
-    assert not group.permissions.exclude(
-        content_type__app_label="knowledgetest"
-    ).exists()
+    # Written-test administration, plus what its admin access used to allow
+    # (migration 0072): all swaps, the roster message and visiting pilots.
+    others = {
+        f"{app}.{codename}"
+        for app, codename in group.permissions.exclude(
+            content_type__app_label="knowledgetest"
+        ).values_list("content_type__app_label", "codename")
+    }
+    assert others == {
+        "duty_roster.view_all_swap_requests",
+        "duty_roster.can_edit_roster_message",
+        "members.can_manage_visiting_pilots",
+    }
     assert not group.user_set.exists()
 
 
@@ -183,37 +193,28 @@ def test_webmasters_has_cms_permissions():
 
 @pytest.mark.django_db
 def test_secretary_group_has_only_registered_capabilities():
+    from members.role_definitions import CAPABILITY_GRANTS
+
     group = Group.objects.get(name="Secretary")
     assert {
         f"{app}.{codename}"
         for app, codename in group.permissions.values_list(
             "content_type__app_label", "codename"
         )
-    } == {
-        "cms.view_page",
-        "cms.change_page",
-        "duty_roster.view_all_swap_requests",
-        "duty_roster.can_manage_any_swap",
-    }
+    } == set(CAPABILITY_GRANTS["secretary"])
 
 
 @pytest.mark.django_db
 def test_treasurer_group_has_only_registered_capabilities():
+    from members.role_definitions import CAPABILITY_GRANTS
+
     group = Group.objects.get(name="Treasurer")
     assert {
         f"{app}.{codename}"
         for app, codename in group.permissions.values_list(
             "content_type__app_label", "codename"
         )
-    } == {
-        "billing.can_manage_billing",
-        "logsheet.can_manage_logsheet_finances",
-        "logsheet.can_export_logsheet_finances",
-        "members.view_privileged_contact",
-        "duty_roster.view_all_swap_requests",
-        "duty_roster.can_manage_any_swap",
-        "logsheet.can_unfinalize_logsheet",
-    }
+    } == set(CAPABILITY_GRANTS["treasurer"])
 
 
 @pytest.mark.django_db

@@ -30,7 +30,6 @@ from members.utils.membership import is_active_member
 def _can_edit_roster_message(user):
     return bool(
         getattr(user, "is_superuser", False)
-        or getattr(user, "is_staff", False)
         or in_office(user, "rostermeister")
         or user.has_perm(EDIT_ROSTER_MESSAGE_PERMISSION)
         or user.has_perm("duty_roster.edit_dutyroster_message")
@@ -76,19 +75,17 @@ def authorization(request):
                 has_perm("duty_roster.edit_dutyroster_message")
                 or has_perm("duty_roster.can_generate_roster")
                 or has_perm("duty_roster.can_edit_roster")
+                or has_perm(EDIT_ROSTER_MESSAGE_PERMISSION)
                 or in_office(user, "rostermeister")
-                or getattr(user, "is_staff", False)
                 or getattr(user, "is_superuser", False)
             ),
             "roster_message": _can_edit_roster_message(user),
             "recent_written_tests": bool(
-                getattr(user, "is_staff", False)
-                or user.has_perm("knowledgetest.view_recent_written_tests")
+                user.has_perm("knowledgetest.view_recent_written_tests")
                 or has_webmaster_compatibility_access(user)
             ),
             "written_test_delete": bool(
-                getattr(user, "is_staff", False)
-                or user.has_perm("knowledgetest.delete_any_written_test_attempt")
+                user.has_perm("knowledgetest.delete_any_written_test_attempt")
                 or has_webmaster_compatibility_access(user)
             ),
             "member_admin": bool(
@@ -104,7 +101,7 @@ def authorization(request):
             ),
             "visiting_pilot": bool(
                 has_role(user, "duty_officer")
-                or getattr(user, "is_staff", False)
+                or has_perm("members.can_manage_visiting_pilots")
                 or getattr(user, "is_superuser", False)
             ),
         }

@@ -93,6 +93,11 @@ OFFICE_BADGE_DEFAULTS = {
         "Rostermeister",
         "bi-calendar-check",
         "bg-info text-dark",
+        "knowledgetest.start_unassigned_written_test",
+        "knowledgetest.delete_any_written_test_attempt",
+        "knowledgetest.view_recent_written_tests",
+        "knowledgetest.delete_any_pending_written_test_assignment",
+        "members.can_manage_visiting_pilots",
     ),
     "safety_officers": (
         False,
@@ -122,7 +127,10 @@ DEFAULT_ADMIN_ACCESS_ROLE_KEYS = frozenset(
 # and duty roles are role lists. Instructor Admins is managed directly.
 LEGACY_SYNC_ROLES = ()
 
-# Capability grants migrated after the original Group permission seed. Keep
+# Capability grants migrated after the original Group permission seed. The
+# written-test, roster-message, all-swaps and visiting-pilot grants on the
+# admin-access offices replaced the old "admin access counts as permission"
+# shortcut (migration 0072), so those offices keep what they could do. Keep
 # this allowlist explicit so new migrations can extend one registry and parity
 # tests can verify that the database still reflects it.
 CAPABILITY_GRANTS = {
@@ -134,6 +142,12 @@ CAPABILITY_GRANTS = {
         "members.view_privileged_contact",
         "duty_roster.view_all_swap_requests",
         "duty_roster.can_manage_any_swap",
+        "duty_roster.can_edit_roster_message",
+        "knowledgetest.start_unassigned_written_test",
+        "knowledgetest.delete_any_written_test_attempt",
+        "knowledgetest.view_recent_written_tests",
+        "knowledgetest.delete_any_pending_written_test_assignment",
+        "members.can_manage_visiting_pilots",
     ),
     "safety_officers": (
         "members.access_safety_reports",
@@ -172,6 +186,12 @@ CAPABILITY_GRANTS = {
         "duty_roster.view_duty_delinquents",
         "duty_roster.view_all_swap_requests",
         "duty_roster.can_manage_any_swap",
+        "duty_roster.can_edit_roster_message",
+        "knowledgetest.start_unassigned_written_test",
+        "knowledgetest.delete_any_written_test_attempt",
+        "knowledgetest.view_recent_written_tests",
+        "knowledgetest.delete_any_pending_written_test_assignment",
+        "members.can_manage_visiting_pilots",
     ),
     "webmasters": (
         "members.view_privileged_contact",
@@ -183,12 +203,24 @@ CAPABILITY_GRANTS = {
         "logsheet.can_resolve_maintenance_issue",
         "logsheet.can_update_maintenance_deadline",
         "members.can_manage_member_roles",
+        "duty_roster.can_edit_roster_message",
+        "knowledgetest.start_unassigned_written_test",
+        "knowledgetest.delete_any_written_test_attempt",
+        "knowledgetest.view_recent_written_tests",
+        "knowledgetest.delete_any_pending_written_test_assignment",
+        "members.can_manage_visiting_pilots",
     ),
     "secretary": (
         "cms.view_page",
         "cms.change_page",
         "duty_roster.view_all_swap_requests",
         "duty_roster.can_manage_any_swap",
+        "duty_roster.can_edit_roster_message",
+        "knowledgetest.start_unassigned_written_test",
+        "knowledgetest.delete_any_written_test_attempt",
+        "knowledgetest.view_recent_written_tests",
+        "knowledgetest.delete_any_pending_written_test_assignment",
+        "members.can_manage_visiting_pilots",
     ),
     # Written-test administration only; instructing moved to the Instructor
     # role (ROLE_CAPABILITY_GRANTS) in migration 0067.
@@ -197,6 +229,9 @@ CAPABILITY_GRANTS = {
         "knowledgetest.delete_any_written_test_attempt",
         "knowledgetest.view_recent_written_tests",
         "knowledgetest.delete_any_pending_written_test_assignment",
+        "duty_roster.view_all_swap_requests",
+        "duty_roster.can_edit_roster_message",
+        "members.can_manage_visiting_pilots",
     ),
 }
 
