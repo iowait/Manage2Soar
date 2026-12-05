@@ -400,17 +400,26 @@ def test_notification_owner_can_still_dismiss_with_post(client, member):
     assert notification.dismissed
 
 
-def test_legacy_staff_retains_roster_message_and_written_test_capabilities(
+def test_admin_access_alone_no_longer_grants_roster_message_or_written_tests(
     client, member
 ):
+    from django.contrib.auth.models import Group
+
     from knowledgetest.views import VIEW_RECENT_TESTS, _has_written_test_capability
     from members.context_processors import authorization
 
     member.is_staff = True
     member.save()
     client.force_login(member)
-    response = client.get(reverse("duty_roster:edit_roster_message"))
-    assert response.status_code == 200
+    # Refused: sent to log in as someone allowed.
+    assert client.get(reverse("duty_roster:edit_roster_message")).status_code == 302
+    assert not _has_written_test_capability(member, VIEW_RECENT_TESTS)
+
+    # An office with admin access keeps both, as permissions (migration 0072).
+    member.groups.add(Group.objects.get(name="Treasurer"))
+    member = Member.objects.get(pk=member.pk)
+    client.force_login(member)
+    assert client.get(reverse("duty_roster:edit_roster_message")).status_code == 200
     request = RequestFactory().get("/")
     request.user = member
     assert authorization(request)["role_access"]["roster_message"]
@@ -418,16 +427,21 @@ def test_legacy_staff_retains_roster_message_and_written_test_capabilities(
 
 
 @pytest.mark.parametrize(
-    "access,expected_status", [("staff", 200), ("capability", 200), ("ordinary", 403)]
+    "access,expected_status",
+    [("staff", 403), ("office", 200), ("capability", 200), ("ordinary", 403)],
 )
-def test_written_test_review_keeps_staff_and_explicit_capability_access(
+def test_written_test_review_needs_the_capability_not_admin_access(
     client, member, access, expected_status
 ):
+    from django.contrib.auth.models import Group
+
     from knowledgetest.models import WrittenTestTemplate
 
     if access == "staff":
         member.is_staff = True
         member.save()
+    elif access == "office":
+        member.groups.add(Group.objects.get(name="Secretary"))
     elif access == "capability":
         grant(member, "knowledgetest.view_recent_written_tests")
     student = Member.objects.create_user(

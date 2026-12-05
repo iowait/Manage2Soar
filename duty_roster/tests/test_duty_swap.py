@@ -2705,8 +2705,8 @@ class TestSwapVisibilityInCalendar:
             membership_status="Full Member",
             is_staff=True,
         )
-        Member.objects.filter(pk=staff_viewer.pk).update(is_staff=True)
-        staff_viewer.refresh_from_db(fields=["is_staff"], from_queryset=None)
+        # An office with admin access sees all swaps through its permission.
+        staff_viewer.groups.add(Group.objects.get(name="Webmasters"))
 
         DutySwapRequest.objects.create(
             requester=alice,
@@ -2783,7 +2783,8 @@ class TestSwapVisibilityInCalendar:
             # Admin access (on by default for Instructor Admins) sees all swaps.
             ("Instructor Admins", 2),
             ("Rostermeisters", 2),
-            ("staff", 2),
+            # Admin access alone is not a permission.
+            ("staff", 1),
             ("ordinary", 1),
             ("superuser", 2),
         ],
@@ -2945,8 +2946,8 @@ class TestSwapVisibilityInCalendar:
             membership_status="Full Member",
             is_staff=True,
         )
-        Member.objects.filter(pk=staff_viewer.pk).update(is_staff=True)
-        staff_viewer.refresh_from_db(fields=["is_staff"], from_queryset=None)
+        # An office with admin access sees all swaps through its permission.
+        staff_viewer.groups.add(Group.objects.get(name="Webmasters"))
 
         DutySwapRequest.objects.create(
             requester=alice,

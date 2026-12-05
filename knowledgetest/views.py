@@ -46,8 +46,8 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
-# Capabilities permit explicit delegation alongside existing staff and
-# Webmaster compatibility access during the transition.
+# Written-test administration is granted by these permissions (or Webmaster
+# compatibility access); admin access alone does not grant it.
 START_UNASSIGNED_TEST = "knowledgetest.start_unassigned_written_test"
 DELETE_ANY_ATTEMPT = "knowledgetest.delete_any_written_test_attempt"
 VIEW_RECENT_TESTS = "knowledgetest.view_recent_written_tests"
@@ -55,15 +55,9 @@ DELETE_ANY_ASSIGNMENT = "knowledgetest.delete_any_pending_written_test_assignmen
 
 
 def _has_written_test_capability(user, permission):
-    # Retain the existing staff workflow until its removal is explicitly
-    # approved; a new capability also permits delegation to non-staff users.
     return bool(
         user.is_active
-        and (
-            user.is_staff
-            or user.has_perm(permission)
-            or has_webmaster_compatibility_access(user)
-        )
+        and (user.has_perm(permission) or has_webmaster_compatibility_access(user))
     )
 
 

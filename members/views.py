@@ -77,7 +77,7 @@ def _visiting_pilot_manager(user):
         user.is_authenticated
         and (
             has_role(user, "duty_officer")
-            or getattr(user, "is_staff", False)
+            or user.has_perm("members.can_manage_visiting_pilots")
             or getattr(user, "is_superuser", False)
         )
     )

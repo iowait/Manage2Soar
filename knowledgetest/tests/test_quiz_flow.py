@@ -2,7 +2,7 @@ import json
 from typing import cast
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -308,12 +308,14 @@ class QuizFlowTests(TestCase):
             WrittenTestAttempt.objects.filter(student=other_member).exists()
         )
 
-    def test_unrelated_staff_retains_unassigned_submission_access(self):
+    def test_admin_access_office_keeps_unassigned_submission_access(self):
+        # Offices with admin access keep this as a permission (migration 0072).
         staff_user = User.objects.create_user(
             username="staff-submit", password="pass", is_staff=True
         )
         staff_user.membership_status = "Full Member"
         staff_user.save()
+        staff_user.groups.add(Group.objects.get(name="Secretary"))
 
         self.client.logout()
         self.client.login(username="staff-submit", password="pass")
@@ -429,6 +431,9 @@ class WrittenTestDeleteTests(TestCase):
         )
         self.staff_user.membership_status = "Full Member"
         self.staff_user.save()
+        # Written-test administration comes from the permission, which
+        # Instructor Admins carries; admin access alone is not enough.
+        self.staff_user.groups.add(Group.objects.get(name="Instructor Admins"))
 
         self.other_user = User.objects.create_user(username="other", password="pass")
         self.other_user.membership_status = "Full Member"
@@ -468,7 +473,20 @@ class WrittenTestDeleteTests(TestCase):
             attempt=self.attempt, question=self.q1, selected_answer="A", is_correct=True
         )
 
-    def test_unrelated_staff_retains_attempt_deletion_access(self):
+    def test_admin_access_alone_cannot_delete_attempts(self):
+        plain = User.objects.create_user(
+            username="plain-staff", password="pass", is_staff=True
+        )
+        plain.membership_status = "Full Member"
+        plain.save()
+        self.client.login(username="plain-staff", password="pass")
+        resp = self.client.post(
+            reverse("knowledgetest:quiz-attempt-delete", args=[self.attempt.pk])
+        )
+        self.assertNotEqual(resp.status_code, 302)
+        self.assertTrue(WrittenTestAttempt.objects.filter(pk=self.attempt.pk).exists())
+
+    def test_written_test_admin_can_delete_any_attempt(self):
         self.client.login(username="staff", password="pass")
 
         delete_url = reverse(

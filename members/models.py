@@ -1471,6 +1471,9 @@ class VisitingPilotVisit(models.Model):
         verbose_name = "Visiting Pilot Visit"
         verbose_name_plural = "Visiting Pilot Visits"
         ordering = ["-visit_date", "-created_at"]
+        permissions = [
+            ("can_manage_visiting_pilots", "Can manage visiting pilots"),
+        ]
 
     def __str__(self):
         return f"{self.member} - {self.visit_date}"

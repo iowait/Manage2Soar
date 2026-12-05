@@ -308,10 +308,10 @@ class TestEditRosterMessageView:
         assert response.status_code == 200
         assert b"Edit Roster Announcement" in response.content
 
-    def test_non_roster_staff_user_retains_legacy_access(
+    def test_admin_access_alone_does_not_grant_message_editing(
         self, client, membership_statuses, siteconfig
     ):
-        """Preserve staff access until the endpoint policy explicitly changes."""
+        """Admin access is not a permission; the edit permission is needed."""
         staff_user = Member.objects.create_user(
             username="staff",
             email="staff@test.org",
@@ -324,7 +324,7 @@ class TestEditRosterMessageView:
         client.force_login(staff_user)
         url = reverse("duty_roster:edit_roster_message")
         response = client.get(url)
-        assert response.status_code == 200
+        assert response.status_code == 302  # sent to log in as someone allowed
 
     def test_rostermeister_has_message_permission(self, rostermeister):
         assert rostermeister.has_perm("duty_roster.edit_dutyroster_message")
