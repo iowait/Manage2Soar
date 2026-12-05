@@ -1655,27 +1655,16 @@ def delete_logsheet(request, pk):
 @active_member_required
 def api_duty_assignment(request):
     from duty_roster.models import DutyAssignment
+    from duty_roster.utils.positions import logsheet_crew_initial
 
     date_str = request.GET.get("date")
-    result = {
-        "duty_officer": None,
-        "assistant_duty_officer": None,
-        "duty_instructor": None,
-        "surge_instructor": None,
-        "tow_pilot": None,
-        "surge_tow_pilot": None,
-    }
+    result = logsheet_crew_initial(None)
     if date_str:
         try:
             dt = datetime.strptime(date_str, "%Y-%m-%d").date()
             assignment = DutyAssignment.objects.filter(date=dt).first()
             if assignment:
-                result["duty_officer"] = assignment.duty_officer_id
-                result["assistant_duty_officer"] = assignment.assistant_duty_officer_id
-                result["duty_instructor"] = assignment.instructor_id
-                result["surge_instructor"] = assignment.surge_instructor_id
-                result["tow_pilot"] = assignment.tow_pilot_id
-                result["surge_tow_pilot"] = assignment.surge_tow_pilot_id
+                result = logsheet_crew_initial(assignment)
         except Exception as e:
             logging.warning(f"Failed to fetch duty assignments for date: {e}")
     return JsonResponse(result)

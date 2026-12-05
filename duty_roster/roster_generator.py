@@ -19,16 +19,12 @@ from duty_roster.models import (
 from duty_roster.operational_calendar import get_operational_weekend
 from duty_roster.utils.positions import roster_positions_enabled
 from duty_roster.utils.role_resolution import RoleResolutionService
-from members.constants.membership import DEFAULT_ROLES, ROLE_FIELD_MAP
+from members.constants.membership import DEFAULT_ROLES
 from members.models import Member
 from members.roles import has_role
 from siteconfig.models import DEFAULT_DUTY_DAYS, SiteConfiguration, parse_duty_days
 
 logger = logging.getLogger("duty_roster.generator")
-
-DUTY_ROLE_TO_ASSIGNMENT_FIELD = {
-    role: f"{field_name}_id" for role, field_name in ROLE_FIELD_MAP.items()
-}
 
 DEFAULT_MAX_ASSIGNMENTS = 8
 DEFAULT_MAX_ASSIGNMENTS_CACHE_KEY = "duty_default_max_assignments_per_month"
@@ -896,9 +892,7 @@ def _generate_roster_legacy(
         previous_assignment = get_previous_scheduled_assignment(duty_dates[0])
         if previous_assignment:
             for role in roles_to_schedule:
-                field_name = DUTY_ROLE_TO_ASSIGNMENT_FIELD.get(role)
-                if field_name:
-                    last_assigned[role] = getattr(previous_assignment, field_name)
+                last_assigned[role] = previous_assignment.member_id_for(role)
     for day in duty_dates:
         assigned_today = set()
         slots = {}

@@ -43,6 +43,7 @@ from .models import (
 )
 from .permissions import has_all_swap_requests_access
 from .utils.ics import generate_swap_ics
+from .utils.positions import SWAP_CODE_TO_KEY
 from .utils.role_resolution import RoleResolutionService
 from .utils.roles import commercial_duty_enabled, member_is_commercial_pilot
 
@@ -199,19 +200,12 @@ def create_swap_request(request, year, month, day, role):
                 )
                 return redirect("duty_roster:duty_calendar")
 
-        role_field_map = {
-            "DO": "duty_officer",
-            "ADO": "assistant_duty_officer",
-            "INSTRUCTOR": "instructor",
-            "TOW": "tow_pilot",
-        }
         if role != "DYNAMIC":
-            role_field = role_field_map.get(role)
-            if not role_field:
+            position_key = SWAP_CODE_TO_KEY.get(role)
+            if not position_key:
                 messages.error(request, "Invalid role specified.")
                 return redirect("duty_roster:duty_calendar")
-            assigned_member = getattr(assignment, role_field, None)
-            if assigned_member != request.user:
+            if not assignment.holds(request.user, position_key):
                 messages.error(request, "You are not assigned this role on this date.")
                 return redirect("duty_roster:duty_calendar")
     else:
@@ -1108,15 +1102,9 @@ def update_duty_assignments(swap_request, offer):
                     swap_assignment.save(update_fields=[legacy_field_name])
         return
 
-    role_field_map = {
-        "DO": "duty_officer",
-        "ADO": "assistant_duty_officer",
-        "INSTRUCTOR": "instructor",
-        "TOW": "tow_pilot",
-    }
-    field_name = role_field_map.get(swap_request.role)
+    position_key = SWAP_CODE_TO_KEY.get(swap_request.role)
 
-    if not field_name:
+    if not position_key:
         logger.error(f"Unknown role: {swap_request.role}")
         return
 
@@ -1125,10 +1113,9 @@ def update_duty_assignments(swap_request, offer):
         date=swap_request.original_date
     ).first()
     if original_assignment:
-        setattr(original_assignment, field_name, offer.offered_by)
-        original_assignment.save()
+        original_assignment.assign(position_key, offer.offered_by)
         logger.info(
-            f"Updated {swap_request.original_date}: {field_name} = {offer.offered_by}"
+            f"Updated {swap_request.original_date}: {position_key} = {offer.offered_by}"
         )
 
     # If it's a swap (not just cover), also update the swap date
@@ -1136,10 +1123,9 @@ def update_duty_assignments(swap_request, offer):
         swap_assignment, created = DutyAssignment.objects.get_or_create(
             date=offer.proposed_swap_date
         )
-        setattr(swap_assignment, field_name, swap_request.requester)
-        swap_assignment.save()
+        swap_assignment.assign(position_key, swap_request.requester)
         logger.info(
-            f"Updated {offer.proposed_swap_date}: {field_name} = {swap_request.requester}"
+            f"Updated {offer.proposed_swap_date}: {position_key} = {swap_request.requester}"
         )
 
 

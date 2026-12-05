@@ -122,7 +122,7 @@ def _get_email_context(slot, config, site_url):
 
     return {
         "student": slot.student,
-        "instructor": slot.instructor or slot.assignment.instructor,
+        "instructor": slot.instructor or slot.assignment.member_for("instructor"),
         "instruction_date": slot.assignment.date,
         "club_name": config.club_name if config else "Soaring Club",
         "club_logo_url": logo_url,
@@ -166,13 +166,12 @@ def send_student_signup_notification(slot):
     # Determine which instructor(s) to notify
     # Primary instructor on the assignment, and surge instructor if present (and different)
     instructors_to_notify = []
-    if slot.assignment.instructor:
-        instructors_to_notify.append(slot.assignment.instructor)
-    if (
-        slot.assignment.surge_instructor
-        and slot.assignment.surge_instructor != slot.assignment.instructor
-    ):
-        instructors_to_notify.append(slot.assignment.surge_instructor)
+    if slot.assignment.member_for("instructor"):
+        instructors_to_notify.append(slot.assignment.member_for("instructor"))
+    if slot.assignment.member_for("surge_instructor") and slot.assignment.member_for(
+        "surge_instructor"
+    ) != slot.assignment.member_for("instructor"):
+        instructors_to_notify.append(slot.assignment.member_for("surge_instructor"))
 
     if not instructors_to_notify:
         logger.warning(
@@ -300,7 +299,7 @@ def send_request_response_email(slot):
 
     # Also create in-system notification
     try:
-        instructor = slot.instructor or slot.assignment.instructor
+        instructor = slot.instructor or slot.assignment.member_for("instructor")
         instructor_name = instructor.first_name if instructor else "An instructor"
         if slot.instructor_response == "accepted":
             message = f"{instructor_name} has confirmed your instruction for {slot.assignment.date}!"
@@ -323,7 +322,10 @@ def send_instructor_acceptance_confirmation_email(slot):
     site_url = get_canonical_url(config=config)
 
     recipients = []
-    for instructor in [slot.assignment.instructor, slot.assignment.surge_instructor]:
+    for instructor in [
+        slot.assignment.member_for("instructor"),
+        slot.assignment.member_for("surge_instructor"),
+    ]:
         if instructor and instructor.email:
             recipients.append(instructor.email)
 
@@ -374,8 +376,8 @@ def send_request_reverted_to_pending_notification(
     instructor = (
         acting_instructor
         or slot.instructor
-        or slot.assignment.instructor
-        or slot.assignment.surge_instructor
+        or slot.assignment.member_for("instructor")
+        or slot.assignment.member_for("surge_instructor")
     )
     instructor_name = instructor.full_display_name if instructor else "an instructor"
 
@@ -468,10 +470,14 @@ def _invalidate_instructor_cache_for_slot(instance):
     try:
         from duty_roster.context_processors import invalidate_instructor_pending_cache
 
-        if instance.assignment.instructor:
-            invalidate_instructor_pending_cache(instance.assignment.instructor.id)
-        if instance.assignment.surge_instructor:
-            invalidate_instructor_pending_cache(instance.assignment.surge_instructor.id)
+        if instance.assignment.member_for("instructor"):
+            invalidate_instructor_pending_cache(
+                instance.assignment.member_for("instructor").id
+            )
+        if instance.assignment.member_for("surge_instructor"):
+            invalidate_instructor_pending_cache(
+                instance.assignment.member_for("surge_instructor").id
+            )
     except (AttributeError, ImportError) as e:
         logger.exception("Failed to invalidate instructor pending cache: %s", e)
 

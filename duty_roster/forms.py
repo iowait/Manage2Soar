@@ -321,7 +321,9 @@ class InstructionRequestForm(forms.ModelForm):
             )
 
         # Check if there's an instructor assigned
-        if not self.assignment.instructor and not self.assignment.surge_instructor:
+        if not self.assignment.member_for(
+            "instructor"
+        ) and not self.assignment.member_for("surge_instructor"):
             raise forms.ValidationError(
                 "No instructor is scheduled for this day. "
                 "Please check back later or choose another day."
@@ -355,7 +357,8 @@ class InstructionRequestForm(forms.ModelForm):
 
         # With both instructors assigned, total capacity doubles.
         has_surge = bool(
-            self.assignment.instructor and self.assignment.surge_instructor
+            self.assignment.member_for("instructor")
+            and self.assignment.member_for("surge_instructor")
         )
         total_capacity = (
             max_students_per_instructor * 2
@@ -378,12 +381,14 @@ class InstructionRequestForm(forms.ModelForm):
         # When both instructors are present the slot is left unassigned (None) so
         # either instructor can accept it into their own queue (Issue #665).
         # With only one instructor, assign directly to that instructor.
-        if self.assignment.instructor and self.assignment.surge_instructor:
+        if self.assignment.member_for("instructor") and self.assignment.member_for(
+            "surge_instructor"
+        ):
             instance.instructor = None
         else:
-            instance.instructor = (
-                self.assignment.instructor or self.assignment.surge_instructor
-            )
+            instance.instructor = self.assignment.member_for(
+                "instructor"
+            ) or self.assignment.member_for("surge_instructor")
         instance.status = "pending"
         instance.instructor_response = "pending"
         if commit:
