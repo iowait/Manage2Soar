@@ -330,6 +330,10 @@ def test_member_list_uses_dynamic_configured_status_checkboxes(client):
     assert b'value="Guest Pilot"' in response.content
     assert b"Active Person" in response.content
     assert b"Guest Person" not in response.content
+    # Member cards use the same "Participation" heading as the profile.
+    assert b"Participation" in response.content
+    assert b"Roles &amp; Duties" not in response.content
+    assert b"Roles & Duties" not in response.content
 
 
 @pytest.mark.django_db
