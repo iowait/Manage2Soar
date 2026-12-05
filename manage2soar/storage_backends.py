@@ -24,7 +24,19 @@ class MediaRootGCS(GoogleCloudStorage):
     object_parameters = {"cache_control": "public, max-age=3600"}
 
 
-class StaticRootGCS(GoogleCloudStorage):
+class StaticRootGCS(ManifestFilesMixin, GoogleCloudStorage):
+    """Static files on GCS under content-hashed names (site.3f2a9c1b.css).
+
+    Static files are served with a one-year "immutable" Cache-Control, so a
+    browser never re-fetches a URL it has seen. collectstatic therefore also
+    writes each file under a name containing a hash of its content, plus a
+    manifest (staticfiles.json) mapping original to hashed names, and
+    {% static %} links to the hashed name: when a file changes, its URL
+    changes, and browsers fetch the new version without a hard refresh. The
+    original names are uploaded too, so anything that links to them by path
+    still works.
+    """
+
     # Note: bucket_name can be None for local dev; this backend is only used when GCS is configured
     bucket_name = getattr(settings, "GS_BUCKET_NAME", None)
     location = getattr(settings, "GS_STATIC_LOCATION", "static")
@@ -32,12 +44,27 @@ class StaticRootGCS(GoogleCloudStorage):
     # Custom querystring auth to force unsigned URLs for public buckets
     querystring_auth = False  # Generate unsigned URLs instead of signed URLs
     file_overwrite = True
-    # Skip ManifestFilesMixin to avoid post-processing issues on GCP
+    # A file missing from the manifest falls back to its original name
+    # (see stored_name) instead of raising an error on the page.
+    manifest_strict = False
     # Issue #567: Add CORS headers to fix CORB blocking of CSS/JS files
     object_parameters = {
         "cache_control": "public, max-age=31536000, immutable",
         "content_disposition": "inline",  # Serve files inline, not as downloads
     }
+
+    def stored_name(self, name):
+        """The hashed name from the manifest, or ``name`` itself if absent.
+
+        Django's fallback for a name missing from the manifest computes its
+        hash by reading the file, which here would mean downloading it from
+        GCS on every page view. Use the original (also uploaded) name instead.
+        """
+        clean_name = name.split("?", 1)[0].split("#", 1)[0].strip()
+        hashed = self.hashed_files.get(self.hash_key(self.clean_name(clean_name)))
+        if hashed is None:
+            return name
+        return super().stored_name(name)
 
 
 class PrivateImportExportGCS(GoogleCloudStorage):
