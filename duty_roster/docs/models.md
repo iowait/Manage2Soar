@@ -301,11 +301,21 @@ Members can request to not be scheduled with specific members. This is treated a
 filled roster position — built-in (`instructor`, `towpilot`, `duty_officer`,
 `assistant_duty_officer`, `commercial_pilot`, `surge_instructor`,
 `surge_towpilot`) or added by the club. Use the model's crew API:
-- `member_for(key)`, `member_id_for(key)`, `crew()` (`{key: member}`),
-  `holds(member, key=None)` — read; prefetch `role_rows__member` for lists.
-- `assign(key, member)` — set or (with `None`) empty a position.
-- `claim(key, member, unless_holding=())` — fill an empty position; exactly
-  one of several simultaneous claims wins.
+- `members_for(key)`, `member_for(key)` / `member_id_for(key)` (the first
+  member), `crew()` (`{key: first member}`), `crew_lists()` (`{key: [members]}`),
+  `filled_count(key)`, `holds(member, key=None)` — read; prefetch
+  `role_rows__member` for lists.
+- `assign(key, member)` — make `member` the only member (`None` empties it).
+- `replace(key, old, new)` / `unassign(key, member)` — change one member,
+  leaving others in the position alone (swaps, rescinds, the roster editor).
+- `claim(key, member, capacity=1, unless_holding=())` — take a free place;
+  the day is locked while places are counted, so a position is never
+  overfilled.
+
+**Capacity:** each roster position (`DutyRoleDefinition.capacity`, default 1)
+says how many people can fill it on one day. Holes stay open while
+`has_open_place()` is true; a required position counts as filled once one
+place is taken. The roster generator still schedules one member per position.
 - `DutyAssignment.objects.create(date=..., crew={"towpilot": member})`.
 
 In templates, `assignment.crew.towpilot`.

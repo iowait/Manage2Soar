@@ -283,6 +283,7 @@ class DutyRoleDefinitionInline(admin.TabularInline):
         "is_scheduled",
         "shown_as_hole",
         "required_for_operations",
+        "capacity",
         "legacy_role_key",
         "shift_code",
         "is_active",

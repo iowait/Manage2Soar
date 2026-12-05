@@ -273,10 +273,15 @@ class DutyAssignmentForm(forms.Form):
         }
 
     def save(self):
-        """Write the crew to the day's role rows."""
+        """Write the crew to the day's role rows.
+
+        Each field edits the position's first member; anyone else who has
+        taken a place in a multi-place position is left as they are.
+        """
         for position, member in self.crew().items():
-            if self.instance.member_for(position) != member:
-                self.instance.assign(position, member)
+            current = self.instance.member_for(position)
+            if current != member:
+                self.instance.replace(position, current, member)
         return self.instance
 
 
