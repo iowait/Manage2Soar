@@ -54,8 +54,9 @@ def test_staff_retains_legacy_all_swap_requests_access(active_status):
         ("Secretary", True),
         ("Treasurer", True),
         ("Member Managers", True),
-        # Since roles went live Instructor Admins holds written tests only.
-        ("Instructor Admins", False),
+        # Instructor Admins holds written tests only, but has admin access by
+        # default, and admin access still sees every swap.
+        ("Instructor Admins", True),
         ("Rostermeisters", True),
     ],
 )

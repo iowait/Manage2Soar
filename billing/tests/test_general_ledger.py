@@ -445,6 +445,7 @@ def test_account_admin_delete_requires_delete_permission(client, checking):
     instructor = Member.objects.create_user(
         username="gl-instructor",
         instructor=True,
+        is_staff=True,
         is_active=True,
         membership_status="Full Member",
     )
