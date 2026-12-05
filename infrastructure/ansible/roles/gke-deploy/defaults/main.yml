@@ -241,6 +241,10 @@ gke_run_migrations: false
 # The cost and time overhead is minimal (~10s); the risk of skipping is a broken site.
 gke_collect_static: true
 
+# Restart the pods after collectstatic so they load the new static files
+# manifest (Django reads it once at startup). Adds one rolling restart.
+gke_restart_after_collectstatic: true
+
 # Normalize legacy CMS PDF embeds after deployment. The command is idempotent
 # and dry-run-safe at the application level; apply mode repairs stored content.
 gke_normalize_pdf_iframes: true

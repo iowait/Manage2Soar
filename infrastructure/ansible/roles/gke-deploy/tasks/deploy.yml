@@ -305,6 +305,30 @@
   delegate_to: localhost
   run_once: true
 
+# Static files are served under content-hashed names from a manifest
+# (staticfiles.json) that Django reads once, when a pod starts. collectstatic
+# runs above in a pod that is already up, so restart the pods to make them
+# load the manifest just written; otherwise they keep the previous deploy's
+# hashed names and serve stale CSS/JS.
+- name: Restart pods to load the new static files manifest
+  ansible.builtin.command:
+    cmd: kubectl rollout restart deployment/{{ gke_deployment_name }} -n {{ gke_namespace }}
+  delegate_to: localhost
+  run_once: true
+  when:
+    - gke_collect_static | bool
+    - gke_restart_after_collectstatic | bool
+
+- name: Wait for pods to restart with the new manifest
+  ansible.builtin.command:
+    cmd: kubectl rollout status deployment/{{ gke_deployment_name }} -n {{ gke_namespace }} --timeout={{ gke_rollout_timeout }}s
+  delegate_to: localhost
+  run_once: true
+  changed_when: false
+  when:
+    - gke_collect_static | bool
+    - gke_restart_after_collectstatic | bool
+
 - name: Normalize legacy CMS PDF embeds
   ansible.builtin.command:
     cmd: >
