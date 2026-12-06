@@ -53,6 +53,7 @@ from .forms import (
     EmergencyContactDeclineForm,
     EmergencyContactForm,
     MemberProfilePhotoForm,
+    MemberPublicNotesForm,
     PasswordResetConfirmForm,
     SafetyReportForm,
     SetPasswordForm,
@@ -453,6 +454,9 @@ def member_view(request, member_id):
         and get_member_profile_field_policy("email", site_config) == "direct",
         "can_update_emergency_contacts": is_self
         and emergency_contacts_policy == "direct",
+        "can_edit_public_notes": is_self
+        and not kiosk_session
+        and get_member_profile_field_policy("public_notes", site_config) == "direct",
         "biography": biography,
         "qualifications": qualifications,
         "member_badges": member_badges,
@@ -905,6 +909,35 @@ def biography_view(request, member_id):
         request,
         "members/biography.html",
         {"form": form, "biography": biography, "member": member, "can_edit": can_edit},
+    )
+
+
+@active_member_required
+def edit_public_notes(request):
+    """Let a member write their own public notes, when the club allows it.
+
+    Site Configuration → Member Profile Self-Service → "Public notes" turns
+    this on. Staff edit anyone's notes in the admin instead.
+    """
+    member = request.user
+    if (
+        is_kiosk_session(request)
+        or get_member_profile_field_policy("public_notes") != "direct"
+    ):
+        return render(request, "403.html", status=403)
+
+    if request.method == "POST":
+        form = MemberPublicNotesForm(request.POST, instance=member)
+        if form.is_valid():
+            member.public_notes = form.cleaned_data["public_notes"]
+            member.save(update_fields=["public_notes"])
+            messages.success(request, "Your public notes were saved.")
+            return redirect("members:member_view", member_id=member.pk)
+    else:
+        form = MemberPublicNotesForm(instance=member)
+
+    return render(
+        request, "members/public_notes_form.html", {"form": form, "member": member}
     )
 
 

@@ -412,6 +412,7 @@ def test_siteconfiguration_admin_self_service_fieldset_matches_original_shape():
         "profile_policy_password",
         "profile_policy_contact_visibility",
         "member_profile_qualifications_direct",
+        "member_profile_public_notes_direct",
     )
     assert self_service.get("description") == (
         "Configure which profile fields members may edit directly. "

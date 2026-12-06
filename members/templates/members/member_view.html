@@ -449,6 +449,7 @@
               {% else %}
                 <span class="text-muted fst-italic">No public notes available</span>
               {% endif %}
+              {% if can_edit_public_notes %}<div class="mt-3"><a class="btn btn-outline-primary btn-sm" href="{% url 'members:edit_public_notes' %}"><i class="bi bi-pencil me-1"></i>Edit Public Notes</a></div>{% endif %}
             </div>
           </div>
         </div>
