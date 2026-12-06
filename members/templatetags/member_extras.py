@@ -149,12 +149,19 @@ def _badge_roles(config=None):
     return labelled
 
 
-@register.filter
-def render_duties(member):
+def member_duty_badges(member, config=None):
+    """The member's public role and office badges, in display order.
+
+    Returns ``(badge_class, label, icon, title)`` tuples: duty roles the
+    member holds and is eligible for, other public flags, then offices and
+    badge groups. ``render_duties`` draws these on the profile, and the
+    vCard export lists the same labels.
+    """
     from members.role_definitions import OFFICE_FLAGS
     from members.utils.roles import _get_cached_site_configuration
 
-    config = _get_cached_site_configuration()
+    if config is None:
+        config = _get_cached_site_configuration()
     duties = []
     # Duty roles: badges as set on each role, for roles the member holds
     # and is eligible for.
@@ -193,7 +200,12 @@ def render_duties(member):
                 label,
             )
         )
+    return duties
 
+
+@register.filter
+def render_duties(member):
+    duties = member_duty_badges(member)
     if duties:
         return format_html_join(
             "",

@@ -89,6 +89,8 @@ class MemberContactCSVTests(TestCase):
         row = exported.dict[0]
         row["id"] = ""
         row["username"] = "restored.member"
+        # Emails are unique per account, so the copy needs its own address.
+        row["email"] = "restored.member@example.com"
         dataset = Dataset(headers=exported.headers)
         dataset.append(tuple(row[field] for field in exported.headers))
 
