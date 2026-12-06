@@ -547,6 +547,21 @@ class MemberResource(resources.ModelResource):
         if "roles" in changes:
             apply_member_roles(instance, changes["roles"])
 
+    def validate_instance(
+        self, instance, import_validation_errors=None, validate_unique=True
+    ):
+        from .email_identity import normalize_email, validate_email_available
+
+        instance.email = normalize_email(instance.email)
+        errors = dict(import_validation_errors or {})
+        try:
+            validate_email_available(
+                Member.objects.all(), instance.email, exclude_pk=instance.pk
+            )
+        except ValidationError as exc:
+            errors.update(exc.message_dict)
+        return super().validate_instance(instance, errors, validate_unique)
+
     def before_save_instance(self, instance, row, **kwargs):
         """Enforce NULL (not empty string) for missing values on final save path."""
         if not self._preserve_existing_username_if_missing(instance):

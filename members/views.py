@@ -47,6 +47,13 @@ from utils.email import DevModeEmailMultiAlternatives, enforce_noreply_from_emai
 from utils.url_helpers import build_absolute_url, get_canonical_url
 
 from .decorators import active_member_required, non_kiosk_member_required
+from .email_identity import (
+    EMAIL_CONFLICT_MESSAGE,
+    canonical_email,
+    email_matches,
+    normalize_email,
+    validate_email_available,
+)
 from .forms import (
     BiographyForm,
     DirectRecipientPasswordResetForm,
@@ -341,6 +348,7 @@ def member_view(request, member_id):
         member,
         include_contact=can_view_personal,
         contact_visibility=contact_visibility,
+        site_config=site_config,
     )
     qr_base64 = base64.b64encode(qr_png).decode("utf-8")
 
@@ -524,7 +532,8 @@ def member_vcard(request, member_id):
         for field in ("email", "phone", "address")
     }
     response = HttpResponse(
-        generate_vcard(member, contact_visibility=visibility), content_type="text/vcard"
+        generate_vcard(member, contact_visibility=visibility, site_config=site_config),
+        content_type="text/vcard",
     )
     response["Content-Disposition"] = f'attachment; filename="member-{member.pk}.vcf"'
     return response
@@ -536,10 +545,11 @@ def request_email_change(request):
     if get_member_profile_field_policy("email") != "direct":
         return render(request, "403.html", status=403)
 
-    new_email = request.POST.get("email", "").strip().lower()
+    new_email = normalize_email(request.POST.get("email", ""))
     max_email_length = Member._meta.get_field("pending_email").max_length
     try:
         new_email = forms.EmailField(max_length=max_email_length).clean(new_email)
+        new_email = canonical_email(new_email)
     except ValidationError:
         messages.error(request, "Enter a valid email address.")
         return redirect("members:member_view", member_id=request.user.pk)
@@ -548,8 +558,16 @@ def request_email_change(request):
         member = Member.objects.select_for_update().get(pk=request.user.pk)
         if get_member_profile_field_policy("email") != "direct":
             return render(request, "403.html", status=403)
-        if new_email == member.email.lower():
+        if email_matches(Member.objects.filter(pk=member.pk), new_email).exists():
             messages.info(request, "That is already your current email address.")
+            return redirect("members:member_view", member_id=member.pk)
+
+        try:
+            validate_email_available(
+                Member.objects.all(), new_email, exclude_pk=member.pk
+            )
+        except ValidationError:
+            messages.error(request, EMAIL_CONFLICT_MESSAGE)
             return redirect("members:member_view", member_id=member.pk)
 
         requested_at = timezone.now()
@@ -704,13 +722,35 @@ def confirm_email_change(request, token):
         member.email = member.pending_email
         member.pending_email = ""
         member.pending_email_requested_at = None
-        member.save(
-            update_fields=[
-                "email",
-                "pending_email",
-                "pending_email_requested_at",
-            ]
-        )
+        try:
+            # A savepoint lets us report a concurrent email claim after rollback.
+            with transaction.atomic():
+                member.save(
+                    update_fields=[
+                        "email",
+                        "pending_email",
+                        "pending_email_requested_at",
+                    ]
+                )
+        except (ValidationError, IntegrityError) as exc:
+            if (
+                isinstance(exc, IntegrityError)
+                and getattr(
+                    getattr(exc.__cause__, "diag", None), "constraint_name", None
+                )
+                != "member_unique_nonblank_email_ci"
+            ):
+                raise
+            return render(
+                request,
+                "members/confirm_email_change.html",
+                {
+                    "member": member,
+                    "pending_email": data.get("email"),
+                    "email_conflict": EMAIL_CONFLICT_MESSAGE,
+                },
+                status=409,
+            )
     site_config = SiteConfiguration.objects.first()
     context = {
         "site_name": site_config.club_name if site_config else "Manage2Soar",
@@ -1217,7 +1257,7 @@ def visiting_pilot_returning_lookup(request, token):
         form = VisitingPilotLookupForm(request.POST)
         if form.is_valid():
             email = form.cleaned_data["email"]
-            matches = list(Member.objects.filter(email__iexact=email))
+            matches = list(email_matches(Member.objects.all(), email))
             if len(matches) == 1:
                 member = matches[0]
                 if member.membership_status in get_active_membership_statuses():

@@ -4,14 +4,21 @@ from datetime import date
 from typing import Any, cast
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser, Group, UserManager
+from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
 from django.db import models, router, transaction
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Lower, NullIf
 from tinymce.models import HTMLField
 
 from members.constants.locations import US_STATE_CHOICES
 from members.constants.membership import MEMBERSHIP_STATUS_CHOICES
+from members.email_identity import (
+    TrimEmail,
+    canonical_email,
+    normalize_email,
+    validate_email_available,
+)
 from utils.upload_entropy import (
     upload_badge_image,
     upload_biography,
@@ -21,6 +28,7 @@ from utils.upload_entropy import (
     upload_quals_icon,
 )
 
+from .managers import MemberManager as EmailMemberManager
 from .role_audit import internal_group_write_scope
 
 # Membership application models are in models_applications.py to avoid circular imports
@@ -473,8 +481,11 @@ class MemberQuerySet(models.QuerySet):
         return member
 
 
-class MemberManager(UserManager.from_queryset(MemberQuerySet)):
+class MemberManager(EmailMemberManager.from_queryset(MemberQuerySet)):
     """User manager that can give a new member roles and offices.
+
+    Builds on members.managers.MemberManager, which keeps the email's
+    spelling (the database enforces case-insensitive uniqueness).
 
     ``roles`` takes role keys (``"instructor"``, ``"towpilot"``, ...) and
     ``offices`` takes office names as used by ``office_q`` (``"director"``,
@@ -915,6 +926,29 @@ class Member(AbstractUser):
         """Get dynamic membership status choices for forms."""
         return get_membership_status_choices()
 
+    def clean(self):
+        original_email = self.email
+        super().clean()
+        members = type(self).objects.using(
+            self._state.db or router.db_for_write(type(self), instance=self)
+        )
+        if self.pk and members.filter(pk=self.pk, email=original_email).exists():
+            # Unrelated forms must not rewrite a historical address or invalidate tokens.
+            self.email = original_email
+            return
+        self.email = normalize_email(self.email)
+
+    def clean_fields(self, exclude=None):
+        super().clean_fields(exclude=exclude)
+        if not exclude or "email" not in exclude:
+            validate_email_available(
+                type(self).objects.using(
+                    self._state.db or router.db_for_write(type(self), instance=self)
+                ),
+                self.email,
+                exclude_pk=self.pk,
+            )
+
     def save(self, *args, **kwargs):
         using = (
             kwargs.get("using")
@@ -922,6 +956,7 @@ class Member(AbstractUser):
             or router.db_for_write(type(self), instance=self)
         )
         update_fields = kwargs.get("update_fields")
+        previous_email = None
         previous_status = None
         persisted_member = False
         if self.pk:
@@ -929,13 +964,20 @@ class Member(AbstractUser):
                 type(self).objects.using(using).filter(pk=self.pk).exists()
             )
             if persisted_member:
-                previous_status = (
+                previous_status, previous_email = (
                     type(self)
                     .objects.using(using)
                     .filter(pk=self.pk)
-                    .values_list("membership_status", flat=True)
-                    .first()
+                    .values_list("membership_status", "email")
+                    .get()
                 )
+        if (update_fields is None or "email" in update_fields) and (
+            not persisted_member or self.email != previous_email
+        ):
+            self.email = canonical_email(self.email, using=using)
+            validate_email_available(
+                type(self).objects.using(using), self.email, exclude_pk=self.pk
+            )
         status_changed = (
             not persisted_member and self._state.adding and self.membership_status
         ) or (
@@ -1028,6 +1070,12 @@ class Member(AbstractUser):
     class Meta:  # type: ignore[reportIncompatibleVariableOverride]
         verbose_name = "user"
         verbose_name_plural = "users"
+        constraints = [
+            models.UniqueConstraint(
+                NullIf(Lower(TrimEmail("email")), Value("")),
+                name="member_unique_nonblank_email_ci",
+            ),
+        ]
         permissions = [
             ("import_member", "Can import member profiles"),
         ]
