@@ -99,6 +99,7 @@ urlpatterns = [
         name="role_request_decide",
     ),
     path("<int:member_id>/biography/", views.biography_view, name="biography_view"),
+    path("public-notes/", views.edit_public_notes, name="edit_public_notes"),
     path("tinymce/", include("tinymce.urls")),
     path("<int:member_id>/view/", views.member_view, name="member_view"),
     path("email/change/", views.request_email_change, name="request_email_change"),

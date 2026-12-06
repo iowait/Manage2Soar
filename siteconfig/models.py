@@ -80,19 +80,28 @@ def validate_member_profile_field_policies(value):
             )
 
 
+# Profile fields whose policy is a boolean column of its own rather than a
+# key in member_profile_field_policies, so the stored policy map keeps the
+# shape older pods validate during a rolling update.
+MEMBER_PROFILE_COLUMN_POLICIES = {
+    "qualifications": "member_profile_qualifications_direct",
+    "public_notes": "member_profile_public_notes_direct",
+}
+
+
 def get_member_profile_field_policy(field, site_config=None):
-    if field not in MEMBER_PROFILE_POLICY_FIELDS and field != "qualifications":
+    if (
+        field not in MEMBER_PROFILE_POLICY_FIELDS
+        and field not in MEMBER_PROFILE_COLUMN_POLICIES
+    ):
         return "disabled"
     if site_config is None:
         site_config = SiteConfiguration.objects.first()
     if not site_config or not site_config.member_profile_self_service_enabled:
         return "disabled"
-    if field == "qualifications":
-        # Kept in its own column so the stored policy map keeps the shape
-        # older pods validate during a rolling update.
-        return (
-            "direct" if site_config.member_profile_qualifications_direct else "disabled"
-        )
+    if field in MEMBER_PROFILE_COLUMN_POLICIES:
+        column = MEMBER_PROFILE_COLUMN_POLICIES[field]
+        return "direct" if getattr(site_config, column, False) else "disabled"
     policy = site_config.member_profile_field_policies.get(field, "disabled")
     return policy if policy in {"disabled", "direct"} else "disabled"
 
@@ -717,6 +726,16 @@ class SiteConfiguration(models.Model):
             "Entries count straight away, including for role eligibility. "
             "Qualifications the app keeps from the glider rating stay "
             "read-only."
+        ),
+    )
+    member_profile_public_notes_direct = models.BooleanField(
+        "Public notes",
+        default=False,
+        db_default=False,
+        help_text=(
+            "Allow members to write their own public notes, shown to all "
+            "logged-in members on their profile. Staff can still edit them "
+            "in the admin."
         ),
     )
     member_name_ordering = models.CharField(

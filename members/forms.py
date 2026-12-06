@@ -108,6 +108,51 @@ class BiographyForm(forms.ModelForm):
         fields = ["content"]
 
 
+# Formatting a member may use in their own public notes. Anything else
+# (scripts, iframes, images, event handlers, styles) is stripped on save,
+# because the notes are shown to every logged-in member.
+PUBLIC_NOTES_ALLOWED_TAGS = [
+    "p",
+    "br",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "u",
+    "s",
+    "ul",
+    "ol",
+    "li",
+    "a",
+    "blockquote",
+    "h3",
+    "h4",
+]
+PUBLIC_NOTES_ALLOWED_ATTRIBUTES = {"a": ["href", "title"]}
+
+
+class MemberPublicNotesForm(forms.ModelForm):
+    """A member's own public notes, edited from their profile."""
+
+    class Meta:
+        model = Member
+        fields = ["public_notes"]
+        labels = {"public_notes": "Your public notes"}
+
+    def clean_public_notes(self):
+        import bleach
+
+        notes = self.cleaned_data.get("public_notes") or ""
+        cleaned = bleach.clean(
+            notes,
+            tags=PUBLIC_NOTES_ALLOWED_TAGS,
+            attributes=PUBLIC_NOTES_ALLOWED_ATTRIBUTES,
+            protocols=["http", "https", "mailto"],
+            strip=True,
+        ).strip()
+        return cleaned or None
+
+
 class EmergencyContactForm(forms.ModelForm):
     class Meta:
         model = EmergencyContact
