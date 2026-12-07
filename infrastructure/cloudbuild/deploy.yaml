@@ -1,0 +1,88 @@
+# Automatic deploy of the app to GKE on every push to main.
+#
+# Does what the manual Cloud Shell deploy does, in order:
+#   1. Cloud SQL backup ("before-auto-deploy-<sha>"); nothing else runs if it fails
+#   2. build and push the image, tagged <UTC date-time>-<short sha>
+#   3. run the gke-deploy playbook with that tag (migrations, collectstatic,
+#      pod restart), getting cluster credentials itself
+#
+# The deploy settings that are git-ignored in the repo (inventory, vars, the
+# vault file and its password) come from Secret Manager. Setup, pausing and
+# rollback: infrastructure/cloudbuild/README.md
+
+substitutions:
+  _SQL_INSTANCE: m2s-db
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  automapSubstitutions: true
+
+# A full deploy takes about 20 minutes; leave room for a slow build.
+timeout: 3600s
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/${PROJECT_ID}/secrets/m2s-deploy-vault-password/versions/latest
+      env: VAULT_PASSWORD
+    - versionName: projects/${PROJECT_ID}/secrets/m2s-deploy-inventory/versions/latest
+      env: DEPLOY_INVENTORY
+    - versionName: projects/${PROJECT_ID}/secrets/m2s-deploy-vars/versions/latest
+      env: DEPLOY_VARS
+    - versionName: projects/${PROJECT_ID}/secrets/m2s-deploy-vault/versions/latest
+      env: DEPLOY_VAULT
+
+steps:
+  - id: backup
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+    script: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      gcloud sql backups create --instance="${_SQL_INSTANCE}" \
+        --project="${PROJECT_ID}" --description="before-auto-deploy-${SHORT_SHA}"
+
+  - id: tag
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+    script: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      echo "$(date -u +%Y%m%d-%H%M)-${SHORT_SHA}" > /workspace/image_tag
+      echo "Image tag: $(cat /workspace/image_tag)"
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    script: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      IMAGE="gcr.io/${PROJECT_ID}/manage2soar:$(cat /workspace/image_tag)"
+      docker build -t "${IMAGE}" .
+      docker push "${IMAGE}"
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:latest
+    secretEnv: [VAULT_PASSWORD, DEPLOY_INVENTORY, DEPLOY_VARS, DEPLOY_VAULT]
+    script: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      apt-get update -qq
+      apt-get install -y -qq python3-venv >/dev/null
+      python3 -m venv /tmp/ansible
+      /tmp/ansible/bin/pip install --quiet "ansible-core>=2.16,<2.18"
+      # :latest ships kubectl and the GKE auth plugin; install them if not.
+      if ! command -v kubectl >/dev/null || ! command -v gke-gcloud-auth-plugin >/dev/null; then
+        apt-get install -y -qq kubectl google-cloud-cli-gke-gcloud-auth-plugin >/dev/null
+      fi
+
+      cd infrastructure/ansible
+      mkdir -p group_vars/gcp_app
+      umask 077
+      printf '%s\n' "${DEPLOY_INVENTORY}" > inventory/gcp_app.yml
+      printf '%s\n' "${DEPLOY_VARS}" > group_vars/gcp_app/vars.yml
+      printf '%s\n' "${DEPLOY_VAULT}" > group_vars/gcp_app/vault.yml
+      printf '%s' "${VAULT_PASSWORD}" > /tmp/vault_password
+
+      /tmp/ansible/bin/ansible-playbook -i inventory/gcp_app.yml \
+        --vault-password-file /tmp/vault_password \
+        playbooks/gcp-app-deploy.yml \
+        -e gke_build_image=false -e gke_push_image=false \
+        -e gke_image_tag="$(cat /workspace/image_tag)" \
+        -e gke_create_superuser=false
