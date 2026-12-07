@@ -22,6 +22,7 @@ from duty_roster.utils.role_resolution import RoleResolutionService
 from members.constants.membership import DEFAULT_ROLES
 from members.models import Member
 from members.roles import has_role
+from siteconfig.cache_contract import SITECONFIG_DEFERRED_CACHE_KEY
 from siteconfig.models import DEFAULT_DUTY_DAYS, SiteConfiguration, parse_duty_days
 
 logger = logging.getLogger("duty_roster.generator")
@@ -48,10 +49,16 @@ _operational_season_cache = {}
 
 
 def clear_operational_season_cache():
-    """Clear the operational season cache. Useful for testing."""
+    """Clear the operational season cache. Useful for testing.
+
+    Also drops the cached SiteConfiguration the season settings are read
+    from, so the next read reflects the database.
+    """
     global _operational_season_cache
     _operational_season_cache.clear()
-    cache.delete(DEFAULT_MAX_ASSIGNMENTS_CACHE_KEY)
+    cache.delete_many(
+        [DEFAULT_MAX_ASSIGNMENTS_CACHE_KEY, SITECONFIG_DEFERRED_CACHE_KEY]
+    )
 
 
 def get_default_max_assignments_per_month() -> int:
@@ -85,36 +92,54 @@ def get_default_max_assignments_per_month() -> int:
     return configured_value
 
 
+def _operational_season_settings():
+    """The club's season start/end settings, as ("", "") when unset.
+
+    Read through the shared deferred SiteConfiguration cache, which
+    SiteConfiguration.save()/delete() clear and which expires after a minute,
+    so a season change in the admin reaches every worker without a restart.
+    """
+    from members.utils.roles import _get_cached_site_configuration
+
+    config = _get_cached_site_configuration()
+    if not config:
+        return ("", "")
+    return (
+        config.operations_start_period or "",
+        config.operations_end_period or "",
+    )
+
+
 def get_operational_season_bounds(year: int):
     """
     Get operational season boundaries for a given year with caching.
 
+    The computed bounds are memoised per (year, start setting, end setting),
+    so changing the season in Site Configuration takes effect instead of the
+    first answer for a year being kept for the life of the process.
+
     Returns:
         Tuple of (season_start, season_end) or (None, None) if no config
     """
-    cache_key = year
+    try:
+        start_period, end_period = _operational_season_settings()
+    except Exception as e:
+        logger.warning(f"Error reading operational season settings: {e}")
+        return (None, None)
+
+    cache_key = (year, start_period, end_period)
     if cache_key in _operational_season_cache:
         return _operational_season_cache[cache_key]
 
     try:
-        config = SiteConfiguration.objects.first()
-        if not config:
-            result = (None, None)
-            _operational_season_cache[cache_key] = result
-            return result
-
         # Determine start and end dates if configured
         season_start = None
         season_end = None
-        if config.operations_start_period:
-            start_sat, start_sun = get_operational_weekend(
-                year, config.operations_start_period
-            )
+        if start_period:
+            start_sat, start_sun = get_operational_weekend(year, start_period)
             season_start = min(start_sat, start_sun)
-        if config.operations_end_period:
-            end_sat, end_sun = get_operational_weekend(
-                year, config.operations_end_period
-            )
+        if end_period:
+            end_sat, end_sun = get_operational_weekend(year, end_period)
             season_end = max(end_sat, end_sun)
 
         result = (season_start, season_end)
