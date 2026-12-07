@@ -4,8 +4,10 @@ This runbook explains how to copy the **club's badge catalog** (the list of
 badges a club recognizes — SSA A/B/C, Bronze, and the FAI Silver/Gold/Diamond
 badges with their duration/altitude/distance/goal "legs") out of one tenant
 (the reference `tenant-ssc` cluster, which holds the "good-enough" set) and
-import it into **another** tenant, including the badge images that go with
-each one.
+import it into **another** tenant, including an image for every badge and
+leg. The images ship in the repo next to the seed (original artwork, see
+[Badge images](#badge-images)), so a new tenant gets working badge art
+without depending on any other club's storage.
 
 It follows the **IaC-first** philosophy: the seed fixture and the
 import/refresh scripts live **in the repo** so the operation is
@@ -25,9 +27,10 @@ hand.
 | Refresh from a specific source tenant | `bash loaddata/badges-demo/refresh_seed_from_tenant.sh tenant-ssc` |
 | **Import into an empty tenant (safe, recommended)** | `bash loaddata/badges-demo/import_badges_demo.sh` |
 | Force-load (upsert, **no delete**) | `bash loaddata/badges-demo/import_badges_demo.sh --force` |
-| Skip the image copy (re-upload images later) | `bash loaddata/badges-demo/import_badges_demo.sh --no-images` |
-| Force-copy images over existing objects | `bash loaddata/badges-demo/import_badges_demo.sh --overwrite-images` |
-| Copy images from a non-default source prefix | `bash loaddata/badges-demo/import_badges_demo.sh --source-prefix masa` |
+| Skip the image phase (re-upload images later) | `bash loaddata/badges-demo/import_badges_demo.sh --no-images` |
+| Replace images that already exist | `bash loaddata/badges-demo/import_badges_demo.sh --overwrite-images` |
+| Copy images from another tenant instead of the repo | `bash loaddata/badges-demo/import_badges_demo.sh --source-prefix ssc` |
+| Redraw the shipped images | `python loaddata/badges-demo/make_badge_images.py` (needs `rsvg-convert`) |
 
 ## What "badges" is
 
@@ -36,7 +39,7 @@ It is **club-owned content** and safe to move between tenants.
 
 | Model | Purpose | Row count in this seed |
 |-------|---------|------------------------|
-| `members.Badge` | Badges the club recognizes (name, image, description, order, optional `parent_badge` for FAI legs) | 15 (7 with images, 8 legs) |
+| `members.Badge` | Badges the club recognizes (name, image, description, order, optional `parent_badge` for FAI legs) | 15 (7 badges + 8 legs, all with images) |
 
 The `parent_badge` field is what makes the FAI badge board work: a badge with
 a parent is a "leg" (e.g. *Silver Duration* is a leg of *FAI Silver Badge*).
@@ -49,7 +52,7 @@ fixture, and the import script re-verifies that after load.
 > tenant. Do **not** include it when moving the catalog between clubs — the
 > new tenant's members earn their badges through normal club processes.
 
-## Why we copy images (not strip them)
+## Why the import ships images (not strip them)
 
 The `image` field is an `ImageField` with a **prefix-free relative path**
 (e.g. `badge_images/A-Soaring-Badge-Achievement.png`). In production,
@@ -68,14 +71,20 @@ resolves it to `…/{GS_BUCKET_NAME}/{NEW_PREFIX}/media/badge_images/...` —
 the new tenant (their `{NEW_PREFIX}/media/badge_images/` area is empty),
 because the objects only exist under the source prefix in the shared bucket.
 
-So the import script **copies the image objects** from the source tenant's
-media area into the target tenant's media area, using the
-`google.cloud.storage` Python client (already a transitive dependency of
-`django-storages` in the pod image — no `gsutil`/`gcloud` CLI required).
+So before loading, the import script **puts the image files into the target
+tenant's media area**:
 
-The copy is **no-clobber by default**: if a destination object already exists
+- **By default it uploads the images shipped with the seed**
+  (`loaddata/badges-demo/badge_images/`) through Django's default storage,
+  which is GCS in a tenant pod and the local `media/` folder in dev. No
+  `gsutil`/`gcloud` CLI is needed.
+- **With `--source-prefix PFX`** it instead copies the image objects from
+  another tenant's media area in the same bucket (the original behaviour,
+  using the `google.cloud.storage` client).
+
+Both are **no-clobber by default**: if a destination image already exists
 (e.g. the tenant already uploaded their own badge image), it is skipped. Pass
-`--overwrite-images` to force-copy over existing objects.
+`--overwrite-images` to replace existing images.
 
 > This is a deliberate choice over the alternative of stripping the image to
 > `""` (which the knowledge-test seed does for `Question.media`). Badge
@@ -83,13 +92,33 @@ The copy is **no-clobber by default**: if a destination object already exists
 > concern in copying them — and a new tenant gets working badge art out of
 > the box rather than a broken-image flash.
 
+## Badge images
+
+`loaddata/badges-demo/badge_images/` holds one 400×400 transparent PNG per
+row of the seed: the A, B and C badges, Bronze, FAI Silver, Gold and Diamond,
+and the eight FAI legs (each showing its requirement, e.g. *Silver Distance —
+50 km*). They are **original artwork** drawn by `make_badge_images.py`: matte,
+solid-colour medallions (indigo for A/B/C, copper, slate, gold and blue for
+Bronze, Silver, Gold and Diamond) with flat white artwork: a realistic
+sailplane silhouette, rank chevrons (a gem for Diamond), and simple line icons
+for the legs. They do not copy the SSA's or FAI's own badge graphics, which
+are copyrighted.
+
+The seven main badges keep the file names the seed has always used, so a
+tenant that already has those images can keep them (no-clobber). To change
+the artwork, edit `make_badge_images.py`, re-run it, and commit the PNGs;
+`members/tests/test_badge_seed.py` checks that every image the fixture names
+ships with the seed.
+
 ## Repo layout
 
 ```
 loaddata/badges-demo/
 ├── refresh_seed_from_tenant.sh        # dump members.Badge from a source tenant
-├── members.Badge.json                 # the seed fixture (15 rows, 7 images, 8 legs)
-└── import_badges_demo.sh              # safe import script (preflight + image copy + load + verify)
+├── members.Badge.json                 # the seed fixture (15 rows, all with images, 8 legs)
+├── badge_images/                      # the 15 shipped badge images
+├── make_badge_images.py               # draws badge_images/ (original artwork)
+└── import_badges_demo.sh              # safe import script (preflight + images + load + verify)
 docs/runbooks/badges-import.md         # this file
 ```
 
@@ -105,8 +134,9 @@ docs/runbooks/badges-import.md         # this file
   that the GKE auth plugin can mint tokens).
 - The **source** tenant (default `tenant-ssc`) has the badge catalog you want
   to copy.
-- The **target** tenant pod has the GCS env vars set (`GS_BUCKET_NAME`,
-  `CLUB_PREFIX`) so the image-copy phase can run.
+- The **target** tenant pod's media storage is configured (it is in every
+  deployed pod). Only `--source-prefix` also needs the GCS env vars
+  (`GS_BUCKET_NAME`, `CLUB_PREFIX`) in the pod.
 
 ## Step 1 — Refresh the repo seed (only when the source tenant's catalog changes)
 
@@ -137,6 +167,11 @@ legs.
 Then review the diff and commit the refreshed fixture via the normal
 feature-branch + PR flow (NEVER commit to main).
 
+> A refresh replaces the fixture's image paths with the source tenant's. Put
+> the matching files in `badge_images/` (or restore the shipped paths) before
+> committing; `members/tests/test_badge_seed.py` fails if a named image is
+> missing.
+
 ## Step 2 — Import into an empty target tenant
 
 The deployed image may not ship this repo's `loaddata/` tree, so copy the
@@ -163,10 +198,10 @@ Expected output (abridged):
 ==> Preflight: checking that the target tenant has no existing badge catalog
     Badge: 0
 
-==> Copying badge images from the source tenant's GCS media area
-    into the target tenant's GCS media area (no-clobber by default)
-    Found 7 distinct image path(s) in the fixture.
-    images: copied=7 skipped_existing=0
+==> Uploading the badge images shipped with this seed
+    into the target tenant's media storage (no-clobber by default)
+    Found 15 distinct image path(s) in the fixture.
+    images: uploaded=15 skipped_existing=0
 
 ==> Loading badge catalog fixtures
     loaddata members.Badge.json
@@ -183,9 +218,9 @@ Installed 15 object(s) from 1 fixture(s)
 | Flag | Effect |
 |------|--------|
 | `--force` | Allow import into a tenant that already has badges (upsert by pk, **no delete**). |
-| `--no-images` | Skip the GCS image-copy phase. DB image paths are preserved; the tenant re-uploads images to render them. |
-| `--overwrite-images` | Force-copy images over existing objects in the target area (default is no-clobber). |
-| `--source-prefix PFX` | Source tenant prefix to copy images from (default `ssc`). Independent of the target's `CLUB_PREFIX`. |
+| `--no-images` | Skip the image phase. DB image paths are preserved; the tenant re-uploads images to render them. |
+| `--overwrite-images` | Replace images that already exist in the target area (default is no-clobber). |
+| `--source-prefix PFX` | Copy images from another tenant's media area (e.g. `ssc`) instead of uploading the shipped ones. Independent of the target's `CLUB_PREFIX`. |
 
 ## Rollback
 
@@ -214,7 +249,7 @@ print("deleting", Badge.objects.filter(pk__in=pks).delete())
 kubectl exec -n "$NS" -c django "$POD" -- rm -rf /tmp/bseed
 ```
 
-If you also copied badge images, delete the objects in GCS:
+If you also want the badge images gone, delete the objects in GCS:
 
 ```
 gsutil rm gs://<GS_BUCKET_NAME>/<NEW_PREFIX>/media/badge_images/*
@@ -225,18 +260,20 @@ gsutil rm gs://<GS_BUCKET_NAME>/<NEW_PREFIX>/media/badge_images/*
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `ABORT: This tenant already has a badge catalog (N rows)` | Target already has badges | Confirm intent, re-run with `--force`. |
-| `ERROR: GCS environment is missing (GS_BUCKET_NAME / CLUB_PREFIX)` | Running outside a tenant pod (or env mis-set) | Run inside the pod, or pass `--no-images`. |
+| `ERROR: shipped image not found: ...` | `badge_images/` was not copied with the seed | `kubectl cp` the whole `loaddata/badges-demo` dir, including `badge_images/`. Nothing was uploaded or loaded. |
+| `ERROR: image upload did not complete successfully` | Media storage not reachable from the pod | Check the pod's storage settings, then retry; or pass `--no-images`. |
+| `ERROR: GCS environment is missing (GS_BUCKET_NAME / CLUB_PREFIX)` | `--source-prefix` used outside a tenant pod (or env mis-set) | Run inside the pod, drop `--source-prefix`, or pass `--no-images`. |
 | `ERROR: image copy did not complete successfully` | Source objects missing (wrong `--source-prefix`?) | Check `gsutil ls gs://manage2soar/<src>/media/badge_images/` and retry with the right prefix. |
 | `ERROR: at least one fixture primary key is missing from the target` | `loaddata` failed or was interrupted | Re-run with `--force`; the upsert will repair. |
 | `ERROR: a badge leg points at a parent badge that is missing` | Fixture is corrupt or target DB was tampered with | Re-run the refresh script from the source tenant; re-import with `--force`. |
 | `ERROR: fixture not found: ...` | Ran the script without the fixtures next to it | `kubectl cp` the whole `loaddata/badges-demo` dir first, then run the script from there. |
-| Badges show but images are broken | Image copy was skipped (`--no-images`) or source objects were gone | Re-run with `--overwrite-images`, or upload the images in the admin. |
+| Badges show but images are broken | The image phase was skipped (`--no-images`) or failed | Re-run with `--force --overwrite-images`, or upload the images in the admin. |
 
 ## Safety reminders
 
 - **NEVER commit to main.** Always feature-branch + PR.
 - **`--force` does not delete** existing badge rows; it upserts by pk.
-- **Image copy is no-clobber by default.** A re-run will never destroy a
+- **The image phase is no-clobber by default.** A re-run will never destroy a
   tenant's customized badge art.
 - The seed excludes `members.MemberBadge` on purpose — new tenants earn
   badges through normal club processes.

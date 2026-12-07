@@ -81,7 +81,7 @@
   "pk": 8,
   "fields": {
     "name": "Silver Distance",
-    "image": "",
+    "image": "badge_images/Silver-Distance.png",
     "description": "",
     "order": 7,
     "parent_badge": 5
@@ -92,7 +92,7 @@
   "pk": 9,
   "fields": {
     "name": "Silver Altitude",
-    "image": "",
+    "image": "badge_images/Silver-Altitude.png",
     "description": "",
     "order": 8,
     "parent_badge": 5
@@ -103,7 +103,7 @@
   "pk": 10,
   "fields": {
     "name": "Silver Duration",
-    "image": "",
+    "image": "badge_images/Silver-Duration.png",
     "description": "",
     "order": 9,
     "parent_badge": 5
@@ -114,7 +114,7 @@
   "pk": 11,
   "fields": {
     "name": "Gold Altitude",
-    "image": "",
+    "image": "badge_images/Gold-Altitude.png",
     "description": "",
     "order": 13,
     "parent_badge": 6
@@ -125,7 +125,7 @@
   "pk": 12,
   "fields": {
     "name": "Gold Distance",
-    "image": "",
+    "image": "badge_images/Gold-Distance.png",
     "description": "",
     "order": 14,
     "parent_badge": 6
@@ -136,7 +136,7 @@
   "pk": 13,
   "fields": {
     "name": "Diamond Altitude",
-    "image": "",
+    "image": "badge_images/Diamond-Altitude.png",
     "description": "",
     "order": 17,
     "parent_badge": 7
@@ -147,7 +147,7 @@
   "pk": 14,
   "fields": {
     "name": "Diamond Distance",
-    "image": "",
+    "image": "badge_images/Diamond-Distance.png",
     "description": "",
     "order": 17,
     "parent_badge": 7
@@ -158,7 +158,7 @@
   "pk": 15,
   "fields": {
     "name": "Diamond Goal",
-    "image": "",
+    "image": "badge_images/Diamond-Goal.png",
     "description": "",
     "order": 16,
     "parent_badge": 7
