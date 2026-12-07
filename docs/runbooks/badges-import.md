@@ -97,9 +97,12 @@ Both are **no-clobber by default**: if a destination image already exists
 `loaddata/badges-demo/badge_images/` holds one 400×400 transparent PNG per
 row of the seed: the A, B and C badges, Bronze, FAI Silver, Gold and Diamond,
 and the eight FAI legs (each showing its requirement, e.g. *Silver Distance —
-50 km*). They are **original artwork** drawn by `make_badge_images.py`: plain
-coloured medallions with a simple glider and icons. They do not copy the SSA's
-or FAI's own badge graphics, which are copyrighted.
+50 km*). They are **original artwork** drawn by `make_badge_images.py`: matte,
+solid-colour medallions (indigo for A/B/C, copper, slate, gold and blue for
+Bronze, Silver, Gold and Diamond) with flat white artwork: a realistic
+sailplane silhouette, rank chevrons (a gem for Diamond), and simple line icons
+for the legs. They do not copy the SSA's or FAI's own badge graphics, which
+are copyrighted.
 
 The seven main badges keep the file names the seed has always used, so a
 tenant that already has those images can keep them (no-clobber). To change
