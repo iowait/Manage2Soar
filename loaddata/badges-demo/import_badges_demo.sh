@@ -17,18 +17,24 @@
 #     badge graphic, not PII. We preserve it in the DB.
 #
 # The one cross-tenant concern — the image OBJECTS — is handled by an
-# IMAGE-COPY phase that runs BEFORE loaddata. Because `MEDIA_URL` in prod is
+# IMAGE phase that runs BEFORE loaddata. Because `MEDIA_URL` in prod is
 # `https://storage.googleapis.com/{GS_BUCKET_NAME}/{CLUB_PREFIX}/media/`
 # (where `CLUB_PREFIX` is the RENDERING tenant's prefix), a new tenant's own
 # `{NEW_PREFIX}/media/badge_images/` area is empty. If we only ran loaddata,
-# the badge images would 404. So this script copies the image objects from
-# the source tenant's area into the new tenant's area using the
-# `google.cloud.storage` Python client (already a transitive dep of
-# `django-storages` in the pod).
+# the badge images would 404. So this script puts the images there first:
 #
-#   Default behavior: NO-CLOBBER. If a destination object already exists, it
-#   is skipped (so a re-run is safe and never destroys a tenant's customized
-#   badge images). Use --overwrite-images to force-copy over existing objects.
+#   * By default it UPLOADS the images shipped with this seed
+#     (`badge_images/` next to this script: original artwork drawn by
+#     `make_badge_images.py`, one per badge and leg) through Django's default
+#     storage, so it works with GCS in a tenant pod and with the local
+#     filesystem in dev.
+#   * With --source-prefix it instead COPIES the image objects from another
+#     tenant's media area in the same bucket, using the `google.cloud.storage`
+#     Python client (a transitive dep of `django-storages` in the pod).
+#
+#   Either way the default is NO-CLOBBER: if a destination image already
+#   exists it is skipped (so a re-run is safe and never destroys a tenant's
+#   customized badge images). Use --overwrite-images to replace existing ones.
 #
 # Intended use (production / per-tenant):
 #   The deployed image may not ship this repo's loaddata/ tree, so copy the
@@ -47,20 +53,21 @@
 # Options:
 #   -f, --force               Allow overwriting an existing badge catalog
 #                             (upsert, no delete).
-#   -n, --no-images           Skip the GCS image-copy phase (image DB values
-#                             are preserved; the new tenant re-uploads images
-#                             to render them).
-#   -o, --overwrite-images    Force-copy images over existing objects in the
-#                             target area (default is no-clobber).
-#   -s, --source-prefix PFX   Source tenant prefix to copy images from
-#                             (default: ssc). Separate from the target's
-#                             CLUB_PREFIX which comes from the pod env.
+#   -n, --no-images           Skip the image phase (image DB values are
+#                             preserved; the new tenant re-uploads images to
+#                             render them).
+#   -o, --overwrite-images    Replace images that already exist in the target
+#                             area (default is no-clobber).
+#   -s, --source-prefix PFX   Copy images from another tenant's media area
+#                             (e.g. ssc) instead of uploading the images
+#                             shipped with this seed. Separate from the
+#                             target's CLUB_PREFIX, which comes from the pod env.
 #   -h, --help                Show this help.
 #
 # Safety notes:
 #   * --force does NOT delete existing rows. loaddata upserts by (model, pk);
 #     rows with the same pk are replaced, other rows are left alone.
-#   * Image copy is NO-CLOBBER by default. Use --overwrite-images to force.
+#   * The image phase is NO-CLOBBER by default. Use --overwrite-images to force.
 #
 # Exit codes:
 #   0  success
@@ -69,15 +76,15 @@
 #   3  target already has badges and --force was not given
 #   4  could not read the row count from Django
 #   5  verification failed (a fixture pk is missing after loaddata)
-#   6  image copy failed
-#   7  GCS environment not present in the target pod
+#   6  image upload/copy failed (or a shipped image file is missing)
+#   7  GCS environment not present in the target pod (--source-prefix only)
 
 set -euo pipefail
 
 FORCE=0
 NO_IMAGES=0
 OVERWRITE_IMAGES=0
-SOURCE_PREFIX="ssc"
+SOURCE_PREFIX=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -f|--force) FORCE=1; shift ;;
@@ -165,8 +172,13 @@ if [[ "$NO_IMAGES" -eq 1 ]]; then
     IMAGE_COPY_STATUS="skipped"
 else
     echo
-    echo "==> Copying badge images from the source tenant's GCS media area"
-    echo "    into the target tenant's GCS media area (no-clobber by default)"
+    if [[ -z "$SOURCE_PREFIX" ]]; then
+        echo "==> Uploading the badge images shipped with this seed"
+        echo "    into the target tenant's media storage (no-clobber by default)"
+    else
+        echo "==> Copying badge images from the '$SOURCE_PREFIX' tenant's GCS media area"
+        echo "    into the target tenant's GCS media area (no-clobber by default)"
+    fi
 
     # Extract the set of non-empty image relative paths from the fixture.
     IMAGE_PATHS="$(python3 -c '
@@ -180,8 +192,61 @@ print("\n".join(paths))
     echo "    Found $IMAGE_COUNT distinct image path(s) in the fixture."
 
     if [[ "$IMAGE_COUNT" -eq 0 ]]; then
-        echo "    (No images to copy — skipping GCS phase.)"
+        echo "    (No images to copy — skipping the image phase.)"
         IMAGE_COPY_STATUS="empty"
+    elif [[ -z "$SOURCE_PREFIX" ]]; then
+        # Every image the fixture names must ship with the seed.
+        MISSING_FILES=0
+        while IFS= read -r p; do
+            [[ -z "$p" ]] && continue
+            if [[ ! -f "$FIXTURE_DIR/$p" ]]; then
+                echo "    ERROR: shipped image not found: $FIXTURE_DIR/$p" >&2
+                MISSING_FILES=1
+            fi
+        done <<< "$IMAGE_PATHS"
+        if [[ "$MISSING_FILES" -ne 0 ]]; then
+            echo "    Nothing was uploaded or loaded." >&2
+            exit 6
+        fi
+
+        COPY_OUT="$(
+            BADGE_OVERWRITE_IMAGES="$OVERWRITE_IMAGES" BADGE_IMAGE_PATHS="$IMAGE_PATHS" \
+            python manage.py shell -c '
+import os
+from django.core.files import File
+from django.core.files.storage import default_storage
+
+overwrite = os.environ.get("BADGE_OVERWRITE_IMAGES") == "1"
+fixture_dir = os.environ["FIXTURE_DIR"]
+paths = [p.strip() for p in os.environ["BADGE_IMAGE_PATHS"].splitlines() if p.strip()]
+
+uploaded = skipped = 0
+for p in paths:
+    if default_storage.exists(p):
+        if not overwrite:
+            skipped += 1
+            continue
+        default_storage.delete(p)
+    with open(os.path.join(fixture_dir, p), "rb") as fh:
+        saved = default_storage.save(p, File(fh, name=os.path.basename(p)))
+    if saved != p:
+        # The storage chose another name (e.g. a file appeared meanwhile);
+        # the fixture would then point at the wrong object.
+        print(f"ERROR: {p} was stored as {saved}")
+        raise SystemExit(1)
+    uploaded += 1
+print(f"images: uploaded={uploaded} skipped_existing={skipped}")
+' 2>&1
+        )" || true
+
+        echo "$COPY_OUT" | sed 's/^/    /'
+
+        if ! echo "$COPY_OUT" | grep -qE '^images: uploaded='; then
+            echo "    ERROR: image upload did not complete successfully." >&2
+            echo "    Retry, or pass --no-images to skip the image phase." >&2
+            exit 6
+        fi
+        IMAGE_COPY_STATUS="uploaded from the seed"
     else
         COPY_OUT="$(
             BADGE_OVERWRITE_IMAGES="$OVERWRITE_IMAGES" BADGE_IMAGE_PATHS="$IMAGE_PATHS" \
@@ -197,7 +262,7 @@ bucket_name = os.environ.get("GS_BUCKET_NAME")
 if not bucket_name:
     print("ERROR: GS_BUCKET_NAME is not set in the environment.")
     raise SystemExit(1)
-src_prefix = os.environ.get("BADGE_SOURCE_PREFIX", "ssc")
+src_prefix = os.environ["BADGE_SOURCE_PREFIX"]
 dst_prefix = os.environ.get("CLUB_PREFIX")
 if not dst_prefix:
     print("ERROR: CLUB_PREFIX is not set in the environment.")
@@ -246,7 +311,7 @@ print(f"images: copied={copied} skipped_existing={skipped}")
             echo "    Retry, or pass --no-images to skip the image copy." >&2
             exit 6
         fi
-        IMAGE_COPY_STATUS="done"
+        IMAGE_COPY_STATUS="copied from the '$SOURCE_PREFIX' tenant"
     fi
 fi
 
