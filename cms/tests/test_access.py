@@ -1,10 +1,16 @@
 import logging
 
 import pytest
+from django.conf import settings
 from django.test import override_settings
 from django.urls import reverse
 
 from cms.models import Document, Page
+
+# pdf.js is vendored at build time (`npm run vendor`, run by the Dockerfile
+# together with `npm run vendor:verify`) and is git-ignored, so a fresh
+# checkout does not have it until that step runs.
+PDFJS_MODULE = settings.BASE_DIR / "static" / "vendor" / "pdfjs" / "build" / "pdf.mjs"
 
 
 @pytest.mark.django_db
@@ -36,6 +42,10 @@ def test_controlled_pdf_endpoint_sets_safe_inline_headers(client, tmp_path):
 
 
 @pytest.mark.django_db
+@pytest.mark.skipif(
+    not PDFJS_MODULE.is_file(),
+    reason="pdf.js vendor assets are not built; run `npm install && npm run vendor`",
+)
 def test_pdf_viewer_assets_are_same_origin_and_traversal_safe(client):
     viewer = client.get("/cms/pdf-viewer/pdfjs-viewer/viewer.html")
     module = client.get("/cms/pdf-viewer/vendor/pdfjs/build/pdf.mjs")

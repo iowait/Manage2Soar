@@ -258,7 +258,7 @@ def test_flight_charge_requires_a_flight(member, actor):
         )
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_concurrent_identical_source_posting_is_idempotent(member, actor):
     def post():
         close_old_connections()
@@ -477,7 +477,7 @@ def test_posted_records_are_view_only_in_admin(client, member, actor):
         assert type(record).objects.filter(pk=record.pk).exists()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_concurrent_flight_charge_posting_is_idempotent(member, actor):
     logsheet = Logsheet.objects.create(
         log_date=date.today(),

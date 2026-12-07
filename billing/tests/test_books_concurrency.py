@@ -34,7 +34,9 @@ from members.models import Member
 from siteconfig.models import MembershipStatus
 from siteconfig.timezone_utils import get_club_today
 
-pytestmark = pytest.mark.django_db(transaction=True)
+# serialized_rollback restores the migration-seeded rows (membership statuses,
+# groups) that each transaction=True test's flush removes.
+pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
 
 TODAY = get_club_today
 

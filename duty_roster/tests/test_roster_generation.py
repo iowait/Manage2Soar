@@ -90,8 +90,15 @@ class TestRosterGenerationDefaults:
                 today_entry["slots"].get("towpilot") != member.id
             ), "Blacked-out member should not be assigned"
 
-    def test_legacy_generator_supports_dynamic_role_keys(self):
+    def test_legacy_generator_supports_dynamic_role_keys(self, monkeypatch):
         """Legacy path should schedule dynamic role keys via role-resolution mapping."""
+        # A new SiteConfiguration's default season (May-October) excludes
+        # April; this test is about role mapping, not the season.
+        monkeypatch.setattr(
+            roster_generator_module,
+            "is_within_operational_season",
+            lambda _check_date: True,
+        )
         config = SiteConfiguration.objects.create(
             club_name="Test Club",
             domain_name="example.org",

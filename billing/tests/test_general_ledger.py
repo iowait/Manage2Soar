@@ -395,7 +395,7 @@ def test_journal_entries_cannot_be_created_outside_the_service(treasurer):
         ).save()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_database_triggers_block_journal_updates_and_deletes(books_started):
     treasurer = Member.objects.create_user(
         username="gl-trigger-treasurer",

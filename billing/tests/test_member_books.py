@@ -461,7 +461,7 @@ def test_verify_flags_entries_missing_from_books_and_sync_posts_them(
 
 
 # The sync command runs outside any transaction, so this test does too.
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_sync_posts_a_missing_reversal_of_a_posted_entry(
     treasurer, member, live, club_books
 ):
