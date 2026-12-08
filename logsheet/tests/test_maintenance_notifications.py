@@ -300,7 +300,7 @@ def test_towplane_issue_notifies_towpilot_mailing_list():
         email="tp_list@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     towplane = Towplane.objects.create(name="Club C-172", n_number="NTOWA")
     airfield = Airfield.objects.create(name="List Field", identifier="TLST")
@@ -339,7 +339,7 @@ def test_towplane_issue_notifies_individual_towpilots_without_list():
         email="tp_ind@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     towplane = Towplane.objects.create(name="Club C-150", n_number="NTOWB")
     airfield = Airfield.objects.create(name="Ind Field", identifier="TIND")
@@ -375,7 +375,7 @@ def test_towplane_issue_skips_disabled_towpilot_in_individual_fallback():
         email="tp_disabled@example.com",
         membership_status="Full Member",
         is_active=False,
-        towpilot=True,
+        roles=["towpilot"],
     )
     towplane = Towplane.objects.create(name="Club C-152", n_number="NTOWE")
     airfield = Airfield.objects.create(name="Dis Field", identifier="TDSB")
@@ -417,14 +417,14 @@ def test_towplane_issue_skips_mixed_audience_mailing_list():
         email="tp_mix@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     duty_officer = Member.objects.create(
         username="do_mix",
         email="do_mix@example.com",
         membership_status="Full Member",
         is_active=True,
-        duty_officer=True,
+        roles=["duty_officer"],
     )
     towplane = Towplane.objects.create(name="Club PA-22", n_number="NTOWC")
     airfield = Airfield.objects.create(name="Mix Field", identifier="TMIX")
@@ -465,7 +465,7 @@ def test_towplane_issue_without_meisters_still_notifies_towpilot():
         email="tp_nom@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     # Towplane with no AircraftMeister assigned
     towplane = Towplane.objects.create(name="Club C-172B", n_number="NTOWD")
@@ -501,7 +501,7 @@ def test_glider_issue_does_not_notify_towpilot_audience():
         email="tp_glid@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     meister = Member.objects.create(
         username="meister_glid",
@@ -561,15 +561,15 @@ def test_towplane_issue_uses_full_audience_list_over_subset_list():
         email="treas_tow@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
-        treasurer=True,
+        roles=["towpilot"],
+        offices=["treasurer"],
     )
     other_towpilot = Member.objects.create(
         username="tp_other",
         email="tp_other@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     towplane = Towplane.objects.create(name="Club C-172C", n_number="NTOWF")
     airfield = Airfield.objects.create(name="Subset Field", identifier="TSUB")
@@ -623,15 +623,15 @@ def test_towplane_issue_individual_fallback_when_only_subset_list():
         email="treas_only@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
-        treasurer=True,
+        roles=["towpilot"],
+        offices=["treasurer"],
     )
     other_towpilot = Member.objects.create(
         username="tp_only",
         email="tp_only@example.com",
         membership_status="Full Member",
         is_active=True,
-        towpilot=True,
+        roles=["towpilot"],
     )
     towplane = Towplane.objects.create(name="Club DA-40", n_number="NTOWG")
     airfield = Airfield.objects.create(name="OnlySub Field", identifier="TOLS")
