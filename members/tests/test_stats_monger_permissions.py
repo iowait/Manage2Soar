@@ -164,10 +164,16 @@ def test_stats_export_forward_and_rollback_preserve_direct_exceptions():
         apps = executor.loader.project_state([before]).apps
         OldMember = apps.get_model("members", "Member")
         Permission = apps.get_model("auth", "Permission")
-        permission = Permission.objects.get(
-            content_type__app_label="logsheet",
-            content_type__model="logsheet",
+        ContentType = apps.get_model("contenttypes", "ContentType")
+        # An earlier transaction=True test on this worker may have flushed the
+        # content types and permissions that migrate normally creates.
+        content_type, _ = ContentType.objects.get_or_create(
+            app_label="logsheet", model="logsheet"
+        )
+        permission, _ = Permission.objects.get_or_create(
+            content_type=content_type,
             codename="can_export_stats_dump",
+            defaults={"name": "Can export stats dump"},
         )
         members = []
         for flag in (False, True):
