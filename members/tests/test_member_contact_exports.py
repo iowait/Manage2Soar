@@ -87,9 +87,11 @@ class MemberContactCSVTests(TestCase):
     def test_import_export_resource_round_trips_contact_visibility_for_new_member(self):
         exported = MemberResource().export(Member.objects.filter(pk=self.member.pk))
         row = exported.dict[0]
+        # Blanking the id simulates restoring a new member, so the username and
+        # email must be distinct: emails are unique across accounts and a
+        # duplicate would make the row fail validation instead of importing.
         row["id"] = ""
         row["username"] = "restored.member"
-        # Emails are unique per account, so the copy needs its own address.
         row["email"] = "restored.member@example.com"
         dataset = Dataset(headers=exported.headers)
         dataset.append(tuple(row[field] for field in exported.headers))
@@ -97,6 +99,9 @@ class MemberContactCSVTests(TestCase):
         result = MemberResource().import_data(dataset, dry_run=False)
 
         self.assertFalse(result.has_errors())
+        # has_errors() does not cover rows rejected during validation; check
+        # invalid rows explicitly so a silently rejected import fails here.
+        self.assertFalse(result.has_validation_errors())
         restored_member = Member.objects.get(username="restored.member")
         self.assertEqual(
             restored_member.contact_visibility,
