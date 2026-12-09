@@ -1,6 +1,7 @@
 {% load duty_extras %}
 {% load static %}
 {% load siteconfig_tags %}
+{% load member_extras %}
 
 {% if role_access.roster_generate %}
   <div class="d-flex justify-content-center mb-4">
@@ -57,8 +58,10 @@
                       </h6>
                       <p class="mb-0 fw-bold">{{ assignment.crew.instructor.full_display_name }}</p>
                       {% contact_field_is_shared assignment.crew.instructor "phone" config as instructor_phone_shared %}
-                      {% if assignment.crew.instructor.phone and user.is_authenticated and user.is_active_member and instructor_phone_shared %}
-                        <small class="text-muted">{{ assignment.crew.instructor.phone }}</small>
+                      {% if user.is_authenticated and user.is_active_member and instructor_phone_shared %}
+                        {% if assignment.crew.instructor.mobile_phone or assignment.crew.instructor.phone %}
+                          <small class="text-muted">{{ assignment.crew.instructor|preferred_phone|format_us_phone }}</small>
+                        {% endif %}
                       {% endif %}
 
                       {% comment %}Show students signed up for instruction — use active_instruction_slots
@@ -100,8 +103,10 @@
                       </h6>
                       <p class="mb-0 fw-bold">{{ assignment.crew.towpilot.full_display_name }}</p>
                       {% contact_field_is_shared assignment.crew.towpilot "phone" config as tow_pilot_phone_shared %}
-                      {% if assignment.crew.towpilot.phone and user.is_authenticated and user.is_active_member and tow_pilot_phone_shared %}
-                        <small class="text-muted">{{ assignment.crew.towpilot.phone }}</small>
+                      {% if user.is_authenticated and user.is_active_member and tow_pilot_phone_shared %}
+                        {% if assignment.crew.towpilot.mobile_phone or assignment.crew.towpilot.phone %}
+                          <small class="text-muted">{{ assignment.crew.towpilot|preferred_phone|format_us_phone }}</small>
+                        {% endif %}
                       {% endif %}
                     </div>
                   </div>
@@ -116,8 +121,10 @@
                       </h6>
                       <p class="mb-0 fw-bold">{{ assignment.crew.duty_officer.full_display_name }}</p>
                       {% contact_field_is_shared assignment.crew.duty_officer "phone" config as duty_officer_phone_shared %}
-                      {% if assignment.crew.duty_officer.phone and user.is_authenticated and user.is_active_member and duty_officer_phone_shared %}
-                        <small class="text-muted">{{ assignment.crew.duty_officer.phone }}</small>
+                      {% if user.is_authenticated and user.is_active_member and duty_officer_phone_shared %}
+                        {% if assignment.crew.duty_officer.mobile_phone or assignment.crew.duty_officer.phone %}
+                          <small class="text-muted">{{ assignment.crew.duty_officer|preferred_phone|format_us_phone }}</small>
+                        {% endif %}
                       {% endif %}
                     </div>
                   </div>
@@ -132,8 +139,10 @@
                       </h6>
                       <p class="mb-0 fw-bold">{{ assignment.crew.assistant_duty_officer.full_display_name }}</p>
                       {% contact_field_is_shared assignment.crew.assistant_duty_officer "phone" config as assistant_duty_officer_phone_shared %}
-                      {% if assignment.crew.assistant_duty_officer.phone and user.is_authenticated and user.is_active_member and assistant_duty_officer_phone_shared %}
-                        <small class="text-muted">{{ assignment.crew.assistant_duty_officer.phone }}</small>
+                      {% if user.is_authenticated and user.is_active_member and assistant_duty_officer_phone_shared %}
+                        {% if assignment.crew.assistant_duty_officer.mobile_phone or assignment.crew.assistant_duty_officer.phone %}
+                          <small class="text-muted">{{ assignment.crew.assistant_duty_officer|preferred_phone|format_us_phone }}</small>
+                        {% endif %}
                       {% endif %}
                     </div>
                   </div>
@@ -148,8 +157,10 @@
                       </h6>
                       <p class="mb-0 fw-bold">{{ assignment.surge_crew.instructor.full_display_name }}</p>
                       {% contact_field_is_shared assignment.surge_crew.instructor "phone" config as surge_instructor_phone_shared %}
-                      {% if assignment.surge_crew.instructor.phone and user.is_authenticated and user.is_active_member and surge_instructor_phone_shared %}
-                        <small class="text-muted">{{ assignment.surge_crew.instructor.phone }}</small>
+                      {% if user.is_authenticated and user.is_active_member and surge_instructor_phone_shared %}
+                        {% if assignment.surge_crew.instructor.mobile_phone or assignment.surge_crew.instructor.phone %}
+                          <small class="text-muted">{{ assignment.surge_crew.instructor|preferred_phone|format_us_phone }}</small>
+                        {% endif %}
                       {% endif %}
                     </div>
                   </div>
@@ -164,8 +175,10 @@
                       </h6>
                       <p class="mb-0 fw-bold">{{ assignment.surge_crew.towpilot.full_display_name }}</p>
                       {% contact_field_is_shared assignment.surge_crew.towpilot "phone" config as surge_tow_pilot_phone_shared %}
-                      {% if assignment.surge_crew.towpilot.phone and user.is_authenticated and user.is_active_member and surge_tow_pilot_phone_shared %}
-                        <small class="text-muted">{{ assignment.surge_crew.towpilot.phone }}</small>
+                      {% if user.is_authenticated and user.is_active_member and surge_tow_pilot_phone_shared %}
+                        {% if assignment.surge_crew.towpilot.mobile_phone or assignment.surge_crew.towpilot.phone %}
+                          <small class="text-muted">{{ assignment.surge_crew.towpilot|preferred_phone|format_us_phone }}</small>
+                        {% endif %}
                       {% endif %}
                     </div>
                   </div>
@@ -181,8 +194,10 @@
                         </h6>
                         <p class="mb-0 fw-bold">{{ dynamic_role.member.full_display_name }}</p>
                         {% contact_field_is_shared dynamic_role.member "phone" config as dynamic_role_phone_shared %}
-                        {% if dynamic_role.member.phone and user.is_authenticated and user.is_active_member and dynamic_role_phone_shared %}
-                          <small class="text-muted">{{ dynamic_role.member.phone }}</small>
+                        {% if user.is_authenticated and user.is_active_member and dynamic_role_phone_shared %}
+                          {% if dynamic_role.member.mobile_phone or dynamic_role.member.phone %}
+                            <small class="text-muted">{{ dynamic_role.member|preferred_phone|format_us_phone }}</small>
+                          {% endif %}
                         {% endif %}
                       </div>
                     </div>
