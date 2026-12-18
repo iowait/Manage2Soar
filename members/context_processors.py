@@ -7,6 +7,7 @@ from duty_roster.permissions import (
     has_roster_edit_access,
     has_roster_generation_access,
 )
+from knowledgetest.permissions import has_question_bank_management_access
 from logsheet.permissions import (
     has_logsheet_finance_access,
     has_stats_dump_export_access,
@@ -88,6 +89,9 @@ def authorization(request):
                 user.has_perm("knowledgetest.delete_any_written_test_attempt")
                 or has_webmaster_compatibility_access(user)
             ),
+            # Question-bank management is capability-gated (issue #1193);
+            # views enforce it via has_question_bank_management_access.
+            "knowledge_test_manage": has_question_bank_management_access(user),
             "member_admin": bool(
                 has_perm("members.change_member")
                 or in_office(user, "member_manager")

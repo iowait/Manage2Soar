@@ -12,10 +12,17 @@ from datetime import date, timedelta
 import pytest
 
 import duty_roster.roster_generator as roster_generator_module
-from duty_roster.models import DutyPreference, DutyRoleDefinition, MemberBlackout
+from duty_roster.models import (
+    DutyAssignment,
+    DutyAssignmentRole,
+    DutyPreference,
+    DutyRoleDefinition,
+    MemberBlackout,
+)
 from duty_roster.ortools_scheduler import generate_roster_ortools
 from duty_roster.roster_generator import (
     calculate_role_scarcity,
+    clear_operational_season_cache,
     diagnose_empty_slot,
     generate_roster,
     generate_roster_legacy,
@@ -465,3 +472,314 @@ class TestFractionalRangeCapParity:
 
         assert legacy_count > 2
         assert ortools_count > 2
+
+
+@pytest.mark.django_db
+class TestLegacyWeekendDoubleOptOut:
+    """The legacy scheduler must honour the weekend-double opt-out.
+
+    When OR-Tools finds a roster infeasible, generate_roster() falls back to
+    the legacy scheduler. That fallback used to ignore DutyPreference
+    .allow_weekend_double entirely, silently booking opted-out members onto
+    both Saturday and Sunday of the same weekend.
+    """
+
+    def _create_dual_member(self, username, allow_weekend_double):
+        member = Member.objects.create(
+            username=username,
+            email=f"{username}@test.com",
+            first_name="Dual",
+            last_name="Qualified",
+            is_active=True,
+            membership_status="Full Member",
+            roles=["instructor", "towpilot"],
+        )
+        DutyPreference.objects.create(
+            member=member,
+            instructor_percent=100,
+            towpilot_percent=100,
+            max_assignments_per_month=9,
+            allow_weekend_double=allow_weekend_double,
+        )
+        return member
+
+    def _generate_weekend_roster(self):
+        # 2026-03-07 is a Saturday, 2026-03-08 the following Sunday. Clear
+        # the season cache so leftover config from other tests cannot filter
+        # these dates out; with no SiteConfiguration all dates are in season.
+        clear_operational_season_cache()
+        return generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 3, 7),
+            end_date=date(2026, 3, 8),
+        )
+
+    def _assigned_days(self, roster, member):
+        return {
+            entry["date"]
+            for entry in roster
+            if member.id in entry.get("slots", {}).values()
+        }
+
+    def test_opted_out_members_get_at_most_one_weekend_assignment(self):
+        # Two dual-qualified members covering two roles, both opted out of
+        # weekend doubles. Without the fix the legacy consecutive-role rule
+        # rotates them through both roles and books each onto both days.
+        first = self._create_dual_member("weekend_optout_1", False)
+        second = self._create_dual_member("weekend_optout_2", False)
+        roster = self._generate_weekend_roster()
+        for member in (first, second):
+            assigned_days = self._assigned_days(roster, member)
+            assert len(assigned_days) <= 1, (
+                f"{member.username} opted out of weekend doubles but was "
+                f"assigned to {sorted(assigned_days)}"
+            )
+
+    def test_opted_in_members_may_work_both_weekend_days(self):
+        first = self._create_dual_member("weekend_double_1", True)
+        second = self._create_dual_member("weekend_double_2", True)
+        roster = self._generate_weekend_roster()
+        both_days = {date(2026, 3, 7), date(2026, 3, 8)}
+        for member in (first, second):
+            assert self._assigned_days(roster, member) == both_days
+
+
+@pytest.mark.django_db
+class TestLegacyWeekendAnchorSeed:
+    """The legacy scheduler must honour persisted assignments at range edges.
+
+    The weekend-double tracker used to start empty, so when ranges are
+    scheduled back-to-back a member who served on the Saturday before a
+    range starts could be re-booked on the Sunday inside that range —
+    including by swapping roles. The tracker is now seeded from the role rows
+    of persisted assignments at both range boundaries.
+    """
+
+    def _create_dual_member(self, username, allow_weekend_double=False):
+        member = Member.objects.create(
+            username=username,
+            email=f"{username}@test.com",
+            first_name="Dual",
+            last_name="Qualified",
+            is_active=True,
+            membership_status="Full Member",
+            roles=["instructor", "towpilot"],
+        )
+        DutyPreference.objects.create(
+            member=member,
+            instructor_percent=100,
+            towpilot_percent=100,
+            max_assignments_per_month=9,
+            allow_weekend_double=allow_weekend_double,
+        )
+        return member
+
+    def test_persisted_opening_weekend_blocks_opted_out_members(self):
+        # Saturday 2026-02-28 precedes the range but shares its weekend
+        # anchor with Sunday 2026-03-01. The first member is persisted through
+        # the crew API, the second as a role row added directly.
+        first = self._create_dual_member("seed_optout_1")
+        second = self._create_dual_member("seed_optout_2")
+        persisted = DutyAssignment.objects.create(
+            date=date(2026, 2, 28),
+            crew={"instructor": first},
+            is_scheduled=True,
+        )
+        DutyAssignmentRole.objects.create(
+            assignment=persisted, role_key="towpilot", member=second
+        )
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 3, 1),
+            end_date=date(2026, 3, 8),
+        )
+
+        sunday_slots = next(
+            entry["slots"] for entry in roster if entry["date"] == date(2026, 3, 1)
+        )
+        for member in (first, second):
+            assert member.id not in sunday_slots.values(), (
+                f"{member.username} served on Saturday 2026-02-28 but was "
+                "re-booked on Sunday 2026-03-01 of the same weekend"
+            )
+
+        # The seed must not block the later weekends of the range.
+        for member in (first, second):
+            assigned_later = any(
+                entry["date"] > date(2026, 3, 1)
+                and member.id in entry["slots"].values()
+                for entry in roster
+            )
+            assert (
+                assigned_later
+            ), f"{member.username} was never scheduled after the seed weekend"
+
+    def test_persisted_opening_weekend_allows_opted_in_member(self):
+        member = self._create_dual_member("seed_optin_1", allow_weekend_double=True)
+        DutyAssignment.objects.create(
+            date=date(2026, 2, 28),
+            crew={"instructor": member},
+            is_scheduled=True,
+        )
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 3, 1),
+            end_date=date(2026, 3, 1),
+        )
+
+        sunday = next(entry for entry in roster if entry["date"] == date(2026, 3, 1))
+        assert member.id in sunday["slots"].values(), (
+            "an opted-in member should still be bookable on the Sunday "
+            "after serving the anchored Saturday"
+        )
+
+    def test_published_closing_weekend_blocks_opted_out_member(self):
+        # Sunday 2026-03-01 follows the February range being generated but
+        # shares its weekend anchor with Saturday 2026-02-28. The closing
+        # boundary seed must reject the published member for February 28.
+        member = self._create_dual_member("closing_optout_1")
+        DutyAssignment.objects.create(
+            date=date(2026, 3, 1),
+            crew={"instructor": member},
+            is_scheduled=True,
+        )
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 2, 1),
+            end_date=date(2026, 2, 28),
+        )
+
+        feb28_slots = next(
+            entry["slots"] for entry in roster if entry["date"] == date(2026, 2, 28)
+        )
+        assert member.id not in feb28_slots.values(), (
+            "an opted-out member published on Sunday 2026-03-01 must not also "
+            "be booked on Saturday 2026-02-28 of the same weekend anchor"
+        )
+
+    def test_closing_seed_blocks_the_current_towpilot_member(self):
+        # The seed reads the row's current member: when a position's member is
+        # replaced, the new member is blocked and the previous one is bookable.
+        replaced_by_row = self._create_dual_member("seed_norm_win")
+        previous_member = self._create_dual_member("seed_previous")
+        closing = DutyAssignment.objects.create(
+            date=date(2026, 3, 1),
+            crew={"instructor": previous_member},
+            is_scheduled=True,
+        )
+        DutyAssignmentRole.objects.filter(
+            assignment=closing, role_key="instructor"
+        ).update(member=replaced_by_row)
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 2, 1),
+            end_date=date(2026, 2, 28),
+        )
+
+        feb28_slots = next(
+            entry["slots"] for entry in roster if entry["date"] == date(2026, 2, 28)
+        )
+        assert replaced_by_row.id not in feb28_slots.values(), (
+            "the row member published on 2026-03-01 must be blocked "
+            "from Saturday 2026-02-28"
+        )
+        assert previous_member.id in feb28_slots.values(), (
+            "a member the row no longer names must stay bookable once "
+            "they have been replaced"
+        )
+
+    def test_closing_seed_cleared_row_blocks_nobody(self):
+        # A row whose member was cleared commits nobody to the boundary
+        # weekend, so the member it used to name stays bookable; a single-day
+        # range keeps that deterministic (over a full month the per-month cap
+        # could exhaust the slots before Feb 28).
+        shadowed = self._create_dual_member("seed_cleared")
+
+        cleared = DutyAssignment.objects.create(
+            date=date(2026, 3, 1),
+            crew={"instructor": shadowed},
+            is_scheduled=True,
+        )
+        DutyAssignmentRole.objects.filter(
+            assignment=cleared, role_key="instructor"
+        ).update(member=None)
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 2, 28),
+            end_date=date(2026, 2, 28),
+        )
+
+        feb28_slots = next(
+            entry["slots"] for entry in roster if entry["date"] == date(2026, 2, 28)
+        )
+        assert shadowed.id in feb28_slots.values(), (
+            "a cleared row commits nobody: the member it named is no longer "
+            "committed to the 2026-02-28 weekend and must stay bookable"
+        )
+
+    def test_closing_seed_blocks_every_role_on_the_day(self):
+        # Members of every role on a boundary assignment are blocked, not
+        # just one role's.
+        instructor_member = self._create_dual_member("seed_every_role_1")
+        towpilot_member = self._create_dual_member("seed_every_role_2")
+        DutyAssignment.objects.create(
+            date=date(2026, 3, 1),
+            is_scheduled=True,
+            crew={"instructor": instructor_member, "towpilot": towpilot_member},
+        )
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 2, 28),
+            end_date=date(2026, 2, 28),
+        )
+
+        feb28_slots = next(
+            entry["slots"] for entry in roster if entry["date"] == date(2026, 2, 28)
+        )
+        assert instructor_member.id not in feb28_slots.values(), (
+            "the instructor on the boundary assignment must block Saturday "
+            "2026-02-28"
+        )
+        assert (
+            towpilot_member.id not in feb28_slots.values()
+        ), "the tow pilot on the same assignment must block Saturday 2026-02-28"
+
+    def test_regeneration_ignores_assignments_inside_the_range(self):
+        # Regenerating a published weekend must not reject the members that
+        # the publish is about to replace: assignments inside the requested
+        # range are excluded from the seed, so the opening weekend stays
+        # bookable for them.
+        member = self._create_dual_member("regen_optout_1")
+        DutyAssignment.objects.create(
+            date=date(2026, 3, 7),
+            crew={"instructor": member},
+            is_scheduled=True,
+        )
+
+        clear_operational_season_cache()
+        roster = generate_roster_legacy(
+            roles=["instructor", "towpilot"],
+            start_date=date(2026, 3, 7),
+            end_date=date(2026, 3, 8),
+        )
+
+        assigned_days = {
+            entry["date"] for entry in roster if member.id in entry["slots"].values()
+        }
+        assert assigned_days == {date(2026, 3, 7)}, (
+            "the member of an assignment being replaced should still be "
+            "bookable on the regenerated Saturday; only the weekend-double "
+            "rule may block the Sunday of the same anchor"
+        )
