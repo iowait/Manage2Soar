@@ -4,6 +4,8 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from utils.migration_testing import tolerate_newer_columns
+
 BEFORE = [
     ("siteconfig", "0064_remove_enable_dynamic_duty_roles"),
     ("duty_roster", "0020_roster_positions_use_roles"),
@@ -28,12 +30,13 @@ def test_old_announcement_moves_to_message_only_when_none_exists(existing_messag
         DutyRosterMessage = apps.get_model("duty_roster", "DutyRosterMessage")
         SiteConfiguration.objects.all().delete()
         DutyRosterMessage.objects.all().delete()
-        SiteConfiguration.objects.create(
-            club_name="Test Club",
-            domain_name="example.org",
-            club_abbreviation="TC",
-            duty_roster_announcement="Field closed Saturday.\nBring <water>.",
-        )
+        with tolerate_newer_columns(SiteConfiguration):
+            SiteConfiguration.objects.create(
+                club_name="Test Club",
+                domain_name="example.org",
+                club_abbreviation="TC",
+                duty_roster_announcement="Field closed Saturday.\nBring <water>.",
+            )
         if existing_message:
             DutyRosterMessage.objects.create(pk=1, content=existing_message)
 

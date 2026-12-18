@@ -4,6 +4,8 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from utils.migration_testing import tolerate_newer_columns
+
 BEFORE = [
     ("duty_roster", "0020_roster_positions_use_roles"),
     ("siteconfig", "0065_remove_duty_roster_announcement"),
@@ -26,14 +28,15 @@ def test_switches_become_scheduled_positions_with_todays_rules():
         SiteConfiguration = apps.get_model("siteconfig", "SiteConfiguration")
         DutyRoleDefinition = apps.get_model("duty_roster", "DutyRoleDefinition")
         SiteConfiguration.objects.all().delete()
-        config = SiteConfiguration.objects.create(
-            club_name="Old Club",
-            domain_name="old.example.org",
-            club_abbreviation="OC",
-            schedule_tow_pilots=True,
-            schedule_duty_officers=True,
-            towpilot_title="Tug Pilot",
-        )
+        with tolerate_newer_columns(SiteConfiguration):
+            config = SiteConfiguration.objects.create(
+                club_name="Old Club",
+                domain_name="old.example.org",
+                club_abbreviation="OC",
+                schedule_tow_pilots=True,
+                schedule_duty_officers=True,
+                towpilot_title="Tug Pilot",
+            )
         assert not DutyRoleDefinition.objects.filter(site_configuration=config).exists()
 
         apps = _migrate(AFTER)

@@ -14,6 +14,7 @@ from members.models import (
     RoleRatingRequirement,
 )
 from siteconfig.models import SiteConfiguration
+from utils.migration_testing import tolerate_newer_columns
 
 
 @pytest.fixture
@@ -174,9 +175,10 @@ def test_migration_links_positions_and_turns_rules_into_roles():
         OldRole = apps.get_model("members", "Role")
         OldAssignment = apps.get_model("members", "RoleAssignment")
 
-        config = Config.objects.create(
-            club_name="C", domain_name="c.example", club_abbreviation="C"
-        )
+        with tolerate_newer_columns(Config):
+            config = Config.objects.create(
+                club_name="C", domain_name="c.example", club_abbreviation="C"
+            )
         qualified = OldMember.objects.create(username="qualified")
         unqualified = OldMember.objects.create(username="unqualified")
         # Earlier transactional tests may have flushed the seeded roles.
