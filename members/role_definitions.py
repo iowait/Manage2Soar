@@ -232,6 +232,7 @@ CAPABILITY_GRANTS = {
         "duty_roster.view_all_swap_requests",
         "duty_roster.can_edit_roster_message",
         "members.can_manage_visiting_pilots",
+        "knowledgetest.can_manage_question_bank",
     ),
 }
 

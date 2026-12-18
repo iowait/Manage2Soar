@@ -16,6 +16,7 @@ from django.test import TestCase
 
 from duty_roster.models import (
     DutyAssignment,
+    DutyAssignmentRole,
     DutyAvoidance,
     DutyPairing,
     DutyPreference,
@@ -25,6 +26,7 @@ from duty_roster.models import (
 from duty_roster.ortools_scheduler import (
     MAX_ASSIGNMENT_CONCENTRATION_WEIGHT,
     ROLE_SPLIT_BALANCE_WEIGHT,
+    WEEKEND_SPACING_CONSISTENCY_WEIGHT,
     WEEKEND_SPACING_PENALTY_BY_LAG_WEEKS,
     DutyRosterScheduler,
     SchedulingData,
@@ -157,6 +159,136 @@ class ORToolsSchedulerBasicTests(TestCase):
         )  # At least some weekend days in March
         self.assertEqual(len(data.preferences), 0)  # No preferences created yet
         self.assertEqual(len(data.blackouts), 0)
+
+    def test_extract_scheduling_data_counts_prior_role_assignments(self):
+        DutyAssignment.objects.create(
+            date=date(2026, 2, 7),
+            crew={"instructor": self.instructor1, "towpilot": self.towpilot1},
+        )
+        data = extract_scheduling_data(year=2026, month=3, roles=self.test_roles)
+        self.assertEqual(data.prior_role_counts[self.instructor1.id, "instructor"], 1)
+        self.assertEqual(data.prior_role_counts[self.towpilot1.id, "towpilot"], 1)
+        self.assertEqual(data.prior_assignment_counts[self.instructor1.id], 1)
+
+    def test_extract_scheduling_data_counts_role_rows_once_and_skips_cleared(self):
+        """Prior counts come from the role rows, one per (assignment, role).
+
+        In this fork a duty day's crew lives only in its role rows; a row whose
+        member was cleared counts for nobody.
+        """
+        DutyAssignment.objects.create(
+            date=date(2026, 2, 7),
+            is_scheduled=True,
+            crew={"instructor": self.instructor1},
+        )
+        DutyAssignment.objects.create(
+            date=date(2026, 2, 14), is_scheduled=True, crew={"instructor": self.multi}
+        )
+        cleared = DutyAssignment.objects.create(
+            date=date(2026, 2, 21), is_scheduled=True, crew={"duty_officer": self.do1}
+        )
+        DutyAssignmentRole.objects.filter(
+            assignment=cleared, role_key="duty_officer"
+        ).update(member=None)
+
+        data = extract_scheduling_data(year=2026, month=3, roles=self.test_roles)
+
+        self.assertEqual(data.prior_assignment_counts[self.instructor1.id], 1)
+        self.assertEqual(data.prior_role_counts[self.instructor1.id, "instructor"], 1)
+        self.assertEqual(data.prior_assignment_counts[self.multi.id], 1)
+        self.assertEqual(data.prior_role_counts[self.multi.id, "instructor"], 1)
+        self.assertEqual(data.prior_assignment_counts.get(self.do1.id, 0), 0)
+        self.assertEqual(
+            data.prior_role_counts.get((self.do1.id, "duty_officer"), 0), 0
+        )
+
+    def test_extract_scheduling_data_seeds_closing_boundary_weekend(self):
+        """Published assignments after the range seed the closing boundary.
+
+        Generating February 2026 with March 1 already published must record the
+        February 28 weekend anchor in prior_weekends, so an opted-out member
+        behind the published March 1 is not offered February 28 as well.
+        """
+        clear_operational_season_cache()
+        DutyAssignment.objects.create(
+            date=date(2026, 3, 1),
+            is_scheduled=True,
+            crew={"instructor": self.instructor1},
+        )
+        data = extract_scheduling_data(year=2026, month=2, roles=self.test_roles)
+        self.assertIn((self.instructor1.id, date(2026, 2, 28)), data.prior_weekends)
+
+    def test_extract_scheduling_data_prior_weekends_follow_role_rows(self):
+        """Boundary weekend seeding reads the role rows, like the counts.
+
+        A row's current member is seeded, not whoever held it before, and a
+        cleared row seeds nobody.
+        """
+        replaced = DutyAssignment.objects.create(
+            date=date(2026, 2, 28), is_scheduled=True, crew={"instructor": self.multi}
+        )
+        DutyAssignmentRole.objects.filter(
+            assignment=replaced, role_key="instructor"
+        ).update(member=self.instructor1)
+        cleared = DutyAssignment.objects.create(
+            date=date(2026, 3, 7), is_scheduled=True, crew={"duty_officer": self.do1}
+        )
+        DutyAssignmentRole.objects.filter(
+            assignment=cleared, role_key="duty_officer"
+        ).update(member=None)
+        DutyAssignment.objects.create(
+            date=date(2026, 2, 22),
+            is_scheduled=True,
+            crew={"instructor": self.towpilot1},
+        )
+
+        data = extract_scheduling_data(year=2026, month=3, roles=self.test_roles)
+
+        self.assertIn((self.instructor1.id, date(2026, 2, 28)), data.prior_weekends)
+        self.assertNotIn((self.multi.id, date(2026, 2, 28)), data.prior_weekends)
+        self.assertNotIn((self.do1.id, date(2026, 3, 7)), data.prior_weekends)
+        self.assertIn((self.towpilot1.id, date(2026, 2, 21)), data.prior_weekends)
+
+    def test_extract_scheduling_data_closing_window_covers_max_spacing_lag(self):
+        """The closing boundary window reaches the maximum spacing lag.
+
+        A trailing window of only 7 days past the range end misses weekends
+        the spacing objective still charges for: the penalty reaches 3 weeks,
+        so a published Sunday 2026-04-19 (anchored on Saturday 2026-04-18,
+        the lag-3 successor of March's last weekend) must be loaded.
+        """
+        clear_operational_season_cache()
+        DutyAssignment.objects.create(
+            date=date(2026, 4, 19),
+            is_scheduled=True,
+            crew={"instructor": self.instructor1},
+        )
+        data = extract_scheduling_data(year=2026, month=3, roles=self.test_roles)
+        self.assertIn((self.instructor1.id, date(2026, 4, 18)), data.prior_weekends)
+
+    def test_extract_scheduling_data_boundary_seeds_every_role(self):
+        """Every role's member on a boundary weekend is seeded; a cleared row
+        for one role doesn't hide another role's member on the same day."""
+        DutyAssignment.objects.create(
+            date=date(2026, 2, 28),
+            is_scheduled=True,
+            crew={"instructor": self.instructor1, "towpilot": self.towpilot1},
+        )
+        mixed = DutyAssignment.objects.create(
+            date=date(2026, 2, 14),
+            is_scheduled=True,
+            crew={"duty_officer": self.do1, "instructor": self.multi},
+        )
+        DutyAssignmentRole.objects.filter(
+            assignment=mixed, role_key="duty_officer"
+        ).update(member=None)
+
+        data = extract_scheduling_data(year=2026, month=3, roles=self.test_roles)
+
+        self.assertIn((self.instructor1.id, date(2026, 2, 28)), data.prior_weekends)
+        self.assertIn((self.towpilot1.id, date(2026, 2, 28)), data.prior_weekends)
+        self.assertIn((self.multi.id, date(2026, 2, 14)), data.prior_weekends)
+        self.assertNotIn((self.do1.id, date(2026, 2, 14)), data.prior_weekends)
 
     def test_scheduler_initialization(self):
         """Test that DutyRosterScheduler initializes without errors."""
@@ -336,6 +468,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
 
     def test_avoidance_constraint(self):
         """Test that members who avoid each other are not assigned on same day."""
+        DutyPreference.objects.update(allow_weekend_double=True)
         # Create avoidance: member1 avoids member2
         DutyAvoidance.objects.create(member=self.member1, avoid_with=self.member2)
 
@@ -399,6 +532,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
 
     def test_one_assignment_per_day_constraint(self):
         """Test that members are assigned to at most one role per day."""
+        DutyPreference.objects.update(allow_weekend_double=True)
         # Use a bounded 3-date window to keep the problem feasible with 5 members.
         # Using the full March 2026 month (9 weekend days) risks INFEASIBLE
         # when role coverage is tight; the constraint logic itself only needs a
@@ -744,6 +878,195 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
         ]
         self.assertEqual(assigned_member_ids, [self.member1.id, self.member1.id])
 
+    def test_weekend_double_opt_in_and_chunk_boundary(self):
+        saturday, sunday = date(2026, 3, 7), date(2026, 3, 8)
+        pref = DutyPreference.objects.get(member=self.member1)
+        data = SchedulingData(
+            members=[self.member1],
+            duty_days=[saturday, sunday],
+            roles=["instructor"],
+            preferences={self.member1.id: pref},
+            blackouts=set(),
+            avoidances=set(),
+            pairings=set(),
+            role_scarcity={"instructor": {"scarcity_score": 1.0}},
+            earliest_duty_day=saturday,
+        )
+        self.assertEqual(DutyRosterScheduler(data).solve()["status"], "INFEASIBLE")
+        pref.allow_weekend_double = True
+        self.assertIn(
+            DutyRosterScheduler(data).solve()["status"], ("OPTIMAL", "FEASIBLE")
+        )
+
+        pref.allow_weekend_double = False
+        data.duty_days = [sunday]
+        data.earliest_duty_day = sunday
+        data.prior_weekends = {(self.member1.id, saturday)}
+        self.assertEqual(DutyRosterScheduler(data).solve()["status"], "INFEASIBLE")
+        pref.allow_weekend_double = True
+        self.assertIn(
+            DutyRosterScheduler(data).solve()["status"], ("OPTIMAL", "FEASIBLE")
+        )
+
+    def test_chunk_split_weekend_is_not_double_charged_in_spacing_objective(self):
+        """A weekend split across chunks is penalized once, not twice.
+
+        The member served Saturday October 31 in an earlier chunk (recorded in
+        prior_weekends) and now works November 1 and November 7. The October 31
+        anchor is the lag-1 predecessor of November 7's weekend, so the
+        carryover penalty applies; the in-chunk repeat pair covering the same
+        two weekends must be skipped or the spacing burden doubles.
+        """
+        nov1, nov7 = date(2026, 11, 1), date(2026, 11, 7)
+        data = SchedulingData(
+            members=[self.member1],
+            duty_days=[nov1, nov7],
+            roles=["instructor"],
+            preferences={
+                self.member1.id: DutyPreference.objects.get(member=self.member1)
+            },
+            blackouts=set(),
+            avoidances=set(),
+            pairings=set(),
+            role_scarcity={"instructor": {"scarcity_score": 1.0}},
+            earliest_duty_day=nov1,
+            prior_weekends={(self.member1.id, date(2026, 10, 31))},
+        )
+        scheduler = DutyRosterScheduler(data)
+        scheduler._create_decision_variables()
+        scheduler.model.Add(scheduler.x[self.member1.id, "instructor", nov1] == 1)
+        scheduler.model.Add(scheduler.x[self.member1.id, "instructor", nov7] == 1)
+        terms = []
+        scheduler._add_weekend_spacing_soft_constraints(terms)
+        scheduler.model.Maximize(sum(terms))
+        status = scheduler.solver.Solve(scheduler.model)
+        self.assertIn(scheduler.solver.StatusName(status), ("OPTIMAL", "FEASIBLE"))
+
+        # Only the carryover charge for November 7 plus the consistency term
+        # on the same penalty-weighted burden may remain. Before the fix the
+        # in-chunk repeat pair added a second lag-1 penalty for the same
+        # October 31 / November 7 adjacency.
+        lag1 = WEEKEND_SPACING_PENALTY_BY_LAG_WEEKS[1]
+        self.assertEqual(
+            scheduler.solver.ObjectiveValue(),
+            -(lag1 + WEEKEND_SPACING_CONSISTENCY_WEIGHT * lag1),
+        )
+
+    def _closing_spacing_objective(self, duty_days, prior_anchor):
+        """Solve a chunk forced onto every duty day and return the objective."""
+        data = SchedulingData(
+            members=[self.member1],
+            duty_days=list(duty_days),
+            roles=["instructor"],
+            preferences={
+                self.member1.id: DutyPreference.objects.get(member=self.member1)
+            },
+            blackouts=set(),
+            avoidances=set(),
+            pairings=set(),
+            role_scarcity={"instructor": {"scarcity_score": 1.0}},
+            earliest_duty_day=min(duty_days),
+            prior_weekends={(self.member1.id, prior_anchor)},
+        )
+        scheduler = DutyRosterScheduler(data)
+        scheduler._create_decision_variables()
+        for day in duty_days:
+            scheduler.model.Add(scheduler.x[self.member1.id, "instructor", day] == 1)
+        terms = []
+        scheduler._add_weekend_spacing_soft_constraints(terms)
+        scheduler.model.Maximize(sum(terms))
+        status = scheduler.solver.Solve(scheduler.model)
+        self.assertIn(scheduler.solver.StatusName(status), ("OPTIMAL", "FEASIBLE"))
+        return scheduler.solver.ObjectiveValue()
+
+    def test_closing_boundary_weekend_is_charged_in_spacing_objective(self):
+        """A published weekend after the range is penalized against.
+
+        The member worked Sunday March 1 inside this chunk while serving the
+        March 14 weekend, which prior_weekends carries as the closing boundary.
+        March 14 is two weeks after the February 28 weekend that March 1 shares,
+        so the closing adjacency must be charged even though only the earlier
+        endpoint is in the chunk.
+        """
+        mar1 = date(2026, 3, 1)
+        objective = self._closing_spacing_objective([mar1], date(2026, 3, 14))
+
+        lag2 = WEEKEND_SPACING_PENALTY_BY_LAG_WEEKS[2]
+        # Only the closing-boundary charge may remain: with a single in-chunk
+        # weekend there is no in-chunk pair to compare, so the charge can only
+        # come from prior_weekends.
+        self.assertEqual(
+            objective,
+            -(lag2 + WEEKEND_SPACING_CONSISTENCY_WEIGHT * lag2),
+        )
+
+    def test_closing_boundary_single_in_chunk_weekend_charges_lag_one(self):
+        """A lone in-chunk weekend adjacent to the closing boundary is charged.
+
+        Sunday March 1 belongs to the weekend anchored Saturday February 28,
+        and the published March 7 weekend is its lag-1 successor. This is the
+        minimal case the closing-boundary branch exists for: no in-chunk pair
+        exists, so before the fix nothing was charged at all.
+        """
+        mar1 = date(2026, 3, 1)
+        objective = self._closing_spacing_objective([mar1], date(2026, 3, 7))
+
+        lag1 = WEEKEND_SPACING_PENALTY_BY_LAG_WEEKS[1]
+        self.assertEqual(
+            objective,
+            -(lag1 + WEEKEND_SPACING_CONSISTENCY_WEIGHT * lag1),
+        )
+
+    def test_preferred_day_is_respected_when_feasible(self):
+        saturday, sunday = date(2026, 3, 7), date(2026, 3, 8)
+        pref1 = DutyPreference.objects.get(member=self.member1)
+        pref2 = DutyPreference.objects.get(member=self.member2)
+        pref1.preferred_day, pref2.preferred_day = "sat", "sun"
+        data = SchedulingData(
+            members=[self.member1, self.member2],
+            duty_days=[saturday, sunday],
+            roles=["instructor"],
+            preferences={self.member1.id: pref1, self.member2.id: pref2},
+            blackouts=set(),
+            avoidances=set(),
+            pairings=set(),
+            role_scarcity={"instructor": {"scarcity_score": 1.0}},
+            earliest_duty_day=saturday,
+        )
+        result = DutyRosterScheduler(data).solve()
+        self.assertIn(result["status"], ("OPTIMAL", "FEASIBLE"))
+        self.assertEqual(
+            [entry["slots"]["instructor"] for entry in result["schedule"]],
+            [self.member1.id, self.member2.id],
+        )
+
+    def test_role_split_uses_prior_chunk_assignments(self):
+        day = date(2026, 3, 7)
+        pref = DutyPreference.objects.get(member=self.member1)
+        pref.instructor_percent = pref.towpilot_percent = 50
+        data = SchedulingData(
+            members=[self.member1],
+            duty_days=[day],
+            roles=["instructor", "towpilot"],
+            preferences={self.member1.id: pref},
+            blackouts=set(),
+            avoidances=set(),
+            pairings=set(),
+            role_scarcity={},
+            earliest_duty_day=day,
+            prior_role_counts={(self.member1.id, "instructor"): 3},
+        )
+        scheduler = DutyRosterScheduler(data)
+        scheduler._create_decision_variables()
+        instructor = scheduler.x[self.member1.id, "instructor", day]
+        tow = scheduler.x[self.member1.id, "towpilot", day]
+        scheduler.model.Add(instructor + tow == 1)
+        terms = []
+        scheduler._add_role_split_balance_soft_constraints(terms)
+        scheduler.model.Maximize(sum(terms))
+        scheduler.solver.Solve(scheduler.model)
+        self.assertEqual(scheduler.solver.Value(tow), 1)
+
     def test_concentration_penalty_reduces_peak_load_in_two_month_window(self):
         """Max-load concentration penalty should lower peak assignments when feasible."""
         # Build a realistic pool similar to tenant-demo constraints: many eligible members,
@@ -907,13 +1230,17 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
 
         deterministic_seed = 12345
 
-        baseline_scheduler = DutyRosterScheduler(data)
+        baseline_scheduler = DutyRosterScheduler(
+            data, enforce_adjacent_weekend_spacing=False
+        )
         baseline_scheduler.solver.parameters.num_search_workers = 1
         baseline_scheduler.solver.parameters.random_seed = deterministic_seed
         with patch("duty_roster.ortools_scheduler.ROLE_SPLIT_BALANCE_WEIGHT", 0):
             baseline = baseline_scheduler.solve(timeout_seconds=10.0)
 
-        tuned_scheduler = DutyRosterScheduler(data)
+        tuned_scheduler = DutyRosterScheduler(
+            data, enforce_adjacent_weekend_spacing=False
+        )
         tuned_scheduler.solver.parameters.num_search_workers = 1
         tuned_scheduler.solver.parameters.random_seed = deterministic_seed
         tuned = tuned_scheduler.solve(timeout_seconds=10.0)
@@ -993,7 +1320,7 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
         MemberBlackout.objects.create(member=self.member2, date=date(2026, 3, 14))
 
         data = SchedulingData(
-            members=[self.member1, self.member2],
+            members=[self.member1, self.member2, self.member4],
             duty_days=[
                 date(2026, 3, 7),
                 date(2026, 3, 8),
@@ -1004,10 +1331,13 @@ class ORToolsHardConstraintsTests(ORToolsSchedulerTestBase):
             preferences={
                 self.member1.id: pref1,
                 self.member2.id: DutyPreference.objects.get(member=self.member2),
+                self.member4.id: DutyPreference.objects.get(member=self.member4),
             },
             blackouts={
                 (self.member2.id, date(2026, 3, 7)),
                 (self.member2.id, date(2026, 3, 14)),
+                (self.member4.id, date(2026, 3, 7)),
+                (self.member4.id, date(2026, 3, 14)),
             },
             avoidances=set(),
             pairings=set(),
