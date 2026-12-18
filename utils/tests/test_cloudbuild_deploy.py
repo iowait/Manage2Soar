@@ -24,6 +24,20 @@ def test_backup_runs_first_and_everything_waits_for_it():
     assert "gcloud sql backups create" in _steps()["backup"]["script"]
 
 
+def test_backup_waits_for_another_backup_instead_of_failing():
+    # Two merges close together: Cloud SQL refuses a second concurrent backup.
+    script = _steps()["backup"]["script"]
+    assert "another operation" in script
+    assert "sleep" in script
+    assert "exit 1" in script  # any other error still stops the build
+
+
+def test_deploy_names_its_ansible_config():
+    # Ansible ignores ansible.cfg in a world-writable directory; roles_path
+    # comes from it, so the playbook couldn't find gke-deploy without it.
+    assert 'export ANSIBLE_CONFIG="$PWD/ansible.cfg"' in _steps()["deploy"]["script"]
+
+
 def test_build_has_room_for_a_full_deploy():
     seconds = int(DEPLOY["timeout"].rstrip("s"))
     assert seconds >= 2400

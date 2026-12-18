@@ -94,14 +94,34 @@ step_secrets() {
 }
 
 step_connect() {
+    # Cloud Build's own service agent stores the GitHub token in Secret
+    # Manager. Granted on every run (it's idempotent), so a connection made
+    # before this grant existed still completes.
+    number=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+    gcloud projects add-iam-policy-binding "$PROJECT" --quiet --condition=None \
+        --member "serviceAccount:service-${number}@gcp-sa-cloudbuild.iam.gserviceaccount.com" \
+        --role roles/secretmanager.admin >/dev/null
     if gcloud builds connections describe "$CONNECTION" --region "$REGION" \
             --project "$PROJECT" >/dev/null 2>&1; then
         echo "Connection $CONNECTION exists."
     else
-        # Prints a link: open it, sign in to GitHub and install the Google
-        # Cloud Build app on ${REPO_OWNER}/${REPO_NAME} only.
+        # Prints a link: open it and authorize Cloud Build on GitHub.
         gcloud builds connections create github "$CONNECTION" --region "$REGION" \
             --project "$PROJECT"
+    fi
+    # The second link, to install the Cloud Build GitHub App, appears only
+    # in the connection's installation state. Stop here until it's done.
+    read -r stage action < <(gcloud builds connections describe "$CONNECTION" \
+        --region "$REGION" --project "$PROJECT" \
+        --format='value(installationState.stage,installationState.actionUri)') || true
+    if [[ "$stage" != "COMPLETE" ]]; then
+        echo "GitHub setup not finished (stage: ${stage:-unknown})."
+        if [[ -n "${action:-}" ]]; then
+            echo "Open this link, then run 'connect' again:"
+            echo "  $action"
+            echo "Install the Cloud Build app on ${REPO_OWNER}/${REPO_NAME} only."
+        fi
+        return 0
     fi
     if ! gcloud builds repositories describe "$REPO_NAME" --connection "$CONNECTION" \
             --region "$REGION" --project "$PROJECT" >/dev/null 2>&1; then

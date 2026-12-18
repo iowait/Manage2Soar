@@ -37,8 +37,24 @@ steps:
     script: |
       #!/usr/bin/env bash
       set -euo pipefail
-      gcloud sql backups create --instance="${_SQL_INSTANCE}" \
-        --project="${PROJECT_ID}" --description="before-auto-deploy-${SHORT_SHA}"
+      # Cloud SQL runs one admin operation per instance at a time; when two
+      # merges land close together, wait for the other backup to finish.
+      for attempt in $(seq 1 10); do
+        if out=$(gcloud sql backups create --instance="${_SQL_INSTANCE}" \
+            --project="${PROJECT_ID}" \
+            --description="before-auto-deploy-${SHORT_SHA}" 2>&1); then
+          echo "$out"
+          exit 0
+        fi
+        echo "$out" >&2
+        if ! grep -qi "another operation" <<<"$out"; then
+          exit 1
+        fi
+        echo "Another database operation is running; retry ${attempt}/10 in 60s." >&2
+        sleep 60
+      done
+      echo "Backup still blocked after 10 tries; nothing deployed." >&2
+      exit 1
 
   - id: tag
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
@@ -73,6 +89,9 @@ steps:
       fi
 
       cd infrastructure/ansible
+      # Name the config explicitly: Ansible ignores ansible.cfg in a
+      # world-writable working directory, and roles_path comes from it.
+      export ANSIBLE_CONFIG="$PWD/ansible.cfg"
       mkdir -p group_vars/gcp_app
       umask 077
       printf '%s\n' "${DEPLOY_INVENTORY}" > inventory/gcp_app.yml

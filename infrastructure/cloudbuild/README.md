@@ -24,13 +24,20 @@ exist (`infrastructure/ansible/inventory/gcp_app.yml`,
 ```bash
 bash infrastructure/cloudbuild/setup-auto-deploy.sh account   # APIs, m2s-deployer account, roles
 bash infrastructure/cloudbuild/setup-auto-deploy.sh secrets   # deploy settings -> Secret Manager
-bash infrastructure/cloudbuild/setup-auto-deploy.sh connect   # link GitHub (open the printed link)
-bash infrastructure/cloudbuild/setup-auto-deploy.sh connect   # again, after approving, to add the repo
+bash infrastructure/cloudbuild/setup-auto-deploy.sh connect   # link GitHub (repeat until it adds the repo)
 bash infrastructure/cloudbuild/setup-auto-deploy.sh trigger   # trigger on ^main$
 ```
 
-`connect` prints a link. Open it, sign in to GitHub and install the Google
-Cloud Build app on `iowait/Manage2Soar` only. Each step can be re-run safely.
+`connect` takes a few runs, each printing what to do next:
+
+1. The first run lets Cloud Build's service agent store the GitHub token in
+   Secret Manager, creates the connection and prints a link. Open it and
+   authorize Cloud Build on GitHub.
+2. The next run prints a second link. Open it and install the Google Cloud
+   Build app on `iowait/Manage2Soar` only.
+3. The run after that adds the repository.
+
+Each step can be re-run safely.
 Override defaults with environment variables (`REGION`, `PROJECT`,
 `REPO_OWNER`, `TRIGGER`, ...).
 
@@ -49,6 +56,10 @@ It can't create load-balancer pieces (static IPs, certificates, SSL policies).
 They already exist, so a normal deploy only reads them. If you change those
 settings, run that deploy manually from Cloud Shell.
 
+Separately, `connect` gives Google's Cloud Build service agent
+(`service-<project number>@gcp-sa-cloudbuild.iam.gserviceaccount.com`) the
+Secret Manager Admin role, which it needs to store the GitHub token.
+
 ## Everyday use
 
 - **Watch a deploy:** Cloud Console → Cloud Build → History, or
@@ -58,9 +69,12 @@ settings, run that deploy manually from Cloud Shell.
 - **Change deploy settings:** edit the files in Cloud Shell as before, then
   `bash infrastructure/cloudbuild/setup-auto-deploy.sh secrets`. Each run adds
   new secret versions; the next deploy uses them.
-- **Pause automatic deploys:**
-  `gcloud builds triggers update github m2s-deploy-on-main --region us-central1 --disabled`
-  (use `--no-disabled` to resume). Manual deploys still work.
+- **Pause automatic deploys:** Cloud Console → Cloud Build → Triggers →
+  `m2s-deploy-on-main` → Disable (Enable to resume). Or from Cloud Shell:
+  `gcloud builds triggers describe m2s-deploy-on-main --region us-central1 --format=yaml > trigger.yaml`,
+  set `disabled: true` in `trigger.yaml`, then
+  `gcloud builds triggers import --region us-central1 --source trigger.yaml`
+  (set `disabled: false` to resume). Manual deploys still work.
 
 ## Rolling back
 
@@ -76,10 +90,12 @@ Each deploy's image tag is in its build log (`Image tag: ...`).
 
 ## Things to know
 
-- **Merging two PRs close together** starts two builds. Cloud Build doesn't
-  queue them, so both can run at once; their migrations are applied in
-  order, but the deploy that finishes last wins. Wait for one deploy to finish
-  before merging the next, or re-run the trigger afterwards.
+- **Merging two PRs close together** starts two builds. Cloud SQL takes one
+  backup at a time, so the second build waits (retrying every minute for up
+  to 10 minutes) and then carries on. After that the two builds can overlap,
+  and the deploy that finishes last wins. Wait for one deploy to finish before
+  merging the next, or re-run the trigger afterwards. If a build gives up at
+  the backup step, nothing was deployed: re-run the trigger.
 - **Key file:** if `vars.yml` sets `gke_gcp_sa_key_file`, that file isn't in
   the repo, so automatic deploys skip it and keep the cluster's current
   `gcp-sa-key` secret. Rotate that key with a manual deploy.
