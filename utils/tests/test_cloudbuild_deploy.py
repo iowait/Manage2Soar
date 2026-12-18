@@ -32,6 +32,14 @@ def test_backup_waits_for_another_backup_instead_of_failing():
     assert "exit 1" in script  # any other error still stops the build
 
 
+def test_cluster_credentials_come_before_the_playbook():
+    # Multi-tenant mode runs kubectl before the role fetches credentials,
+    # and a fresh build has no kubeconfig.
+    script = _steps()["deploy"]["script"]
+    creds = script.index("clusters get-credentials")
+    assert creds < script.index("ansible-playbook")
+
+
 def test_deploy_names_its_ansible_config():
     # Ansible ignores ansible.cfg in a world-writable directory; roles_path
     # comes from it, so the playbook couldn't find gke-deploy without it.

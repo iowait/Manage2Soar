@@ -3,8 +3,8 @@
 # Does what the manual Cloud Shell deploy does, in order:
 #   1. Cloud SQL backup ("before-auto-deploy-<sha>"); nothing else runs if it fails
 #   2. build and push the image, tagged <UTC date-time>-<short sha>
-#   3. run the gke-deploy playbook with that tag (migrations, collectstatic,
-#      pod restart), getting cluster credentials itself
+#   3. fetch cluster credentials, then run the gke-deploy playbook with that
+#      tag (migrations, collectstatic, pod restart)
 #
 # The deploy settings that are git-ignored in the repo (inventory, vars, the
 # vault file and its password) come from Secret Manager. Setup, pausing and
@@ -98,6 +98,14 @@ steps:
       printf '%s\n' "${DEPLOY_VARS}" > group_vars/gcp_app/vars.yml
       printf '%s\n' "${DEPLOY_VAULT}" > group_vars/gcp_app/vault.yml
       printf '%s' "${VAULT_PASSWORD}" > /tmp/vault_password
+
+      # A fresh build has no kubeconfig. The role fetches credentials itself,
+      # but in multi-tenant mode the playbook runs kubectl before the role
+      # does, so fetch them first, from the same settings and defaults.
+      /tmp/ansible/bin/ansible localhost -i inventory/gcp_app.yml \
+        --vault-password-file /tmp/vault_password \
+        -e @group_vars/gcp_app/vars.yml -m ansible.builtin.command \
+        -a "gcloud container clusters get-credentials {{ gke_cluster_name | default('manage2soar-cluster') }} --zone {{ gke_cluster_zone | default(gcp_zone | default('us-central1-c')) }} --project {{ gcp_project }}"
 
       /tmp/ansible/bin/ansible-playbook -i inventory/gcp_app.yml \
         --vault-password-file /tmp/vault_password \
